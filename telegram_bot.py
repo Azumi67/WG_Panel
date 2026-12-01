@@ -13,6 +13,7 @@ from panel_core.telegram_update_view import (
 
 from panel_core.qr import PNGImage
 from panel_core.private_json import save_private_json
+from panel_core import telegram_restore
 from panel_core.notification_values import _tg_parse_datetime, _tg_human_delta as _tg_relative
 import time, threading, queue
 from datetime import datetime, time as dtime, timezone
@@ -704,10 +705,12 @@ async def send_peers(update: Update, pid: int):
         )
         return
 
+    from panel_core.awg_telegram import config_protocol
+    protocol = config_protocol(cfg)
     short_text = tg_escape(short) if short else "Unavailable"
     cfg_block = f"<pre><code>{tg_escape(cfg)}</code></pre>"
     full_caption = (
-        f"◇ <b>{tg_escape(raw_name)} · Configuration</b>\n<i>WireGuard client profile</i>\n\n"
+        f"◇ <b>{tg_escape(raw_name)} · Configuration</b>\n<i>{protocol} client profile</i>\n\n"
         f"{cfg_block}\n"
         f"⌁ <b>Short link</b>\n{short_text}"
     )
@@ -715,7 +718,7 @@ async def send_peers(update: Update, pid: int):
         room = max(120, 820 - len(short_text) - len(raw_name))
         preview = cfg[:room].rstrip() + "\n…"
         full_caption = (
-            f"◇ <b>{tg_escape(raw_name)} · Configuration</b>\n<i>WireGuard client profile</i>\n\n"
+            f"◇ <b>{tg_escape(raw_name)} · Configuration</b>\n<i>{protocol} client profile</i>\n\n"
             f"<pre><code>{tg_escape(preview)}</code></pre>\n"
             f"⌁ <b>Short link</b>\n{short_text}"
         )
@@ -735,7 +738,7 @@ async def send_peers(update: Update, pid: int):
 
     if png:
         qr_caption = (
-            f"▦ <b>{tg_escape(raw_name)} · QR code</b>\n<i>Scan with a WireGuard client</i>\n\n"
+            f"▦ <b>{tg_escape(raw_name)} · QR code</b>\n<i>Scan with an appropriate {protocol} client</i>\n\n"
             f"{cfg_block}\n"
             f"⌁ <b>Short link</b>\n{short_text}"
         )
@@ -743,7 +746,7 @@ async def send_peers(update: Update, pid: int):
             room = max(120, 820 - len(short_text) - len(raw_name))
             preview = cfg[:room].rstrip() + "\n…"
             qr_caption = (
-                f"▦ <b>{tg_escape(raw_name)} · QR code</b>\n<i>Scan with a WireGuard client</i>\n\n"
+                f"▦ <b>{tg_escape(raw_name)} · QR code</b>\n<i>Scan with an appropriate {protocol} client</i>\n\n"
                 f"<pre><code>{tg_escape(preview)}</code></pre>\n"
                 f"⌁ <b>Short link</b>\n{short_text}"
             )
@@ -1479,8 +1482,30 @@ def peer_stats():
     r = _get(f"{PANEL}/api/stats/mini", session="api")
     return _json_txt(r) or {}
 
+def _awg_wizard_fields(st, base):
+    from panel_core.awg_telegram import wizard_fields
+    return wizard_fields(st, base, peer_ifaces, list_node_ifaces)
+
+
+def _awg_peer_catalog_item(peer):
+    if not peer:
+        return None
+    name = str(peer.get('iface') or '')
+    match = re.fullmatch(r'n([0-9]+):(.+)', name)
+    if match:
+        rows = list_node_ifaces(int(match[1]))
+        name = match[2]
+    elif peer.get('node_id'):
+        rows = list_node_ifaces(int(peer['node_id']))
+    else:
+        rows = peer_ifaces()
+    return next((row for row in rows if row.get('name') == name and row.get('protocol') == 'amneziawg'), None)
+
+
 def interface_choice_label(iface, include_id=False):
     name = str(iface.get('name') or 'Interface')
+    if iface.get('protocol') == 'amneziawg':
+        name += ' · AWG'
     if include_id:
         name += f" (id {iface.get('id')})"
     owners = [str(owner.get('username') or '') for owner in iface.get('reseller_assignments', []) if isinstance(owner, dict)]
@@ -1806,6 +1831,8 @@ def menu_kb(flow: str, key: str, allow_skip: bool = True) -> InlineKeyboardMarku
             InlineKeyboardButton("1 (Yes)", callback_data=f"wiz:{flow}:set:{key}:1"),
             InlineKeyboardButton("0 (No)",  callback_data=f"wiz:{flow}:set:{key}:0"),
         ])
+    elif key == "awg_client_options":
+        rows.append([InlineKeyboardButton("Inherit AWG defaults", callback_data=f"wiz:{flow}:set:{key}:inherit")])
     elif key == "data_limit_unit":
         rows.append([
             InlineKeyboardButton("Mi", callback_data=f"wiz:{flow}:set:{key}:Mi"),
@@ -2908,9 +2935,9 @@ def render_subscription(subscription_id: int):
 
 def render_clients():
     text = "\n".join([
-        "▣ <b>WireGuard Clients</b>",
+        "▣ <b>VPN Clients</b>",
         "",
-        "Install the official WireGuard application, then open a subscription portal or import a <code>.conf</code> file.",
+        "Use WireGuard for WG configurations and AmneziaWG for AWG configurations. Import the matching <code>.conf</code> file.",
         "",
         "For customer-specific QR codes and configs, open <b>Subscriptions</b> and select the customer.",
     ])
@@ -2918,6 +2945,7 @@ def render_clients():
         [InlineKeyboardButton("◇ Windows", url="https://www.wireguard.com/install/"), InlineKeyboardButton("◇ macOS", url="https://apps.apple.com/app/wireguard/id1451685025")],
         [InlineKeyboardButton("◇ Android", url="https://play.google.com/store/apps/details?id=com.wireguard.android"), InlineKeyboardButton("▣ iPhone/iPad", url="https://apps.apple.com/app/wireguard/id1441195209")],
         [InlineKeyboardButton("◇ Linux", url="https://www.wireguard.com/install/")],
+        [InlineKeyboardButton("AmneziaWG · official releases", url="https://github.com/amnezia-vpn")],
         [InlineKeyboardButton("⌁ Subscriptions", callback_data="subs:list:1")],
         [InlineKeyboardButton("← Home", callback_data="home:main")],
     ])
@@ -4028,6 +4056,9 @@ async def _send_zipfile(
     *,
     kind: str = "backup",
 ):
+    from panel_core.backup_encryption import encrypted_bytes
+    if not encrypted_bytes(content):
+        raise RuntimeError("Backup encryption is required for Telegram delivery.")
     bio = io.BytesIO(content)
     bio.seek(0)
 
@@ -4043,7 +4074,7 @@ async def _send_zipfile(
             + "</code>"
         ),
         "",
-        "⌁ <i>Keep this archive private. It may contain keys, tokens, and panel settings.</i>",
+        "⌁ <i>Encrypted backup. Keep the password separately and do not send it through Telegram.</i>",
     ])
 
     await update.effective_chat.send_document(
@@ -4802,7 +4833,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         }))
 
         context.user_data.pop(STATE["P_NEW"], None)
-        await edit_send(update, profile_summary(pname), kb_profile_editor(pname))
+        await edit_send(update, *(await asyncio.to_thread(render_profile_editor, pname)))
         return
 
     if data == "wiz:pnew:cancel":
@@ -4816,7 +4847,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         p = (await asyncio.to_thread(profile_get, pname))
         if not p:
             await edit_send(update, "Profile not found.", KB.profiles_menu()); return
-        await edit_send(update, profile_summary(pname), kb_profile_editor(pname)); return
+        await edit_send(update, *(await asyncio.to_thread(render_profile_editor, pname))); return
 
     if data.startswith("profiles:del:"):
         name = data.split(":", 2)[-1]
@@ -4859,13 +4890,13 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         p["use_for"] = profile_type
         (await asyncio.to_thread(profile_set, pname, p))
         (await asyncio.to_thread(_log_admin, "profile_set_type", f"name={pname}; type={profile_type}"))
-        await edit_send(update, profile_summary(pname), kb_profile_editor(pname)); return
+        await edit_send(update, *(await asyncio.to_thread(render_profile_editor, pname))); return
 
     if data.startswith("profiles:editkey:"):
         _, _, pname, key = data.split(":", 3)
         valid_keys = {k for k in PROFILE_KEYS}
         if key not in valid_keys:
-            await edit_send(update, "Unsupported field.", kb_profile_editor(pname)); return
+            await edit_send(update, "Unsupported field.", await asyncio.to_thread(kb_profile_editor, pname)); return
         context.user_data[STATE["P_EDIT_ONE"]] = {"pname": pname, "key": key}
 
         p = (await asyncio.to_thread(profile_get, pname)) or {}
@@ -4893,7 +4924,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data.startswith("profiles:editcancel:"):
         pname = data.split(":", 2)[-1]
         context.user_data.pop(STATE["P_EDIT_ONE"], None)
-        await edit_send(update, profile_summary(pname), kb_profile_editor(pname)); return
+        await edit_send(update, *(await asyncio.to_thread(render_profile_editor, pname))); return
 
     if data.startswith("profiles:unit:"):
         pname = data.split(":", 2)[-1]
@@ -4912,18 +4943,18 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         p["data_limit_unit"] = "Gi" if unit == "Gi" else "Mi"
         (await asyncio.to_thread(profile_set, pname, {k: v for k, v in p.items() if k in PROFILE_KEYS}))
         (await asyncio.to_thread(_log_admin, "profile_set_unit", f"name={pname}; unit={unit}"))
-        await edit_send(update, f"● Unit set to <b>{unit}</b>.", kb_profile_editor(pname)); return
+        await edit_send(update, f"● Unit set to <b>{unit}</b>.", await asyncio.to_thread(kb_profile_editor, pname)); return
 
     if data.startswith("profiles:toggle:"):
         _, _, pname, key = data.split(":", 3)
         if key not in ("start_on_first_use", "unlimited", "include_internal_network"):
-            await edit_send(update, "Unsupported toggle.", kb_profile_editor(pname)); return
+            await edit_send(update, "Unsupported toggle.", await asyncio.to_thread(kb_profile_editor, pname)); return
         p = (await asyncio.to_thread(profile_get, pname)) or {}
         p[key] = not bool(p.get(key, False))
         (await asyncio.to_thread(profile_set, pname, {k: v for k, v in p.items() if k in PROFILE_KEYS}))
         (await asyncio.to_thread(_log_admin, "profile_toggle", f"name={pname}; key={key}; value={p[key]}"))
         state = "ON" if p[key] else "OFF"
-        await edit_send(update, f"● <b>{key}</b> is now <b>{state}</b>.", kb_profile_editor(pname)); return
+        await edit_send(update, f"● <b>{key}</b> is now <b>{state}</b>.", await asyncio.to_thread(kb_profile_editor, pname)); return
 
 
     if data == "peers:menu":
@@ -5161,6 +5192,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         st["ask_missing_profile"] = False
         st["defaults"] = PANEL_DEFAULTS.copy()
         st["fields"] = ADVANCED_CREATE_FIELDS
+        st.pop("awg_fields_checked", None)
         st["step"] = 0
         st["data"] = {}
         st.pop("submitting", None)
@@ -5601,7 +5633,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         p = (await asyncio.to_thread(peer_by_id, pid)) if 'peer_by_id' in globals() else (await asyncio.to_thread(get_peer, pid))
         if not p:
             await edit_send(update, "Peer not found.", KB.peers_index()); return
-        await edit_send(update, _peer_more_info(p), KB.back(f"peer:open:{pid}")); return
+        await edit_send(update, await asyncio.to_thread(_peer_more_info, p), KB.back(f"peer:open:{pid}")); return
 
     if data.startswith("peer:disable:") or data.startswith("peer:enable:"):
         pid = int(data.split(":")[-1])
@@ -5647,6 +5679,16 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             p = (await asyncio.to_thread(peer_by_id, pid)) if 'peer_by_id' in globals() else (await asyncio.to_thread(get_peer, pid))
         except Exception:
             p = None
+        if key == 'awg_client_options':
+            try:
+                item = await asyncio.to_thread(_awg_peer_catalog_item, p)
+            except Exception:
+                item = None
+            if not item or not item.get('awg_parameters'):
+                await send_text(update, 'AWG settings unavailable.'); return
+            context.user_data[STATE['EDIT_ONE']] = {'pid':pid,'key':key,'awg_defaults':item['awg_parameters']}
+            await edit_send(update,'AWG client settings: send Jc Jmin Jmax (three integers), or inherit to reset.', KB.back(f'peer:edit:{pid}'))
+            return
         cur = _current_value(p, key)
         context.user_data[STATE["EDIT_ONE"]] = {"pid": pid, "key": key}
         hint = f"\n(current: <code>{html(cur)}</code>)" if cur != "" else ""
@@ -5671,7 +5713,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         st = context.user_data.get(STATE[flow])
         if st:
             step = int(st.get("step", 0))
-            seq = (st.get("fields") or ADVANCED_CREATE_FIELDS) if flow == "CREATE" else BULK_FIELDS
+            seq = (st.get("fields") or ADVANCED_CREATE_FIELDS) if flow == "CREATE" else (st.get("fields") or BULK_FIELDS)
             if 0 <= step < len(seq):
                 st["step"] = step + 1
                 context.user_data[STATE[flow]] = st
@@ -5867,7 +5909,8 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "↺ <b>Restore backup</b>\n\n"
         "Please send the <b>.zip</b> backup file here.\n"
         "• Recommended: <b>Auto-detect</b> mode\n"
-        "• The bot will restore DB / Settings based on the ZIP layout.\n\n"
+        "• Open the prepared backup in the panel and confirm the restore there.\n"
+        "• Maximum upload: 20 MiB. The reference expires after 15 minutes.\n\n"
         "<i>Tip:</i> Use backups created by this panel (DB, Settings, or Full)."
         )
         kb = InlineKeyboardMarkup([
@@ -5925,9 +5968,9 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "backup:run:db":
         try:
-            r = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/db", session="api"))
+            r = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/db", session="api", headers={"X-Backup-Require-Encryption": "1"}))
             if r.status_code == 404:
-               r2 = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/settings", session="api"))
+               r2 = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/settings", session="api", headers={"X-Backup-Require-Encryption": "1"}))
                content = _safe_zip(r2, "Settings backup")
                await _send_zipfile(update, content, _backup_filename("settings"), kind="settings")
                await edit_send(update, "ℹ️ DB-only backup isn’t available on this setup; sent settings-only instead.", KB.back("backup:menu"))
@@ -5944,7 +5987,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "backup:run:settings":
         try:
-            r = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/settings", session="api"))
+            r = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/settings", session="api", headers={"X-Backup-Require-Encryption": "1"}))
             content = _safe_zip(r, "Settings backup")
             await _send_zipfile(update, content, _backup_filename("settings"), kind="settings")
             uid, uname = _admin_ident()
@@ -5966,7 +6009,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             r = (await asyncio.to_thread(_get, 
                 f"{PANEL}/api/backup/full?wg={wg}&tg=0",
-                session="api",
+                session="api", headers={"X-Backup-Require-Encryption": "1"},
             ))
             content = _safe_zip(r, "Full backup")
             fname = _headers_filename(r) or _backup_filename("full")
@@ -5997,7 +6040,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         st = context.user_data.get(STATE[flowkey])
         if st:
             step = int(st.get("step", 0))
-            seq = (st.get("fields") or ADVANCED_CREATE_FIELDS) if flowkey == "CREATE" else BULK_FIELDS
+            seq = (st.get("fields") or ADVANCED_CREATE_FIELDS) if flowkey == "CREATE" else (st.get("fields") or BULK_FIELDS)
             if 0 <= step < len(seq) and seq[step][0] == key:
                 st.setdefault("data", {})[key] = val
                 st["step"] = step + 1
@@ -6097,7 +6140,7 @@ async def _peer_page(update: Update, context: ContextTypes.DEFAULT_TYPE, page: i
             except Exception:
                 iid = None
             peers = (await asyncio.to_thread(list_peers, iid)) or []
-            iface_label = _iface_id().get(iid, str(iface_sel))
+            iface_label = (await asyncio.to_thread(_iface_id)).get(iid, str(iface_sel))
         scope_label = "⌘ Local"
     else:
         if node_sel is None:
@@ -6197,7 +6240,7 @@ async def _peer_detail_view(update: Update, context: ContextTypes.DEFAULT_TYPE, 
     else:
         back_cb = "peers:menu"
 
-    text = _peer_more_info(p)
+    text = await asyncio.to_thread(_peer_more_info, p)
     await edit_send(update, text, kb_peer_detail(p, back_cb))
 
 
@@ -6216,6 +6259,11 @@ async def _edit_menu(update: Update, pid: int):
                 callback_data=f"edit:field:{pid}:{key}"
             )
         ])
+    try:
+        if await asyncio.to_thread(_awg_peer_catalog_item, p):
+            rows.append([InlineKeyboardButton('AWG · Client settings', callback_data=f'edit:field:{pid}:awg_client_options')])
+    except Exception:
+        pass
     rows.append([InlineKeyboardButton("← Back", callback_data=f"peer:open:{pid}")])
     await edit_send(
         update,
@@ -6303,13 +6351,20 @@ async def create_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
         v = defaults.get(key, def_base)
         return "" if v is None else str(v)
 
+    if not st.get('awg_fields_checked'):
+        try:
+            st['fields'] = await asyncio.to_thread(_awg_wizard_fields, st, st.get('fields') or ADVANCED_CREATE_FIELDS)
+        except Exception:
+            await send_text(update, "AWG interface settings unavailable. Start again after checking the interface.", KB.peers_index())
+            return
+        st['awg_fields_checked'] = True
     fields = st.get("fields") or ADVANCED_CREATE_FIELDS
 
     while step < len(fields):
         key, _, def_base = fields[step]
         prefill = _prefill_for(key, def_base)
 
-        if st.get("skip_filled") and _for_skip(key, prefill, profile_mode=ask_missing_profile):
+        if key != "awg_client_options" and st.get("skip_filled") and _for_skip(key, prefill, profile_mode=ask_missing_profile):
             answers.setdefault(key, str(prefill))
             step += 1
             st["step"] = step
@@ -6335,6 +6390,7 @@ async def create_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
             base = {**defaults}
 
         payload = _payload_api({**base, **merged})
+        if payload.get("awg_client_options") == "inherit": payload.pop("awg_client_options")
 
         phone = (payload.get("phone_number") or payload.get("phone") or "").strip()
         tg    = (payload.get("telegram_id")  or payload.get("telegram") or "").lstrip("@").strip()
@@ -6425,7 +6481,7 @@ async def create_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 details = _peer_details(pid=pid, name=nm, iface=iface_label, scope="node")
             else:
                 try:
-                    iface_label = _iface_id().get(int(iface_id), str(iface_id))
+                    iface_label = (await asyncio.to_thread(_iface_id)).get(int(iface_id), str(iface_id))
                 except Exception:
                     iface_label = str(iface_id)
                 details = _peer_details(pid=pid, name=nm, iface=iface_label, scope="local")
@@ -6474,18 +6530,26 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         defaults = st.get("defaults") or {**PANEL_DEFAULTS, "count": "5"}
 
-    while step < len(BULK_FIELDS):
-        key, _, def_base = BULK_FIELDS[step]
+    if not st.get('awg_fields_checked'):
+        try:
+            st['fields'] = await asyncio.to_thread(_awg_wizard_fields, st, BULK_FIELDS)
+        except Exception:
+            await send_text(update, "AWG interface settings unavailable. Start again after checking the interface.", KB.peers_index())
+            return
+        st['awg_fields_checked'] = True
+    fields = st.get('fields') or BULK_FIELDS
+    while step < len(fields):
+        key, _, def_base = fields[step]
         default_val = defaults.get(key, def_base)
 
-        if key != "count" and st.get("skip_filled") and _for_skip(key, default_val, profile_mode=ask_missing_profile):
+        if key not in ("count", "awg_client_options") and st.get("skip_filled") and _for_skip(key, default_val, profile_mode=ask_missing_profile):
             st.setdefault("data", {}).setdefault(key, str(default_val))
             step += 1
             st["step"] = step
             continue
         break
 
-    if step >= len(BULK_FIELDS):
+    if step >= len(fields):
 
         if scope == "node":
             if not node_id or not iface_name:
@@ -6515,7 +6579,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await send_text(update, "⊘ Invalid count.", KB.peers_index())
             return
 
-        for k, _prompt, def_base in BULK_FIELDS:
+        for k, _prompt, def_base in fields:
             if k == "count":
                 continue
             if (k not in payload) or (payload[k] is None) or (str(payload[k]).strip() == ""):
@@ -6524,6 +6588,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         payload[k] = def_base
 
         payload = _payload_api(payload)
+        if payload.get("awg_client_options") == "inherit": payload.pop("awg_client_options")
 
         base = (payload.pop("name", "") or payload.pop("base_name", "") or "").strip()
         if base:
@@ -6573,7 +6638,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
             errors = 0
         else:
             payload["iface_id"] = int(iface_id)
-            res = bulk_create(iface_id, count, payload)
+            res = await asyncio.to_thread(bulk_create, iface_id, count, payload)
             if not isinstance(res, dict) or res.get("error"):
                 err = (res.get("error") if isinstance(res, dict) else "bad_response")
                 await edit_send(update,
@@ -6589,7 +6654,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
             iface_label = str(iface_name)
         else:
             try:
-                iface_label = _iface_id().get(int(iface_id), str(iface_id))
+                iface_label = (await asyncio.to_thread(_iface_id)).get(int(iface_id), str(iface_id))
             except Exception:
                 iface_label = str(iface_id)
 
@@ -6627,7 +6692,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_text(update, summary, KB.peers_index())
         return
 
-    key, prompt, def_base = BULK_FIELDS[step]
+    key, prompt, def_base = fields[step]
     base_val = defaults.get(key, def_base)
     default = "" if base_val is None else str(base_val)
 
@@ -6647,7 +6712,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not selected:
             default = ""
 
-    breadcrumb = f"▦ Bulk ({step+1}/{len(BULK_FIELDS)})"
+    breadcrumb = f"▦ Bulk ({step+1}/{len(fields)})"
     hint = f"\n(default: <code>{html(default)}</code>)" if default != "" else ""
     kb = menu_kb("bulk", key, allow_skip=(key != "count"))
     await edit_send(update, f"{breadcrumb}{tag}\n{prompt}{hint}{extra}", kb)
@@ -6702,9 +6767,10 @@ def _fmt_bool(v):
     s = str(v).strip().lower()
     return "True" if s in {"1","true","yes","on"} else "False"
 
-def profile_summary(pname: str) -> str:
-    p = profile_get(pname) or {}
-    is_def = (profile_default() == pname)
+def profile_summary(pname: str, snapshot=None) -> str:
+    snapshot = _profiles_load() if snapshot is None else snapshot
+    p = snapshot.get("profiles", {}).get(pname, {})
+    is_def = (str(snapshot.get("active") or snapshot.get("default") or "").strip() == pname)
     scope = (p.get("use_for") or "both").lower()
     scope_txt = "Subscription profile" if scope == "subscription" else "Peer profile"
 
@@ -6757,9 +6823,8 @@ def profile_summary(pname: str) -> str:
     return "\n".join(lines)
 
 
-def kb_profile_editor(pname: str) -> InlineKeyboardMarkup:
-
-    p = profile_get(pname) or {}
+def kb_profile_editor(pname: str, snapshot=None) -> InlineKeyboardMarkup:
+    p = profile_get(pname) if snapshot is None else snapshot.get("profiles", {}).get(pname, {})
     scope = str(p.get("use_for", "single")).lower()
 
     phone_btn = "Phone number" if scope == "single" else "Phone numbers"
@@ -6794,6 +6859,11 @@ def kb_profile_editor(pname: str) -> InlineKeyboardMarkup:
     ]
 
     return InlineKeyboardMarkup(rows)
+
+
+def render_profile_editor(pname):
+    snapshot = _profiles_load()
+    return profile_summary(pname, snapshot), kb_profile_editor(pname, snapshot)
 
 
 async def profile_new_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -7042,7 +7112,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pname = stp1["pname"]; key = stp1["key"]
         if text == "-":
             context.user_data.pop(STATE["P_EDIT_ONE"], None)
-            await edit_send(update, profile_summary(pname), kb_profile_editor(pname))
+            await edit_send(update, *(await asyncio.to_thread(render_profile_editor, pname)))
             return
 
         val = text
@@ -7058,7 +7128,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 v = text.strip().capitalize()
                 val = "Gi" if v.startswith("Gi") else "Mi"
         except Exception:
-            await edit_send(update, "⊘ Invalid value type.", kb_profile_editor(pname))
+            await edit_send(update, "⊘ Invalid value type.", await asyncio.to_thread(kb_profile_editor, pname))
             return
 
         p = (await asyncio.to_thread(profile_get, pname)) or {}
@@ -7066,7 +7136,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         (await asyncio.to_thread(profile_set, pname, {k: v for k, v in p.items() if k in PROFILE_KEYS}))
 
         context.user_data.pop(STATE["P_EDIT_ONE"], None)
-        await edit_send(update, profile_summary(pname), kb_profile_editor(pname))
+        await edit_send(update, *(await asyncio.to_thread(render_profile_editor, pname)))
         return
 
 
@@ -7078,7 +7148,14 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await _edit_menu(update, pid)
             return
 
-        payload = _payload_api({key: text})
+        try:
+            if key == 'awg_client_options':
+                from panel_core.awg_telegram import junk_options
+                payload = {key:junk_options(text,st1.get('awg_defaults'))}
+            else:
+                payload = _payload_api({key:text})
+        except ValueError as exc:
+            await send_text(update,str(exc)); return
         try:
             (await asyncio.to_thread(update_peer, pid, payload))
             await send_text(update, "● Saved.")
@@ -7107,6 +7184,11 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         fields = stc.get("fields") or ADVANCED_CREATE_FIELDS
         if 0 <= step < len(fields):
             key, _prompt, _def = fields[step]
+            if key == 'awg_client_options':
+                from panel_core.awg_telegram import junk_options
+                try: text = junk_options(text, stc.get('awg_defaults'))
+                except ValueError as exc:
+                    await send_text(update, str(exc)); return
             stc["data"][key] = text
             stc["step"] = step + 1
             context.user_data[STATE["CREATE"]] = stc
@@ -7116,8 +7198,14 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     stb = context.user_data.get(STATE.get("BULK"))
     if stb:
         step = int(stb.get("step", 0))
-        if 0 <= step < len(BULK_FIELDS):
-            key, _prompt, _def = BULK_FIELDS[step]
+        fields = stb.get("fields") or BULK_FIELDS
+        if 0 <= step < len(fields):
+            key, _prompt, _def = fields[step]
+            if key == 'awg_client_options':
+                from panel_core.awg_telegram import junk_options
+                try: text = junk_options(text, stb.get('awg_defaults'))
+                except ValueError as exc:
+                    await send_text(update, str(exc)); return
             stb["data"][key] = text
             stb["step"] = step + 1
             context.user_data[STATE["BULK"]] = stb
@@ -7164,78 +7252,43 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await send_text(update, "◇ I didn't catch that. Use the buttons below.", KB.home())
 
+@admin_only
 async def on_doc(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    st = context.user_data.get(STATE.get("BACKUP_RESTORE_WAIT"))
-    if not st:
+    if not context.user_data.get(STATE.get("BACKUP_RESTORE_WAIT")):
         return
-
     doc = getattr(getattr(update, "message", None), "document", None)
     if not doc:
         return
-
     filename = (doc.file_name or "").strip()
     if not filename.lower().endswith(".zip"):
         await update.message.reply_html("⊘ Please send a <b>.zip</b> file.")
         return
-
+    if not doc.file_size or doc.file_size > telegram_restore.MAX_SIZE:
+        await update.message.reply_html("⊘ Telegram uploads must be no larger than 20 MiB. Upload larger backups in Backup &amp; restore on the panel.")
+        return
     try:
         tg_file = await context.bot.get_file(doc.file_id)
-        data_bytes = await tg_file.download_as_bytearray()
-        data_bytes = bytes(data_bytes)
-    except Exception as e:
-        (await asyncio.to_thread(_log_admin_update, update, "restore_download_failed", f"{type(e).__name__}: {e}"))
-        await update.message.reply_html("⊘ Failed to download the file from Telegram.")
-        return
-
-    restore_wg = "0"
-    try:
-        prefs_r = api.get(f"{API_PANEL}/api/backup/prefs", timeout=20)
-        prefs = prefs_r.json() if prefs_r.ok else {}
-        restore_wg = "1" if prefs.get("include_wg") else "0"
-    except Exception:
-        restore_wg = "0"
-
-    kind = (st.get("kind") or "auto").lower()
-
-    try:
-        files = {"file": (filename, data_bytes, "application/zip")}
-        form = {"kind": kind, "restore_wg": restore_wg}
-
-        r = api.post(f"{API_PANEL}/api/backup/restore_api", data=form, files=files, timeout=60)
-        preview = (r.text or "")[:400].replace("\n", "\\n")
-        (await asyncio.to_thread(_log_admin_update, update, "restore_api_resp", f"status={r.status_code} ok={r.ok} body={preview}"))
-
-        try:
-            j = r.json()
-        except Exception:
-            j = {"ok": False, "error": "non_json_response", "body_preview": preview, "status": r.status_code}
-
-        if (not r.ok) or (not isinstance(j, dict)) or (not j.get("ok")):
-            await update.message.reply_html(
-                "⊘ <b>Restore failed</b>\n"
-                f"<code>{html(str(j)[:800])}</code>"
-            )
-        else:
-            restored = j.get("restored") or {}
-            warnings = j.get("warnings") or []
-            msg = (
-                "● <b>Restore completed</b>\n"
-                f"• Kind: <code>{html(str(j.get('kind','?')))}</code>\n"
-                f"• DB: <b>{'YES' if restored.get('db') else 'NO'}</b>\n"
-                f"• Settings: <b>{'YES' if restored.get('settings') else 'NO'}</b>\n"
-                f"• WG conf: <b>{'YES' if restored.get('wg') else 'NO'}</b>\n"
-            )
-            if warnings:
-                msg += "\n⊘ <b>Warnings</b>\n" + "\n".join(f"• <code>{html(str(w))}</code>" for w in warnings)
-
-            msg += "\n\n<i>If services do not reflect changes, restart the panel and Wireguard services.</i>"
-            await update.message.reply_html(msg)
-
-    except Exception as e:
-        (await asyncio.to_thread(_log_admin_update, update, "restore_api_error", f"{type(e).__name__}: {e}"))
-        await update.message.reply_html("⊘ Restore request failed. Check panel logs.")
-    finally:
+        data = bytes(await tg_file.download_as_bytearray())
+        reference = await asyncio.to_thread(telegram_restore.stage, INSTANCE_DIR, data)
+        from urllib.parse import urlsplit
+        parsed = urlsplit(PANEL)
+        keyboard = None
+        if parsed.scheme == 'https' and parsed.hostname not in (None, 'localhost', '127.0.0.1', '::1', '0.0.0.0') and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment:
+            keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("Open in panel", url=PANEL + '/backup#telegram-restore=' + reference)]])
+        await update.message.reply_html(
+            "● <b>Backup ready for review</b>\n\n"
+            "Sign in to the panel, open Backup &amp; restore → Restore, and use the link or paste this one-time reference:\n"
+            f"<code>{html(reference)}</code>\n\n"
+            "Expires in 15 minutes. Confirm the restore in the panel. Do not send your password here.",
+            reply_markup=keyboard,
+        )
+        await asyncio.to_thread(_log_admin_update, update, 'restore_prepared', 'Backup prepared for administrator review')
         context.user_data.pop(STATE["BACKUP_RESTORE_WAIT"], None)
+    except ValueError as exc:
+        await update.message.reply_html("⊘ " + html(str(exc)))
+    except Exception as exc:
+        await asyncio.to_thread(_log_admin_update, update, 'restore_prepare_failed', type(exc).__name__)
+        await update.message.reply_html("⊘ Could not prepare the backup. Upload it directly in the panel or check the Telegram service logs.")
 
 
 async def start_create_with_profile(update: Update, context: ContextTypes.DEFAULT_TYPE, name: str):
@@ -7892,8 +7945,12 @@ async def _run_storebackup(sched: dict, *, reason: str | None = None) -> tuple[b
                     info = part.split(";", 1)[0].strip().strip('"').strip("'")
 
             if getattr(r, "ok", True) is False:
-                info = f"http {getattr(r, 'status_code', '??')}"
+                return False, f"http {getattr(r, 'status_code', '??')}"
 
+            if not r.headers.get("X-Backup-Saved-Name"):
+                return False, "Server did not confirm local backup storage."
+            if send_to_telegram and r.headers.get("X-Backup-Telegram-Sent") != "1":
+                return False, "Backup stored locally; Telegram delivery was not confirmed."
             return True, info
         finally:
             try:
@@ -8050,6 +8107,8 @@ async def _backup_scheduler_loop(stop_event: asyncio.Event):
 
 async def _admin_refresh_loop(stop_event: asyncio.Event):
     while not stop_event.is_set():
+        try: await asyncio.to_thread(telegram_restore.cleanup, INSTANCE_DIR)
+        except Exception as exc: logging.warning("Telegram restore cleanup unavailable: %s", type(exc).__name__)
         try: await asyncio.to_thread(_refresh_admin, True)
         except Exception as exc: logging.warning("Admin refresh failed: %s", exc)
         try: await asyncio.wait_for(stop_event.wait(), timeout=90)

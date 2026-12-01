@@ -24,7 +24,9 @@ def require_api_key_or_login(fn):
             return fn(*args, **kwargs)
         want = (current_app.config.get('API_KEY') or '').strip()
         auth = (request.headers.get('Authorization') or '').strip().split(None, 1)
-        bearer = auth[1].strip() if len(auth) == 2 and auth[0].lower() == 'bearer' else ''
+        if auth and (len(auth) != 2 or auth[0].lower() != 'bearer' or not auth[1].strip()):
+            return jsonify(error='Unauthorized'), 401
+        bearer = auth[1].strip() if auth else ''
         alternative = (request.headers.get('X-API-KEY') or '').strip()
         if bearer and alternative and not match_secret(bearer, alternative):
             return jsonify(error='Unauthorized'), 401

@@ -23,6 +23,7 @@ class InterfaceConfig(db.Model):
     dns         = db.Column(db.String(128))
     post_up     = db.Column(db.Text)
     post_down   = db.Column(db.Text)
+    remote_awg  = db.Column(db.Text)
     peers       = db.relationship('Peer', backref='iface', lazy=True)
     node_id = db.Column(db.Integer, db.ForeignKey('node.id'), nullable=True)
     node    = db.relationship('Node', backref='interfaces', lazy=True)
@@ -42,6 +43,7 @@ class Peer(db.Model):
     allowed_ips          = db.Column(db.String(256))
     endpoint             = db.Column(db.String(128))
     peer_endpoint        = db.Column(db.String(128))
+    awg_client_options   = db.Column(db.Text)
     persistent_keepalive = db.Column(db.Integer)
     mtu                  = db.Column(db.Integer)
     dns                  = db.Column(db.String(128))
@@ -49,7 +51,8 @@ class Peer(db.Model):
 
     data_limit_value     = db.Column(db.BigInteger)   
     data_limit_unit      = db.Column(db.String(2))    
-    bytes_offset         = db.Column(db.BigInteger, default=0)  
+    bytes_offset         = db.Column(db.BigInteger, default=0)
+    remote_counter_epoch = db.Column(db.String(32))
 
     time_limit_days      = db.Column(db.Float,default=0,)   
     start_on_first_use   = db.Column(db.Boolean, default=False)
