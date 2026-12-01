@@ -4,20 +4,16 @@ import argparse
 import base64
 import fcntl
 import hashlib
-import http.client
-import ipaddress
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import stat
-import ssl
 import subprocess
 import sys
 import tempfile
 import time
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / 'venv/bin/python'
@@ -277,83 +273,8 @@ def health_probe(deployment):
             raise ValueError
     except (ValueError, TypeError):
         raise RuntimeError('Existing valid Fernet encryption key is required; do not generate a replacement for encrypted data.') from None
-    if env.get('WG_DEPLOY_HEALTH_URL'):
-        config = deployment.readiness_config(ROOT, 'panel')
-        return lambda: deployment.readiness_ok(config)
-
-    def read_settings(name):
-        path = ROOT / 'instance' / name
-        if not path.exists():
-            return {}
-        value = json.loads(path.read_text())
-        if not isinstance(value, dict):
-            raise RuntimeError('Invalid panel runtime settings.')
-        return value
-
-    settings = read_settings('panel_settings.json')
-    runtime = read_settings('runtime.json')
-    cert = Path(str(settings.get('tls_cert_path') or ''))
-    private = Path(str(settings.get('tls_key_path') or ''))
-    tls = bool(settings.get('tls_enabled') and cert.is_file() and private.is_file())
-    if env.get('BIND'):
-        bind = env['BIND']
-    elif tls:
-        bind = str(env.get('BIND_HOST') or '0.0.0.0') + ':' + str(settings.get('https_port') or 443)
-    else:
-        bind = runtime.get('bind') or str(env.get('BIND_HOST') or '0.0.0.0') + ':' + str(runtime.get('port') or settings.get('http_port') or 8000)
-    parsed = urlsplit('http://' + str(bind))
-    host = parsed.hostname
-    if host in ('0.0.0.0', '::'):
-        host = '127.0.0.1' if host == '0.0.0.0' else '::1'
-    if host == 'localhost':
-        host = '127.0.0.1'
-    try:
-        if not ipaddress.ip_address(host or '').is_loopback:
-            raise ValueError
-    except ValueError:
-        raise RuntimeError('Set WG_DEPLOY_HEALTH_URL for a non-loopback bind before automatic maintenance.') from None
-    if not parsed.port or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
-        raise RuntimeError('Invalid panel bind for startup verification.')
-    headers = {'Authorization': 'Bearer ' + key}
-    trusted = [h.strip() for h in str(env.get('WG_TRUSTED_HOSTS') or '').split(',') if h.strip()]
-    if trusted:
-        domain = str(settings.get('domain') or '').strip()
-        if domain and any(domain == h or (h.startswith('.') and (domain == h[1:] or domain.endswith(h))) for h in trusted):
-            headers['Host'] = domain
-        elif host not in trusted and 'localhost' not in trusted:
-            raise RuntimeError('Set WG_DEPLOY_HEALTH_URL for the configured trusted hosts.')
-        elif 'localhost' in trusted and host not in trusted:
-            headers['Host'] = 'localhost'
-    fingerprint = None
-    if tls:
-        match = re.search(r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----', cert.read_text(), re.S)
-        if not match:
-            raise RuntimeError('Panel TLS certificate cannot be read for local verification.')
-        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(match.group())).digest()
-
-    def probe():
-        conn = None
-        try:
-            if tls:
-                context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-                context.check_hostname = False
-                context.verify_mode = ssl.CERT_NONE
-                conn = http.client.HTTPSConnection(host, parsed.port, timeout=5, context=context)
-                conn.connect()
-                if hashlib.sha256(conn.sock.getpeercert(binary_form=True)).digest() != fingerprint:
-                    return False
-            else:
-                conn = http.client.HTTPConnection(host, parsed.port, timeout=5)
-            conn.request('GET', '/api/healthz', headers=headers)
-            response = conn.getresponse()
-            return response.status == 200 and json.loads(response.read(4096)).get('ok') is True
-        except (OSError, ValueError, AttributeError, http.client.HTTPException):
-            return False
-        finally:
-            if conn is not None:
-                conn.close()
-
-    return probe
+    config = deployment.readiness_config(ROOT, 'panel')
+    return lambda: deployment.readiness_ok(config)
 
 
 def maintenance():

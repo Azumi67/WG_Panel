@@ -831,7 +831,7 @@ def main():
                 if not apply_staged(root,source,args.scope,status,backup,preferred=args.service,metadata=metadata):
                     raise SystemExit(1)
         except Exception as exc:
-            status.set(status='failed',stage='failed',percent=100,message='Update refused or failed before deployment. Check details.',failure_detail=str(exc),completed_at=utc())
+            status.set(status='failed',stage='failed',percent=min(99, status.data.get('percent', 0)),message='Update refused or failed before deployment. Check details.',failure_detail=str(exc),completed_at=utc())
             raise
 
 
