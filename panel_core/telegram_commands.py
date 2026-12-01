@@ -60,13 +60,13 @@ def commands(rows, language):
 
 
 class MenuPublisher:
-    def __init__(self, transport, *, clock=time.monotonic):
+    def __init__(self, transport, *, clock=time.monotonic, initializer=None):
         self.transport = transport
         self.clock = clock
         self.lock = threading.Lock()
         self.cache = {}
         self.pending = set()
-        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='telegram-menu')
+        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='telegram-menu', initializer=initializer)
 
     def __enter__(self):
         return self
