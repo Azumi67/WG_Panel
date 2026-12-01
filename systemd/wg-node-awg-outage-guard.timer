@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the WG Panel AWG emergency quota guard
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+Unit=wg-node-awg-outage-guard.service
+
+[Install]
+WantedBy=timers.target

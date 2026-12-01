@@ -1,0 +1,12 @@
+[Unit]
+Description=WG Panel AWG standalone emergency quota guard (opt-in staging)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/usr/local/bin/WG_Panel
+EnvironmentFile=/usr/local/bin/WG_Panel/agent/.env
+ExecStart=/usr/local/bin/WG_Panel/agent/venv/bin/python -m agent.awg_outage_guard
+UMask=0077
+TimeoutStartSec=90
