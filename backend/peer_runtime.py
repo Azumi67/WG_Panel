@@ -173,6 +173,7 @@ def bind_render_peer_template_preview(_panel_context):
             tpl,
             token="PREVIEW_TOKEN",
             preview=True,
+            portal_protocol='mixed',
             peer_appearance=settings.get('appearance', {}),
             support_telegram=socials['telegram'],
             support_whatsapp=socials['whatsapp'],
@@ -250,16 +251,64 @@ def bind_render_peer_template_preview(_panel_context):
 
 
 def bind_node_get(_panel_context):
-    def node_get(n: _panel_context.Node, path: str, timeout=6):
-        return _panel_context._node_client.get(n.base_url, path, _panel_context._read_api_key(n), timeout=timeout)
+    def bridge(n):
+        from panel_core.remote_awg import Bridge
+        key = _panel_context._read_api_key(n)
+        client = _panel_context._node_client
+        def known_interface(name):
+            return _panel_context.InterfaceConfig.query.filter_by(node_id=n.id,name=f'n{n.id}:{name}').first()
+        def known_peer(public):
+            matches = (_panel_context.InterfaceConfig.query.join(_panel_context.Peer, _panel_context.Peer.iface_id == _panel_context.InterfaceConfig.id)
+                       .filter(_panel_context.InterfaceConfig.node_id == n.id, _panel_context.Peer.public_key == public).all())
+            if len(matches)>1:
+                raise RuntimeError('Ambiguous node peer identity.')
+            return matches[0] if matches else None
+        return Bridge(n, lambda path,timeout:client.get(n.base_url,path,key,timeout=timeout),
+                      lambda path,payload,timeout:client.post(n.base_url,path,key,payload,timeout=timeout),
+                      lambda path,payload,timeout:client.delete(n.base_url,path,key,payload or None,timeout=timeout),
+                      known_interface,known_peer)
 
+    def node_get(n: _panel_context.Node, path: str, timeout=6):
+        from panel_core.node_client import session_scope
+        with session_scope():
+            return bridge(n).read(path,timeout)
+
+    def record_remote_final_sample(n, response, *, disabled=False):
+        from panel_core.remote_awg import is_remote
+        from panel_core.node_counters import transfer_bytes
+        if not isinstance(response,dict) or response.get('ok') is not True or not response.get('public_key') or not response.get('iface'):
+            return
+        if response.get('enabled') is not False and response.get('deleted') is not True:
+            return
+        peer = (_panel_context.Peer.query.join(_panel_context.InterfaceConfig)
+                .filter(_panel_context.InterfaceConfig.node_id == n.id,
+                        _panel_context.InterfaceConfig.name == f"n{n.id}:{response['iface']}",
+                        _panel_context.Peer.public_key == response['public_key']).first())
+        if peer is None or not is_remote(peer.iface):
+            return
+        if response.get('before_transfer') is not None:
+            from panel_core.awg_accounting import accumulate
+            sample = response['before_transfer']
+            accumulate(peer,sum(transfer_bytes(sample)),sample.get('runtime_epoch'),_panel_context._accumulate_peer_usage)
+        if disabled:
+            peer.bytes_offset = 0
+            peer.remote_counter_epoch = None
 
     def node_post(n: _panel_context.Node, path: str, payload=None, timeout=30):
-        return _panel_context._node_client.post(n.base_url, path, _panel_context._read_api_key(n), payload, timeout=timeout)
-
+        from panel_core.node_client import session_scope
+        with session_scope():
+            response = bridge(n).mutate(path,payload,timeout)
+        if path.startswith('/api/peer/') and path.endswith('/disable'):
+            record_remote_final_sample(n,response,disabled=True)
+        return response
 
     def node_delete(n: _panel_context.Node, path: str, payload=None, timeout=30):
-        return _panel_context._node_client.delete(n.base_url, path, _panel_context._read_api_key(n), payload, timeout=timeout)
+        from panel_core.node_client import session_scope
+        with session_scope():
+            response = bridge(n).mutate(path,payload,timeout,delete=True)
+        if path.startswith('/api/peer/'):
+            record_remote_final_sample(n,response)
+        return response
 
 
     def _peer_ping_ok(peer, timeout_sec: float = 0.8) -> bool:
@@ -303,20 +352,8 @@ def bind_node_get(_panel_context):
     ) -> dict:
         now = _panel_context.now_ts()
 
-        try:
-            if handshake_window is None:
-                handshake_window = int(
-                    _panel_context.os.environ.get(
-                        'WG_ONLINE_HANDSHAKE_WINDOW',
-                        '45',
-                    )
-                )
-            else:
-                handshake_window = int(handshake_window)
-        except (TypeError, ValueError):
-            handshake_window = 45
-
-        handshake_window = max(5, handshake_window)
+        from panel_core.runtime_counters import handshake_window as configured_window
+        handshake_window = configured_window(handshake_window)
 
         probe_first = str(
             _panel_context.os.environ.get(
@@ -684,21 +721,30 @@ def bind_apply_endpoint_default(_panel_context):
 
 
     def _node_peer_live_total_bytes(node, peer):
+        from panel_core.remote_awg import is_remote
+        strict = is_remote(peer.iface)
 
         try:
             iface_raw = peer.iface.name if peer.iface else ''
             iface_name = iface_raw.split(':', 1)[1] if ':' in iface_raw else iface_raw
 
             data = _panel_context.node_get(node, '/api/peers' + (f'?iface={iface_name}' if iface_name else ''), timeout=8) or {}
+            if strict and data.get('runtime_available') is not True:
+                raise RuntimeError('Remote AWG counters unavailable.')
             rows = data.get('peers') if isinstance(data, dict) else []
             for row in rows or []:
                 if row.get('public_key') == peer.public_key:
-                    rx_mib = float(row.get('rx_mib') or 0)
-                    tx_mib = float(row.get('tx_mib') or 0)
-                    return int((rx_mib + tx_mib) * 1024 * 1024)
+                    from panel_core.node_counters import transfer_bytes
+                    total = sum(transfer_bytes(row))
+                    if strict:
+                        from panel_core.awg_accounting import reset_epoch
+                        reset_epoch(peer,row)
+                    return total
         except Exception:
             _panel_context.current_app.logger.debug("Could not read node live transfer for peer %s", getattr(peer, 'id', '?'))
 
+        if strict:
+            raise RuntimeError('Remote AWG counters unavailable; usage was preserved.')
         return 0
 
 

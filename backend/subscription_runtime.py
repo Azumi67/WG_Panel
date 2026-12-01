@@ -376,7 +376,9 @@ def bind_flag_from_cc(_panel_context):
             elif may_disclose_topology:
                 endpoint = getattr(peer, 'endpoint', '') or ''
 
+            from panel_core.portal_clients import peer_protocol
             locs.append({
+                'protocol': peer_protocol(peer),
                 'link_id': link.id,
                 'peer_id': peer.id,
                 'name': peer.name,

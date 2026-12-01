@@ -232,7 +232,6 @@ AGENT_DIR = Path(__file__).resolve().parent
 ROOT_MARKER = Path.home() / ".wg_node_root.json"
 
 DEFAULT_CLONE_DIR = Path("/usr/local/bin/wg_panel")
-DEFAULT_GIT_URL = "https://github.com/Azumi67/WG_Panel.git"
 
 def _write(p: Path, text: str):
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -241,6 +240,8 @@ def _write(p: Path, text: str):
     tmp.replace(p)
 
 def _root() -> Path:
+    if Path.cwd() == AGENT_DIR.parent and (AGENT_DIR.parent / "VERSION").is_file():
+        return AGENT_DIR.parent
     if ROOT_MARKER.exists():
         try:
             d = json.loads(ROOT_MARKER.read_text(encoding="utf-8"))
@@ -330,65 +331,48 @@ def isitroot() -> bool:
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
-def git_clone_to(dest: Path, url: str):
-    dest = dest.expanduser().resolve()
-    dest.parent.mkdir(parents=True, exist_ok=True)
-
-    if dest.exists():
-        try:
-            if dest.is_dir() and any(dest.iterdir()):
-                warn(f"Destination not empty: {dest}")
-                return
-        except Exception:
-            warn(f"Cannot read destination: {dest}")
-            return
-
-    run(["git", "clone", url, str(dest)], "git clone")
+def agent_dependencies_ready(python: Path) -> bool:
+    return (python.is_file()
+            and run([str(python), "-m", "pip", "check"], "Check dependencies") == 0
+            and run([str(python), "-c", "import flask, requests, dotenv, cryptography"],
+                    "Check agent imports") == 0)
 
 
 def install_requirements(root: Path):
     if not isitroot():
         err("Install requires sudo/root.")
-        pause()
-        return
-
+        return False
     a = agent_dir(root)
     req = a / "requirements.txt"
-    if not req.exists():
+    if not req.is_file():
         err(f"Missing: {_paths(str(req))}")
-        warn("TIP: Clone the repo correctly first (Install -> option 1).")
-        pause()
-        return
-
-    run(["apt-get","update","-y"], "apt-get update")
-    run([
-    "apt-get", "install", "-y",
-    "-o", "Dpkg::Options::=--force-confnew",
-    "git",
-    "curl",
-    "ca-certificates",
-    "python3-venv",
-    "python3-pip",
-    "iptables",
-    "nftables",
-    "iproute2",
-    ], "system deps") 
-
+        return False
+    commands = [
+        (["apt-get", "update", "-y"], "apt-get update"),
+        (["apt-get", "install", "-y", "-o", "Dpkg::Options::=--force-confnew",
+          "git", "curl", "ca-certificates", "python3-venv", "python3-pip", "iptables",
+          "nftables", "iproute2"], "system deps"),
+    ]
     venv = a / "venv"
-    pip  = venv / "bin" / "pip"
     if not venv.exists():
-        run(["python3","-m","venv",str(venv)], "create agent venv")
-
-    run([str(pip),"install","-U","pip","wheel"], "pip upgrade")
-    rc = _live([str(pip), "install", "-r", str(req)], "pip install (live)", timeout=1200)
-    if rc != 0:
-        err("pip install failed.")
-        warn("TIP: Check output above. Often fixed by: pip install -U pip wheel setuptools")
-        pause()
-        return
-
-    ok("Requirements installed.")
-    pause()
+        commands.append((["python3", "-m", "venv", str(venv)], "create agent venv"))
+    for cmd, title in commands:
+        if run(cmd, title):
+            err(f"{title} failed. Correct the error and retry dependency installation.")
+            return False
+    python = venv / "bin" / "python"
+    if not python.is_file():
+        err("Agent virtual environment is incomplete.")
+        return False
+    if _live([str(python), "-m", "pip", "install", "--require-hashes", "-r", str(req)],
+             "Install pinned dependencies", timeout=1200):
+        err("Dependency installation failed. Retry after correcting the package repository or network error.")
+        return False
+    if not agent_dependencies_ready(python):
+        err("Agent dependency verification failed.")
+        return False
+    ok("Requirements installed and verified.")
+    return True
 
 
 def _wireguard_installed() -> bool:
@@ -1086,7 +1070,7 @@ def install_agent(root: Path):
         return
     if not node_agent.exists():
         err("agent/node_agent.py missing.")
-        warn("TIP: Clone the repo correctly first.")
+        warn("TIP: Install reviewed or verified source first.")
         pause()
         return
     if not vpy.exists():
@@ -1130,72 +1114,45 @@ def install_step_1():
         return
 
     clear()
-    header("Install: Step 1", "Clone + Requirements")
-
-    root_now = _root()
-    if (root_now / ".git").exists() and _cmd("git"):
-        info("Git status")
-        rc, out, _ = run_out(["git", "-C", str(root_now), "status", "-sb"])
-        if rc == 0 and out.strip():
-            print(box("Repository", [c(line, BR_WHT) for line in out.strip().splitlines()[:6]], BR_CYN))
-        print()
-
-    dest = ask("Clone directory", str(DEFAULT_CLONE_DIR), True).strip()
+    header("Install: Step 1", "Verified source + requirements")
+    dest = ask("Installation directory", str(_root() if (AGENT_DIR.parent / "VERSION").is_file() else DEFAULT_CLONE_DIR), True).strip()
     if not dest:
         warn("Canceled.")
         pause()
         return
-
-    dest_path = Path(dest).expanduser().resolve()
-    url = DEFAULT_GIT_URL  
-
-    print(hr("─", DIM))
-    info("Clone project")
-
-    if not _cmd("git"):
-        run(["apt-get","update","-y"], "apt-get update")
-        run(["apt-get","install","-y","git"], "install git")
-
-    if dest_path.exists() and any(dest_path.iterdir()):
-        warn("Destination exists and is not empty.")
-        if confirm("Use it as root (no clone)?", True):
-            set_root(dest_path)
-            ok(f"Root set: {_paths(str(dest_path))}")
-
-            node_command()
-
-        pause()
-        return
-
-    env = os.environ.copy()
-    env.setdefault("GIT_TERMINAL_PROMPT", "0")
-
-    print(left_margin() + c(f"{TAG_RUN} ", BR_CYN) + c("git clone (quiet)", BR_WHT))
-    p = subprocess.run(
-        ["git", "clone", "--depth", "1", "--quiet", url, str(dest_path)],
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    if p.returncode != 0:
-        err("git clone failed.")
-        if (p.stderr or "").strip():
-            warn(p.stderr.strip()[:400])
-        pause()
-        return
-
+    dest_path = Path(os.path.abspath(os.path.expanduser(dest)))
+    if dest_path.exists() or dest_path.is_symlink():
+        if not dest_path.is_dir() or dest_path.is_symlink():
+            err("Select a real directory, not a symbolic link.")
+            pause()
+            return
+        if not confirm("Use this independently reviewed local source?", False):
+            pause()
+            return
+        if not all((dest_path / name).is_file() for name in ('VERSION','agent/node.py','agent/node_agent.py','agent/protocols.py','agent/requirements.txt')):
+            err("Select the extracted WGPanel project directory, not its parent.")
+            pause()
+            return
+    else:
+        print("Install the independently verified release public key before proceeding.")
+        local = ask("Signed release ZIP path (blank for latest signed GitHub release)", "", True).strip()
+        cmd = [sys.executable, '-m', 'scripts.install_node_source', str(dest_path)]
+        if local:
+            cmd.extend(['--archive', str(Path(local).expanduser().absolute())])
+        result = subprocess.run(cmd, cwd=AGENT_DIR.parent)
+        if result.returncode:
+            err("Verified installation refused. Check the trusted public key and release assets.")
+            pause()
+            return
     set_root(dest_path)
-    ok(f"Cloned and set root: {_paths(str(dest_path))}")
-
+    ok(f"Root set: {_paths(str(dest_path))}")
+    if confirm("Install dependencies for this source?", True):
+        if not install_requirements(dest_path):
+            warn("Source retained. Retry step 1 before configuring the service.")
+            pause()
+            return
     node_command()
-
-    print(hr("─", DIM))
-    info("Install requirements")
-    install_requirements(_root())
-
-    node_command()
+    pause()
 
 
 def install_step_2():
@@ -1205,6 +1162,11 @@ def install_step_2():
         pause()
         return
 
+    python = agent_dir(root) / "venv" / "bin" / "python"
+    if not agent_dependencies_ready(python):
+        err("Complete dependency installation in step 1 first.")
+        pause()
+        return
     clear()
     header("Install: Step 2", "WireGuard + Env + TLS + Service")
     print(box("Flow", [
@@ -1213,6 +1175,7 @@ def install_step_2():
         "3) Configure agent/.env",
         "4) Optional TLS via certbot",
         "5) Create + enable wg-node-agent.service",
+        "6) Optional AmneziaWG runtime (install & verify)",
     ], BR_CYN))
     pause("Press Enter to start...")
 
@@ -1250,6 +1213,11 @@ def install_step_2():
     print(hr("─", DIM))
     info("Service")
     install_agent(root)
+    if svc_state("wg-node-agent.service") == "active":
+        if confirm("Optional: Install and verify AmneziaWG runtime now?", False):
+            protocol_preparation_menu(root)
+    else:
+        warn("Node service is not active. Finish setup before installing AmneziaWG from Install & setup (option 3).")
 
 
 def svc_state(name: str) -> str:
@@ -1543,10 +1511,10 @@ def _download_release_zip(url: str, out: Path) -> None:
         raise RuntimeError("Downloaded release archive is unexpectedly small.")
 
 
-def _run_coordinated_node_update(root,archive=None,tag='main'):
+def _run_coordinated_node_update(root,archive=None,tag='latest'):
     root=Path(root).resolve()
     helper=root/'scripts'/'panel_update.py'
-    if not helper.is_file():err('Coordinated update helper is missing. Install Phase 7 manually first.');return False
+    if not helper.is_file():err('Coordinated update helper is missing. Install the current coordinated-update package manually first.');return False
     python=root/'agent'/'venv'/'bin'/'python'
     cmd=[str(python if python.is_file() else Path(sys.executable)),str(helper),'--root',str(root),
         '--repo','Azumi67/WG_Panel','--scope','node','--status',str(root/'instance'/'node_update_status.json'),'--target',tag]
@@ -1566,7 +1534,7 @@ def downgrade_release(root: Path):
     clear()
     header("Downgrade", "GitHub release ZIP + automatic rollback")
     print(box("Safety", [
-        "• Downloads only a published GitHub release ZIP.",
+        "• Requires a signed published release; older releases are refused.",
         "• Creates a rollback archive before replacing code.",
         "• Preserves .env, instance, backups, venvs and .git.",
         "• Refreshes dependencies and validates Python entry points.",
@@ -1622,16 +1590,13 @@ def downgrade_release(root: Path):
         f"Project root: {c(_paths(str(root)), BR_WHT)}",
     ], BR_YEL))
 
-    if not confirm(f"Downgrade code to {tag}?", False):
+    if not confirm(f"Install authenticated release {tag}?", False):
         warn("Canceled.")
         pause()
         return
 
     try:
-        with tempfile.TemporaryDirectory(prefix='wg-node-release-') as tmp:
-            archive=Path(tmp)/'release.zip'
-            _download_release_zip(rel['zipball_url'],archive)
-            _run_coordinated_node_update(root,archive,tag)
+        _run_coordinated_node_update(root,tag=tag)
     except Exception as exc:
         err(f'Release deployment failed: {exc}')
 
@@ -1686,10 +1651,11 @@ def uninstall_menu(root: Path):
 def install_menu():
     while True:
         clear()
-        header("Install", "two steps")
+        header("Install / Setup", "guided + components")
         print(box("Install Menu", [
-            "1) Clone project + install requirements",
+            "1) Select reviewed local project or signed release + dependencies",
             "2) Configure WireGuard + Env + TLS + create service",
+            "3) AmneziaWG runtime (install & verify)",
             "0) Back",
         ], BR_CYN))
 
@@ -1700,6 +1666,8 @@ def install_menu():
             _action("Install step 1", install_step_1)
         elif ch == "2":
             _action("Install step 2", install_step_2)
+        elif ch == "3":
+            _action("AmneziaWG runtime", lambda: protocol_preparation_menu(_root()))
         else:
             warn("Invalid option.")
             time.sleep(0.25)
@@ -2325,6 +2293,87 @@ def action_menu(items: List[Tuple[str, str, str]]) -> str:
             out.append((" " * gap).join(rows[index] if index < len(rows) else " " * cell for rows in cells))
     out.append("  " + c(" 0 ", UI_KEY + BR_CYN) + c("  Exit", DIM))
     return "\n".join(out)
+
+
+def protocol_preparation_menu(root):
+    script = agent_dir(root) / 'protocols.py'
+    python = agent_dir(root) / 'venv' / 'bin' / 'python'
+    if not isitroot():
+        err('Run sudo wgnode to install AmneziaWG.')
+        pause()
+        return
+    if not script.is_file():
+        err('Update the Node Agent before using AmneziaWG runtime setup.')
+        pause()
+        return
+    if not python.is_file():
+        warn('Complete Node dependency setup before installing AmneziaWG.')
+        pause()
+        return
+    clear()
+    header("AmneziaWG runtime", "Node / Install & setup")
+    try:
+        status = subprocess.run([str(python), str(script), 'status', '--summary'], check=False, timeout=30, capture_output=True, text=True)
+        lines = []
+        if status.returncode == 0:
+            for line in (getattr(status, 'stdout', '') or '').splitlines():
+                line = line.strip()
+                if line == 'WireGuard: Tools detected':
+                    lines.append(c(line, BR_GRN))
+                elif line.startswith('AmneziaWG: AWG ') and line.endswith(' prepared'):
+                    lines.append(c(line, BR_CYN))
+                elif line in ('WireGuard: Tools not detected', 'AmneziaWG: Not prepared', 'AmneziaWG: External runtime detected'):
+                    lines.append(c(line, BR_YEL))
+                elif line:
+                    lines.append(c(line, BR_WHT))
+        if not lines:
+            lines.append(c('Runtime status unavailable.', BR_YEL))
+            if status.returncode:
+                lines.append(c(f'Status check exited with code {status.returncode}.', DIM))
+        lines.extend(['', c('Prepared does not mean verified.', DIM),
+                      c('No customer interface is created or started here.', DIM)])
+        print(box('Runtime status', lines, border_color=BR_CYN))
+        print()
+        print(box('Runtime actions', [
+            c('INSTALL & VERIFY', BR_GRN),
+            '1) Install & verify AWG 2.0',
+            '2) Install & verify AWG 3.1',
+            '',
+            c('MAINTENANCE', BR_CYN),
+            '3) Verify prepared AWG',
+            '',
+            '0) Back',
+        ], border_color=BR_CYN))
+        print()
+        choice = ask('Select', '', False).strip()
+        if choice not in ('1', '2', '3'):
+            return
+        if choice == '3':
+            status = json.loads(subprocess.check_output([str(python), str(script), 'status'], text=True, timeout=30))
+            generation = status['amneziawg']['prepared_generation']
+            if generation not in ('2.0', '3.1'):
+                err('Prepare a runtime first.')
+                pause()
+                return
+        else:
+            generation = '2.0' if choice == '1' else '3.1'
+            print(box('Before installing', [
+                c('A dedicated locked build account is created automatically.', BR_WHT),
+                c('Missing build dependencies may be installed.', BR_YEL),
+            ], border_color=BR_YEL))
+            if not confirm('Continue?', False):
+                return
+        cmd = [str(python), str(script), 'prepare', '--generation', generation, '--node-lock']
+        if choice == '3':
+            cmd.append('--verify')
+        result = subprocess.run(cmd, cwd=str(root), check=False)
+        if result.returncode:
+            warn('AmneziaWG preparation could not finish. Review the error and retry from Install & setup.')
+        else:
+            info('Runtime job submitted. Check the printed journal or AmneziaWG → Diagnostics on the controller for the verification result.')
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        err(f'AmneziaWG setup could not run: {type(exc).__name__}')
+    pause()
 
 
 def main_menu():

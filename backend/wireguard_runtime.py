@@ -1,3 +1,5 @@
+from panel_core.awg_runtime import tool, is_awg, is_awg_iface, service_action
+
 def bind_int_or_none(_panel_context):
     def _int_or_none(v):
         try:
@@ -39,6 +41,8 @@ def bind_int_or_none(_panel_context):
 
 
     def _copy_local_iface_from_parsed(existing, parsed):
+        if is_awg_iface(existing):
+            return existing
         new_priv = getattr(parsed, 'private_key', None)
         if (existing.private_key or '') != (new_priv or ''):
             existing.public_key = None
@@ -69,46 +73,26 @@ def bind_int_or_none(_panel_context):
 
         for iface_name in sorted(names):
             try:
-                dev = iface_name.split(':')[-1]
+                if ':' in iface_name:
+                    if failures is not None: failures.add(iface_name)
+                    continue
+                dev = iface_name
+                if is_awg(dev):
+                    from panel_core.runtime_counters import read_awg_counters
+                    rx_tx, hs = read_awg_counters(_panel_context.subprocess, tool(dev), dev)
+                    transfers.update({(iface_name, key): value for key, value in rx_tx.items()})
+                    handshakes.update({(iface_name, key): value for key, value in hs.items()})
+                    continue
 
-                lines = _panel_context.subprocess.check_output(
-                    ['wg', 'show', dev, 'dump'],
+                from panel_core.runtime_counters import parse_wg_dump
+                output = _panel_context.subprocess.check_output(
+                    [tool(dev), 'show', dev, 'dump'],
                     stderr=_panel_context.subprocess.DEVNULL,
                     timeout=2.0,
-                ).decode(
-                    errors='replace'
-                ).splitlines()
-
-                for line in lines[1:]:
-                    columns = line.split('\t')
-
-                    if len(columns) < 8:
-                        columns = line.split()
-
-                    if len(columns) < 8:
-                        continue
-
-                    public_key = columns[0].strip()
-
-                    if not public_key:
-                        continue
-
-                    try:
-                        latest_handshake = int(columns[4] or 0)
-                    except (TypeError, ValueError):
-                        latest_handshake = 0
-
-                    try:
-                        rx_bytes = int(columns[5] or 0)
-                        tx_bytes = int(columns[6] or 0)
-                    except (TypeError, ValueError):
-                        rx_bytes = 0
-                        tx_bytes = 0
-
-                    key = (iface_name, public_key)
-
-                    transfers[key] = (rx_bytes, tx_bytes)
-                    handshakes[key] = latest_handshake
+                ).decode()
+                rx_tx, hs = parse_wg_dump(output)
+                transfers.update({(iface_name, key): value for key, value in rx_tx.items()})
+                handshakes.update({(iface_name, key): value for key, value in hs.items()})
 
             except (
                 _panel_context.subprocess.TimeoutExpired,
@@ -174,6 +158,12 @@ def bind_int_or_none(_panel_context):
         persisted = max(0, persisted)
 
 
+        if getattr(getattr(peer, 'iface', None), 'node_id', None) is not None:
+            from panel_core.remote_awg import is_remote
+            if not is_remote(peer.iface):
+                from panel_core.node_counters import normalize_node_sample
+                live = normalize_node_sample(live, offset)
+
         if live == 0 and offset > 0:
             return int(persisted), 0, False
 
@@ -212,7 +202,8 @@ def bind_int_or_none(_panel_context):
     def _preview_peer_usage(peer, live_total):
         from types import SimpleNamespace
         snapshot = SimpleNamespace(bytes_offset=peer.bytes_offset,
-                                   used_bytes_total=peer.used_bytes_total)
+                                   used_bytes_total=peer.used_bytes_total,
+                                   iface=getattr(peer, 'iface', None))
         return _panel_context._accumulate_peer_usage(snapshot, live_total)[0]
 
 
@@ -252,6 +243,12 @@ def bind_int_or_none(_panel_context):
         iid = int(getattr(iface, "id", 0) or 0)
 
         if _panel_context._iface_up(dev):
+            return
+
+        if is_awg(dev):
+            service_action(dev, 'start')
+            if not _panel_context._iface_up(dev):
+                raise RuntimeError('AWG interface did not start.')
             return
 
         cmd = ['wg-quick', 'up', dev]

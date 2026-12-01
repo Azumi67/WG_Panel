@@ -58,7 +58,7 @@ def bind_inject_nav_flags(_panel_context):
     @_panel_context.app.context_processor
     def inject_nav_flags():
         v = set(_panel_context.current_app.view_functions.keys())
-        return {'HAS_NODES': 'nodes' in v, 'HAS_SETTINGS': 'settings_page' in v}
+        return {'HAS_NODES': 'nodes' in v, 'HAS_SETTINGS': 'settings_page' in v, 'HAS_AMNEZIAWG': 'amneziawg_page' in v}
 
 
     @_panel_context.app.context_processor
@@ -72,7 +72,8 @@ def bind_inject_nav_flags(_panel_context):
             timezone_name = 'UTC'
 
         return {
-            'PANEL_TIMEZONE': timezone_name
+            'PANEL_TIMEZONE': timezone_name,
+            'PANEL_VERSION': _panel_context.PANEL_VERSION
         }
 
     return {
