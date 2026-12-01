@@ -61,7 +61,7 @@
     busy=true;button.disabled=true;
     const controller=new AbortController();let timer;
     try {
-      const accepted=window.wgConfirm?await window.wgConfirm({title:'Restore customers?',body:'Recover customers from this backup. Deleted peers return paused; existing access states and consumed traffic are preserved.',okText:'Restore customers',cancelText:'Cancel'}):confirm('Recover customers from this backup?');
+      const accepted=window.wgConfirm?await window.wgConfirm({title:'Restore customers?',body:'Recover customers from this backup. Deleted peers return paused; existing access states and consumed traffic are preserved.',okText:'Restore customers',cancelText:'Cancel'}):false;
       if(!accepted)return;
       const body=new FormData(form);input.disabled=true;
       window.panelOperationProgress?.show('Recovering your customers…');status.textContent='';

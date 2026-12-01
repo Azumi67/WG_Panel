@@ -4,12 +4,37 @@ const label = iface => {
     const names = (Array.isArray(iface?.reseller_assignments) ? iface.reseller_assignments : []).map(owner => String(owner.username || '')).filter(Boolean);
     return names.length ? `Reseller · ${names.join(', ')}` : '';
 };
-function confirmAssignments(interfaces) {
-    if (document.documentElement.hasAttribute('data-reseller-workspace')) return true;
-    const assigned = [...new Set(interfaces.filter(Boolean).map(iface => label(iface) ? `${iface.node_name ? iface.node_name + ' / ' : ''}${iface.name || iface.iface || 'Interface'} — ${label(iface)}` : '').filter(Boolean))];
-    return !assigned.length || window.confirm(`Reseller-assigned interface:\n${assigned.join('\n')}\n\nYou are provisioning from the administrator panel. Continue?`);
+const pending = new WeakSet();
+const approved = new WeakSet();
+function assignments(interfaces) {
+    if (document.documentElement.hasAttribute('data-reseller-workspace')) return [];
+    return [...new Set(interfaces.filter(Boolean).map(iface => label(iface) ? `${iface.node_name ? iface.node_name + ' / ' : ''}${iface.name || iface.iface || 'Interface'} — ${label(iface)}` : '').filter(Boolean))];
 }
-window.WGResellerAssignment = {label, confirm: confirmAssignments};
+async function confirmAssignments(interfaces) {
+    const assigned = assignments(interfaces);
+    if (!assigned.length) return true;
+    if (!window.wgConfirm) return false;
+    return await window.wgConfirm({title:'Reseller-assigned interface',body:assigned.join('\n')+'\n\nYou are provisioning from the administrator panel. Continue?',okText:'Continue provisioning'});
+}
+function guardSubmit(event, getInterfaces) {
+    const form = event.target;
+    if (approved.delete(form)) return;
+    const current = getInterfaces(), warning = assignments(current);
+    if (!warning.length && !pending.has(form)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (pending.has(form)) return;
+    pending.add(form);
+    const submitter = event.submitter;
+    const signature = interfaces => JSON.stringify(interfaces.map(i => [i?.id, i?.name, i?.node_id, label(i)]));
+    const original = signature(current);
+    confirmAssignments(current).then(ok => {
+        if (!ok || !form.isConnected || original !== signature(getInterfaces())) return;
+        approved.add(form);
+        try { form.requestSubmit(submitter || undefined); } finally { approved.delete(form); }
+    }).catch(() => {}).finally(() => pending.delete(form));
+}
+window.WGResellerAssignment = {label, confirm: confirmAssignments, guardSubmit};
 const host=document.querySelector('[data-reseller-visibility]');
 if(!host||host.dataset.mounted)return;
 host.dataset.mounted='true';

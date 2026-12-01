@@ -81,13 +81,13 @@
  });
  document.addEventListener('submit',async e=>{
   const form=e.target,dialog=form.closest('dialog[id^="account-"]');if(!dialog||form.method.toLowerCase()!=='post'||form.hasAttribute('data-remove-account'))return;
-  e.preventDefault();if(dialog.dataset.saving==='true')return;
+  e.preventDefault();if(dialog.dataset.saving==='true'||dialog.dataset.confirming==='true')return;
   const dangerous=e.submitter?.dataset.accountConfirm;
   if(dangerous){const prompt={
    suspend:'Suspend this reseller and disable access for their customers?',
    rotate:'Rotate this reseller’s private link? Existing sessions and the previous link will stop working.',
    'reset-password':'Issue a new password setup link? Existing reseller sessions will be invalidated.'
-  }[dangerous];if(prompt&&!window.confirm(prompt))return;}
+  }[dangerous];if(prompt){dialog.dataset.confirming='true';try{if(!await window.wgConfirm(prompt))return;}finally{delete dialog.dataset.confirming;}}}
   const data=new FormData(form),selected=Number(dialog.dataset.selectedPanel||0);dialog.dataset.saving='true';
   const assignment=/\/(management-bot|network|permissions|limits)$/.test(form.action);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),assignment?90000:35000);
