@@ -164,6 +164,7 @@
       href="{{ url_for('static', filename='css/shell-controls.bundle.css') }}"
     />
     
+  <script defer src="{{url_for('static',filename='js/panel-dialog.js',v='dialogs')}}"></script>
   <link rel="stylesheet" href="{{url_for('static',filename='css/dashboard-modern.css')}}">
 <link rel="stylesheet" href="{{ url_for('reseller.static',filename='css/reseller.css') }}"><meta name="csrf-token" content="{{csrf_token()}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-desk.css')}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-workspace.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/workspace-interactions.css')}}"></head>
 <body class="rp-shell tenant-workspace {{'peers-page' if section=='peers' else ''}}" data-page="{{'users' if section=='peers' else 'subscriptions_page' if section=='subscriptions' else 'index'}}">
