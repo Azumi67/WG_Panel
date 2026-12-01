@@ -7,7 +7,7 @@
       .find(p => p[0] === name)?.[1] || '';
   }
   window.addEventListener('hashchange', () => {
-  document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open'));
+  document.querySelectorAll('.modal.open').forEach(m => {m.classList.remove('open');m.setAttribute('aria-hidden','true');});
   document.body.classList.remove('modal-open');
 });
 
@@ -419,7 +419,7 @@ async function prompt(title, def='') {
   if (typeof inputText === 'function') {
     return await inputText(title, def);
   }
-  const v = window.prompt(title, def);
+  const v = await window.wgPrompt(title, def);
   return v == null ? null : v.trim();
 }
 
@@ -627,7 +627,7 @@ function apiPath(p) {
   return nid ? `/api/nodes/${encodeURIComponent(nid)}${p}` : `/api${p}`;
 }
 function itStarted(p) {
-  return !p.start_on_first_use || !!p.first_used_at_ts;
+  return !p.start_on_first_use || !!p.first_used_at_ts || !!p.first_used_at;
 }
 function fmtDurShort(sec) {
   if (sec == null) return '–';
@@ -1653,8 +1653,8 @@ function cardHTML(p, i) {
       <div class="peer-live-block">
         <div class="peer-tags">${peerTagsHTML(p)}</div>
         <div class="peer-traffic">
-          <span><i class="fas fa-download"></i><b class="rx">${String(p.rx || '0')}</b> MB</span>
-          <span><i class="fas fa-upload"></i><b class="tx">${String(p.tx || '0')}</b> MB</span>
+          <span><i class="fas fa-download"></i><b class="rx">${p.runtime_sample_available === false ? '—' : String(p.rx || '0')}</b> MB</span>
+          <span><i class="fas fa-upload"></i><b class="tx">${p.runtime_sample_available === false ? '—' : String(p.tx || '0')}</b> MB</span>
         </div>
       </div>
 
@@ -1936,16 +1936,19 @@ function updateCard(card, p, i) {
 
   const set = (sel, txt) => { const el = card.querySelector(sel); if (el) el.textContent = txt; };
   const setHTML = (sel, html) => { const el = card.querySelector(sel); if (el) el.innerHTML = html; };
-  const started = (!p.start_on_first_use) || !!p.first_used_at_ts;
+  const started = itStarted(p);
 
   set('.peer-index', `${i + 1})`);
   set('.peer-name', p.name || '');
+  const nameEl = card.querySelector('.peer-name');
+  if (nameEl) nameEl.title = p.name || '';
+  setHTML('.peer-iface-line', `<i class="fas fa-network-wired"></i>${peerEsc(p.iface || '—')}`);
 
   const tagsEl = card.querySelector('.peer-tags');
   if (tagsEl) tagsEl.innerHTML = peerTagsHTML(p);
 
-  set('.peer-traffic .rx', String(p.rx || '0'));
-  set('.peer-traffic .tx', String(p.tx || '0'));
+  set('.peer-traffic .rx', p.runtime_sample_available === false ? '—' : String(p.rx || '0'));
+  set('.peer-traffic .tx', p.runtime_sample_available === false ? '—' : String(p.tx || '0'));
   set('.peer-ip .address', p.address || '');
 
   const epStr = endpointDisplay(p);
@@ -1966,6 +1969,10 @@ function updateCard(card, p, i) {
     : `${fmtAmountMiB(remMiB, p.limit_unit)} left · ${fmtLimit(p)} limit`;
   set('.peer-data .data-summary', currentDataText);
   set('.peer-timer .timer-text', timeBadge(p));
+  const dataChip = card.querySelector('.peer-data');
+  const timerChip = card.querySelector('.peer-timer');
+  if (dataChip) dataChip.title = p.unlimited ? `${currentUsedStr} used · No data cap` : `${fmtAmountMiB(remMiB, p.limit_unit)} remaining · ${fmtLimit(p)} limit`;
+  if (timerChip) timerChip.title = timeBadge(p);
 
   const en = card.querySelector('.enable-btn');
   const di = card.querySelector('.disable-btn');
@@ -2017,6 +2024,9 @@ function updateCard(card, p, i) {
   setHTML('.mi-tg',      peerDetailInner('paper-plane', 'Telegram', p.telegram_id || '–'));
   setHTML('.mi-iface',   peerDetailInner('network-wired', 'Interface', `<span class="mi-iface-name">${p.iface || '–'}</span>`));
 
+  const bars = card.querySelector('.peer-more-bars');
+  if (p.unlimited) bars?.remove();
+  else if (!bars) card.querySelector('.peer-more-grid')?.insertAdjacentHTML('beforebegin', peerProgressBar(p, ttl, started));
   const totalSec = timeLimitCapSeconds(p);
   const timePct = started && Number.isFinite(ttl) && totalSec > 0
     ? Math.max(0, Math.min(100, (ttl / totalSec) * 100))
@@ -2580,8 +2590,9 @@ if (!quiet && opts.forceLoading) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
 
     const data = await res.json();
-    if(signal.aborted || peersFetchCtrl !== ctrl)return;
-    const peers = data?.peers || [];
+    if(signal.aborted || peersFetchCtrl !== ctrl || getScopeId() !== scopeId || String(SELECTED_IFACE_ID ?? '') !== String(ifaceId ?? ''))return;
+    if(!Array.isArray(data?.peers))throw new Error('Invalid peer response');
+    const peers = data.peers;
     if (peers[0]?.display_timezone && typeof window.wgPanelApplyTimezone === 'function') {
       window.wgPanelApplyTimezone(peers[0].display_timezone, false);
     }
@@ -3765,6 +3776,7 @@ function makeIfaceBar() {
     <div class="iface-toolbar-label" aria-hidden="true">
       <i class="fas fa-network-wired"></i><span>Interface</span>
     </div>
+    <select class="input" id="peer-interface-select" aria-label="Select interface">${IFACES.map(x => `<option value="${peerEsc(String(x.id))}">${peerEsc(x.name)} · ${x.protocol==='amneziawg'?'AWG':'WG'}</option>`).join('')}</select>
     ${IFACES.map(x => `
       <button type="button"
               class="iface-btn"
@@ -3772,7 +3784,7 @@ function makeIfaceBar() {
               aria-pressed="false"
               aria-label="Select interface ${x.name}">
         <span class="iface-dot ${x.is_up === true ? 'up' : (x.is_up === false ? 'down' : '')}" title="${x.is_up === true ? 'Interface up' : (x.is_up === false ? 'Interface down' : 'Interface status unknown')}"></span>
-        <span class="iface-name">${peerEsc(x.name)}${window.WGResellerAssignment?.label(x) ? `<small class="iface-reseller-assignment">${peerEsc(window.WGResellerAssignment.label(x))}</small>` : ""}</span>
+        <span class="iface-name">${peerEsc(x.name)}${x.protocol==='amneziawg'?' · AWG':''}${window.WGResellerAssignment?.label(x) ? `<small class="iface-reseller-assignment">${peerEsc(window.WGResellerAssignment.label(x))}</small>` : ""}</span>
       </button>`).join('')}
   `;
 
@@ -3785,6 +3797,11 @@ function makeIfaceBar() {
     });
   }
 
+  const picker = host.querySelector('#peer-interface-select');
+  picker?.addEventListener('change',()=>setIfaceById(picker.value,{fromUser:true}));
+  const requested = new URLSearchParams(location.search).get('interface');
+  const linked = !getScopeId() && IFACES.find(x=>x.name===requested);
+  if(linked) { localStorage.setItem('selected_iface_id',String(linked.id)); history.replaceState(null,'',location.pathname); }
   const saved = localStorage.getItem('selected_iface_id');
   const id = (saved && IFACES.some(i => String(i.id) === String(saved)))
          ? saved
@@ -3798,6 +3815,8 @@ function updateActiveInterface() {
   const chip = $('#active-iface-chip');
   const iface = findIfaceById(SELECTED_IFACE_ID);
 
+  const picker = document.getElementById('peer-interface-select');
+  if(picker && iface) picker.value = String(iface.id);
   document.querySelectorAll('.iface-btn').forEach(btn => {
     const on = iface && String(btn.dataset.id) === String(iface.id);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -3850,8 +3869,8 @@ function updateActiveInterface() {
       }
 
       del.innerHTML = `<i class="fas fa-trash" aria-hidden="true"></i><span>Delete</span>`;
-      del.disabled = false;
-      del.title = `Delete interface ${iface.name}`;
+      del.disabled = iface.protocol === 'amneziawg';
+      del.title = iface.protocol === 'amneziawg' ? 'Delete from AmneziaWG after removing all peers' : `Delete interface ${iface.name}`;
     }
   } else if (chip) {
     chip.style.display = 'none';
@@ -4164,6 +4183,11 @@ function updateBulkChange() {
 
 async function submitBulk(ev) {
   ev.preventDefault();
+    if (bulkForm.dataset.submitting === '1') return;
+    bulkForm.dataset.submitting = '1';
+    const bulkSubmitter = ev.submitter;
+    if (bulkSubmitter) bulkSubmitter.disabled = true;
+    try {
 
   const fd = new FormData(bulkForm);
 const scopeId = getScopeId();
@@ -4178,7 +4202,7 @@ if (!iface) {
   return;
 }
 
-if (window.WGResellerAssignment?.confirm([iface]) === false) return;
+if (window.WGResellerAssignment && !(await window.WGResellerAssignment.confirm([iface]))) return;
     const ifaceId = scopeId ? rawIfaceId : Number(rawIfaceId);
 
 if (!scopeId && !ifaceId) {
@@ -4278,7 +4302,7 @@ if (!scopeId && !ifaceId) {
     toastSafe(`Created ${json?.created ?? finalCount} peers`, 'success');
 
     const bulkModal = document.getElementById('bulk-modal');
-    if (bulkModal) bulkModal.classList.remove('open');
+    if (bulkModal) closeModal(bulkModal);
 
     if (typeof refreshInterfacesUI === 'function') {
       await refreshInterfacesUI({ keepSelection: true, updateCreate: true, updateBulk: true });
@@ -4297,7 +4321,11 @@ if (!scopeId && !ifaceId) {
   } finally {
     if (loader) { loader.classList.add('hide'); setTimeout(() => loader.remove(), 500); }
   }
-}
+  } finally {
+      delete bulkForm.dataset.submitting;
+      if (bulkSubmitter) bulkSubmitter.disabled = false;
+    }
+  }
 
 (function notifyStuff(){
   if (typeof window.notify === 'function') return;
@@ -4441,8 +4469,7 @@ async function clickList(e) {
   if (btn.classList.contains('download-btn')) {
     const a = document.createElement('a');
     a.href = apiPeerPath(id, '/config?download=1');
-    a.target = '_blank';
-    a.rel = 'noopener';
+    a.download = '';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -4640,10 +4667,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (!form) return;
 
     form.addEventListener('submit', event => {
-      if (window.WGResellerAssignment?.confirm([findIfaceById(SELECTED_IFACE_ID)]) === false) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
+      window.WGResellerAssignment?.guardSubmit(event, () => [findIfaceById(SELECTED_IFACE_ID)]);
     }, true);
 
   const selectEl  = document.querySelector('#create-address-select');
@@ -4885,6 +4909,8 @@ if (scopeEl) {
   function openIfaceCreateModal() {
     const m = document.getElementById('iface-create-modal');
     if (!m) return;
+      if (window.interfaceCreateProtocol?.busy()) return;
+      document.getElementById("iface-create-form")?.reset();
 
     const usedNames = (window.IFACES || []).map(x => String(x.name || ''));
     let nextIdx = 0;
@@ -4906,7 +4932,8 @@ if (scopeEl) {
     if (dnsEl && !dnsEl.value) dnsEl.value = '1.1.1.1, 1.0.0.1';
     if (mtuEl && !mtuEl.value) mtuEl.value = '';
 
-    m.classList.add('open');
+    window.interfaceCreateProtocol?.open(getScopeId());
+      m.classList.add('open');
     m.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
     setTimeout(() => nameEl?.focus?.({ preventScroll: true }), 0);
@@ -4915,6 +4942,21 @@ if (scopeEl) {
   async function submitIfaceCreate(e) {
     e.preventDefault();
     const form = e.currentTarget;
+      if (window.interfaceCreateProtocol?.isAwg()) {
+        await window.interfaceCreateProtocol.submit(getScopeId(), async (name) => {
+          closeIfaceCreateModal();
+          await refreshInterfacesUI({keepSelection:false,updateCreate:true,updateBulk:true});
+          const created = (window.IFACES || []).find(x => String(x.name) === name);
+          if (created) setIfaceById(created.id,{fromUser:true,force:true});
+          await refreshPeers?.({abortPrev:true});
+        });
+        return;
+      }
+      if (window.interfaceCreateProtocol && !window.interfaceCreateProtocol.matches(getScopeId())) {
+        toastSafe('Server changed. Reopen the interface form.','warn');
+        return;
+      }
+
     const scopeId = getScopeId();
     const fd = new FormData(form);
     const payload = {

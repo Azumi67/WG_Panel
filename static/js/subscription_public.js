@@ -141,7 +141,7 @@ function timeSubText() {
           DATA.first_used_at,
           DATA.first_used_at_display
         )}`
-      : 'Waiting for the first WireGuard connection.';
+      : 'Waiting for the first VPN connection.';
   }
 
   const ttl =
@@ -188,33 +188,7 @@ function configUrl(id){return `/s/${encodeURIComponent(TOKEN)}/inbound/${id}/con
 function qrUrl(id){return `/s/${encodeURIComponent(TOKEN)}/inbound/${id}/qr`}
 function safeConfName(value){
   const clean=String(value||'wireguard').trim().replace(/[^A-Za-z0-9_.-]+/g,'_').replace(/^[._]+|[._]+$/g,'');
-  return `${clean||'wireguard'}.conf`;
-}
-async function downloadConfigFile(url, filename){
-  try{
-    const r=await fetch(url,{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/octet-stream,text/plain;q=0.9,*/*;q=0.8'}});
-    if(r.status===403){
-      await refreshData(true);
-      showToast(accessState().message || 'This subscription is no longer active');
-      return;
-    }
-    if(!r.ok) throw new Error(`HTTP ${r.status}`);
-    const raw=await r.blob();
-    const blob=new Blob([raw],{type:'application/octet-stream'});
-    const objectUrl=URL.createObjectURL(blob);
-    const a=document.createElement('a');
-    a.href=objectUrl;
-    a.download=safeConfName(filename);
-    a.style.display='none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
-    showToast('Config downloaded');
-  }catch(err){
-    console.error(err);
-    showToast('Download failed');
-  }
+  return `${clean.replace(/(?:\.conf|\.txt)+$/gi,'')||'wireguard'}.conf`;
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isCountryCode(cc){return /^[A-Z]{2}$/.test(String(cc||'').trim().toUpperCase())}
@@ -304,7 +278,7 @@ function renderLocations(){
   if(!access.allowed){grid.innerHTML=`<div class="empty">${escapeHtml(access.message||'Configs are unavailable for this subscription.')}</div>`;return}
   grid.innerHTML=locs.map(l=>{
     const initialLoc=cleanLocation(l), initialFlagHtml=flagMarkup(l.country_code,l.flag||'🌐'), host=publicAddress(l), needsGeo=!!host, label=escapeHtml(l.name||'wireguard');
-    return `<article class="loc" data-link="${l.link_id}" data-host="${escapeHtml(host)}" data-geo="${needsGeo?'1':'0'}"><div class="loc-top"><div class="loc-main"><div class="loc-name"><span class="loc-flag">${initialFlagHtml}</span><span class="loc-title">${escapeHtml(l.name||'Config')}</span></div><span class="loc-country">${needsGeo?'Detecting location...':escapeHtml(initialLoc)}</span></div><span class="status ${escapeHtml(String(l.status||'').toLowerCase())}">${escapeHtml(l.status||'offline')}</span></div><div class="loc-actions"><a class="loc-btn loc-download" href="${configUrl(l.link_id)}" data-download-config="${l.link_id}" data-filename="${label}" download="${label}.conf" title="Download config" aria-label="Download config"><i class="fas fa-download"></i></a><button class="loc-btn" data-qr="${l.link_id}" data-name="${label}" data-location="${escapeHtml(initialLoc)}"><i class="fas fa-qrcode"></i></button><button class="loc-btn" data-copy="${location.origin}${configUrl(l.link_id)}"><i class="fas fa-copy"></i></button></div></article>`;
+    return `<article class="loc" data-link="${l.link_id}" data-host="${escapeHtml(host)}" data-geo="${needsGeo?'1':'0'}"><div class="loc-top"><div class="loc-main"><div class="loc-name"><span class="loc-flag">${initialFlagHtml}</span><span class="loc-title">${escapeHtml(l.name||'Config')}</span>${l.protocol==='awg'?'<span class="protocol-loc-label">AWG</span>':''}</div><span class="loc-country">${needsGeo?'Detecting location...':escapeHtml(initialLoc)}</span></div><span class="status ${escapeHtml(String(l.status||'').toLowerCase())}">${escapeHtml(l.status||'offline')}</span></div><div class="loc-actions"><a class="loc-btn loc-download" href="${configUrl(l.link_id)}" data-download-config="${l.link_id}" data-filename="${label}" download="${safeConfName(label)}" title="Download config" aria-label="Download config"><i class="fas fa-download"></i></a><button class="loc-btn" data-qr="${l.link_id}" data-name="${label}" data-location="${escapeHtml(initialLoc)}"><i class="fas fa-qrcode"></i></button><button class="loc-btn" data-copy="${location.origin}${configUrl(l.link_id)}"><i class="fas fa-copy"></i></button></div></article>`;
   }).join('');
   detectVisibleGeo();
 }
@@ -453,7 +427,7 @@ if(downloadAllButton){
 function openQrDialog(id,name,locationLabel){
   const dialog=document.getElementById('qr-dialog'),img=document.getElementById('qr-image'),title=document.getElementById('qr-title'),locationEl=document.getElementById('qr-location'),download=document.getElementById('qr-download');
   if(!dialog||!img) return;
-  img.src=qrUrl(id); if(title)title.textContent=name||'WireGuard QR'; if(locationEl)locationEl.textContent=locationLabel||'Scan with the WireGuard app';
+  img.src=qrUrl(id); if(title)title.textContent=name||'VPN QR'; if(locationEl)locationEl.textContent=locationLabel||'Scan with the matching VPN app';
   if(download){download.href=configUrl(id);download.dataset.downloadConfig=id;download.dataset.filename=name||'wireguard';}
   dialog.hidden=false;document.body.classList.add('qr-open');
 }
@@ -464,17 +438,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeQrDialog();});
 document.addEventListener('click', e => {
   const dl = e.target.closest('[data-download-config]');
   if (dl) {
-    e.preventDefault();
+    dl.download = safeConfName(dl.dataset.filename || 'wireguard');
     e.stopPropagation();
-    downloadConfigFile(
-      dl.getAttribute('href'),
-      dl.dataset.filename || 'wireguard'
-    );
     return;
   }
 
   const q = e.target.closest('[data-qr]');
-  if(q){e.preventDefault();e.stopPropagation();openQrDialog(q.dataset.qr,q.dataset.name||'WireGuard',q.dataset.location||'Scan with the WireGuard app');return;}
+  if(q){e.preventDefault();e.stopPropagation();openQrDialog(q.dataset.qr,q.dataset.name||'VPN',q.dataset.location||'Scan with the matching VPN app');return;}
 
   const c = e.target.closest('[data-copy]');
   if (c) {

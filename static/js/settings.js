@@ -2328,7 +2328,6 @@ document.getElementById('rt-restart')
           languageSelect.dataset.savedLanguage = languageSelect.value;
           languageSelect.dispatchEvent(new Event('tg-language-render'));
         }
-        $('#tg-token').value = '';
         $('#tg-token').placeholder = s.has_token ? '•••••• (token already set)' : '123456:ABC-DEF...';
         const n = s.notify || {};
         const setChecked = (id, value) => {
@@ -2378,25 +2377,35 @@ document.getElementById('rt-restart')
       } catch (e) { toast('Save failed: ' + e.message, 'error'); }
     }
     async function updateToken() {
-      const tok = ($('#tg-token').value || '').trim();
+      const field = $('#tg-token'), save = $('#tg-update-token'), clear = $('#tg-clear-token');
+      if (save.disabled) return;
+      const tok = (field.value || '').trim();
       if (!tok) { toast('Enter a bot token', 'error'); return; }
+      save.disabled = clear.disabled = true;
       try {
         await jfetch('/api/telegram/token', { method:'POST', body: { bot_token: tok } });
-        $('#tg-token').value = '';
-        $('#tg-token').placeholder = '•••••• (token already set)';
+        if (field.value.trim() === tok) field.value = '';
+        field.placeholder = '•••••• (token already set)';
         toast('Bot token updated', 'success');
         updateChips({ enabled: $('#tg-enabled').checked, has_token: true, admins: [] });
       } catch (e) { toast('Token update failed: ' + e.message, 'error'); }
+      finally { save.disabled = clear.disabled = false; }
     }
     async function clearToken() {
+      const save = $('#tg-update-token'), clear = $('#tg-clear-token');
+      if (save.disabled) return;
       if (!await confirmDialog({ title:'Clear bot token?', body:'Notifications will stop until you set a new token.', okText:'Clear' })) return;
+      if (save.disabled) return;
+      save.disabled = clear.disabled = true;
       try {
         const result=await jfetch('/api/telegram/token', { method:'DELETE' });
+        $('#tg-token').value = '';
         $('#tg-token').placeholder = '123456:ABC-DEF...';
         toast(result.warning||'Bot token cleared', result.warning?'warning':'success');
         if(result.warning){const status=$('#tg-delivery-status');if(status)status.textContent=result.warning;}
         updateChips({ enabled: $('#tg-enabled').checked, has_token: false, admins: [] });
       } catch (e) { toast('Clear failed: ' + e.message, 'error'); }
+      finally { save.disabled = clear.disabled = false; }
     }
 
     function notificationInputs() {
@@ -2606,7 +2615,7 @@ document.getElementById('rt-restart')
       } finally {toggle.disabled=false;}
     });
     $('#tg-save')?.addEventListener('click',   saveSettings);
-    $('#tg-update-token')?.addEventListener('click', updateToken);
+    $('#tg-token-form')?.addEventListener('submit', event => { event.preventDefault(); updateToken(); });
     $('#tg-clear-token')?.addEventListener('click',  clearToken);
     $('#tg-test')?.addEventListener('click', sendTest);
 

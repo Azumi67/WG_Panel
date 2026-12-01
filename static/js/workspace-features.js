@@ -19,9 +19,20 @@
       const feedback = document.querySelector('[data-key-feedback]');
       if (key && feedback) feedback.textContent = await copy(key.value) ? 'Key copied.' : 'Copy failed. Show and select the key manually.';
     });
-    document.querySelectorAll('[data-confirm-action]').forEach(button => button.addEventListener('click', event => {
-      if (!window.confirm(button.dataset.confirmAction)) event.preventDefault();
-    }));
+    const pending = new WeakSet(), approved = new WeakSet();
+    document.addEventListener('submit', async event => {
+      const button = event.submitter, form = event.target;
+      if (!button?.dataset.confirmAction || approved.delete(form)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (pending.has(form)) return;
+      pending.add(form);
+      try {
+        if (!window.wgConfirm || !await window.wgConfirm(button.dataset.confirmAction) || !button.isConnected) return;
+        approved.add(form);
+        try { form.requestSubmit(button); } finally { approved.delete(form); }
+      } finally { pending.delete(form); }
+    }, true);
     const root = document.querySelector('[data-operation-history]'); if (!root) return;
     if (root.hasAttribute('data-server-history')) {
       root.querySelectorAll('[data-copy-ref]').forEach(button => button.addEventListener('click',async()=>{button.textContent=await copy(button.dataset.copyRef)?'Copied':'Copy failed';}));

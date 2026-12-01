@@ -180,6 +180,9 @@
     const publicIpv4 = info.public_ipv4 || '';
     const publicIpv6 = info.public_ipv6 || '';
     const publicIp = publicIpv4 || publicIpv6;
+    const awg = info.protocols?.amneziawg;
+    const prepared = awg?.prepared_generation;
+    const protocolLabel = prepared === '2.0' || prepared === '3.1' ? `AWG ${prepared} prepared` : awg?.system_tools_present ? 'External AWG detected' : awg ? 'WireGuard only' : 'Protocol inventory unavailable';
     const peerHealth = peers.total ? Math.round((peers.online / peers.total) * 100) : 0;
     const ifaceHealth = interfaces.total ? Math.round((interfaces.up / interfaces.total) * 100) : 0;
     const seenNote = status.key === 'online'
@@ -211,6 +214,7 @@
             ${publicIp ? `<span><i class="fas fa-globe"></i><b title="${escapeHtml(publicIp)}">${escapeHtml(publicIp)}</b></span>` : '<span><i class="fas fa-globe"></i><b>Public IP unavailable</b></span>'}
             ${publicIpv4 && publicIpv6 ? `<span><i class="fas fa-code-branch"></i><b title="${escapeHtml(publicIpv6)}">IPv4 + IPv6</b></span>` : ''}
             <span><i class="fas ${node.enabled ? 'fa-shield-halved' : 'fa-pause'}"></i><b>${node.enabled ? 'Monitoring enabled' : 'Monitoring paused'}</b></span>
+            <span><i class="fas fa-network-wired"></i><b>${escapeHtml(protocolLabel)}</b></span>
           </div>
         </div>
 
@@ -241,6 +245,8 @@
             <span>${node.enabled ? 'Enabled' : 'Paused'}</span>
           </label>
           <button class="nodes-btn nodes-btn--primary node-open-peers" type="button"><i class="fas fa-users"></i> Peers</button>
+          <button class="nodes-icon-btn node-diagnose" type="button" title="Diagnostics" aria-label="Diagnostics" ${node.enabled?'':'disabled'}><i class="fas fa-stethoscope"></i></button>
+          <button class="nodes-icon-btn node-awg" type="button" title="AmneziaWG runtime" aria-label="AmneziaWG runtime" ${node.enabled?'':'disabled'}><i class="fas fa-shield-halved"></i></button>
           <button class="nodes-btn nodes-btn--quiet node-edit" type="button"><i class="fas fa-pen"></i> Edit</button>
           <button class="nodes-icon-btn is-danger node-delete" type="button" title="Delete node" aria-label="Delete node"><i class="fas fa-trash"></i></button>
         </div>
@@ -506,6 +512,8 @@
       window.location.href = '/users';
       return;
     }
+    if (event.target.closest('.node-diagnose') && node.enabled) { window.location.href = '/operations?from=node&node=' + encodeURIComponent(id); return; }
+    if (event.target.closest('.node-awg') && node.enabled) { window.location.href = '/amneziawg?node=' + encodeURIComponent(id); return; }
     if (event.target.closest('.node-edit')) {
       openModal('edit', node);
       return;

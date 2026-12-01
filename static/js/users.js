@@ -10,7 +10,7 @@
   window.addEventListener("hashchange", () => {
     document
       .querySelectorAll(".modal.open")
-      .forEach((m) => m.classList.remove("open"));
+      .forEach((m) => { m.classList.remove("open"); m.setAttribute("aria-hidden", "true"); });
     document.body.classList.remove("modal-open");
   });
 
@@ -148,7 +148,7 @@
     const reason = String(p.conn_reason || "").replace(/_/g, " ");
 
     const tags = [
-      `<span class="peer-tag live-tag live-${c}" title="Live connection: ${cap(c)}${reason ? " · " + reason : ""}">
+      `<span class="peer-tag live-tag live-${c}" title="Live connection: ${cap(c)}${reason ? " · " + peerEsc(reason) : ""}">
       <span class="live-dot" aria-hidden="true"></span>
       <span class="live-word">Live</span>
       <b>${c === "online" ? "Online" : "Offline"}</b>
@@ -677,7 +677,7 @@
     return nid ? `/api/nodes/${encodeURIComponent(nid)}${p}` : `/api${p}`;
   }
   function itStarted(p) {
-    return !p.start_on_first_use || !!p.first_used_at_ts;
+    return !p.start_on_first_use || !!p.first_used_at_ts || !!p.first_used_at;
   }
   function fmtDurShort(sec) {
     if (sec == null) return "–";
@@ -1863,8 +1863,8 @@
       <div class="peer-live-block peer-row-traffic">
         <span class="peer-row-label">Traffic</span>
         <div class="peer-traffic">
-          <span><i class="fas fa-download"></i><b class="rx">${String(p.rx || "0")}</b><small>MB down</small></span>
-          <span><i class="fas fa-upload"></i><b class="tx">${String(p.tx || "0")}</b><small>MB up</small></span>
+          <span><i class="fas fa-download"></i><b class="rx">${(p.runtime_sample_available === false ? "—" : String(p.rx || "0"))}</b><small>MiB RX</small></span>
+          <span><i class="fas fa-upload"></i><b class="tx">${(p.runtime_sample_available === false ? "—" : String(p.tx || "0"))}</b><small>MiB TX</small></span>
         </div>
       </div>
 
@@ -2428,10 +2428,13 @@
       const el = card.querySelector(sel);
       if (el) { if(window.WGWorkspace) window.WGWorkspace.html(el,html); else el.innerHTML=html; }
     };
-    const started = !p.start_on_first_use || !!p.first_used_at_ts;
+    const started = itStarted(p);
 
     set(".peer-index", `${i + 1})`);
     set(".peer-name", p.name || "");
+    const nameEl = card.querySelector('.peer-name');
+    if (nameEl) nameEl.title = p.name || '';
+    setHTML('.peer-iface-line', `<i class="fas fa-network-wired"></i>${peerEsc(p.iface || '—')}`);
     set(".peer-owner-label", p.reseller_owner ? "Reseller · " + p.reseller_owner.username : "Administrator");
     const avatar = peerAvatarMeta(p);
     const avatarEl = card.querySelector(".peer-avatar");
@@ -2443,28 +2446,39 @@
     const tagsEl = card.querySelector(".peer-row-status, .peer-tags");
     if (tagsEl) { const markup=peerTagsHTML(p); if(window.WGWorkspace) window.WGWorkspace.html(tagsEl,markup); else tagsEl.innerHTML=markup; }
 
-    set(".peer-traffic .rx", String(p.rx || "0"));
-    set(".peer-traffic .tx", String(p.tx || "0"));
+    set(".peer-traffic .rx", (p.runtime_sample_available === false ? "—" : String(p.rx || "0")));
+    set(".peer-traffic .tx", (p.runtime_sample_available === false ? "—" : String(p.tx || "0")));
     set(".peer-address-line .address", p.address || "");
+    card.dataset.address = String(p.address || '').toLowerCase();
+    card.dataset.endpoint = String(endpointDisplay(p) || '').toLowerCase();
+    const addressLine = card.querySelector('.peer-address-line');
+    if (addressLine) addressLine.title = p.address || '';
 
     const epStr = endpointDisplay(p);
     const wrap = card.querySelector(".peer-row-network .endpoint-wrap, .peer-network-block .endpoint-wrap");
     if (wrap) {
       if (epStr) {
         wrap.style.removeProperty("display");
+        wrap.title = epStr;
         set(".peer-network-block .endpoint", epStr);
       } else {
         wrap.style.display = "none";
+        wrap.title = "";
+        set(".peer-network-block .endpoint", "");
       }
     }
 
     const remMiB = remainingMiB(p);
     const currentUsedStr = fmtAmountMiB(usedBytes(p) / 1048576, "Mi");
     const currentDataText = p.unlimited
-      ? `${currentUsedStr} used · No data cap`
+      ? `${currentUsedStr} used · No cap`
       : `${fmtAmountMiB(remMiB, p.limit_unit)} left · ${fmtLimit(p)} limit`;
     set(".peer-data .data-summary", currentDataText);
     set(".peer-timer .timer-text", timeBadge(p));
+    const dataChip = card.querySelector('.peer-data');
+    const timerChip = card.querySelector('.peer-timer');
+    if (dataChip) dataChip.title = p.unlimited ? `${currentUsedStr} used · No data cap` : `${fmtAmountMiB(remMiB, p.limit_unit)} remaining · ${fmtLimit(p)} limit`;
+    if (timerChip) timerChip.title = timeBadge(p);
     const currentCapMiB = toMiB(p.data_limit, p.limit_unit);
     const currentRemainPct = p.unlimited
       ? 100
@@ -2480,9 +2494,9 @@
       usageMeter.classList.remove('usage-unlimited', 'usage-danger', 'usage-warning', 'usage-empty', 'usage-normal');
       usageMeter.classList.add(p.unlimited ? 'usage-unlimited' : currentUsedPct >= 90 ? 'usage-danger' : currentUsedPct >= 75 ? 'usage-warning' : currentUsedPct <= 0 ? 'usage-empty' : 'usage-normal');
       usageMeter.dataset.remainingPct = currentRemainPct.toFixed(1);
-      usageMeter.title = `${currentRemainPct.toFixed(0)}% remaining · ${currentUsedPct.toFixed(0)}% used`;
+      usageMeter.title = p.unlimited ? "Unlimited data remaining" : `${currentRemainPct.toFixed(0)}% remaining · ${currentUsedPct.toFixed(0)}% used`;
     }
-    if (usageTrack) usageTrack.setAttribute('aria-valuenow', currentRemainPct.toFixed(0));
+    if (usageTrack) { usageTrack.setAttribute('aria-valuenow', currentRemainPct.toFixed(0)); usageTrack.setAttribute('aria-valuetext', p.unlimited ? 'Unlimited' : `${currentRemainPct.toFixed(0)}% remaining`); }
     if (usageFill) usageFill.style.width = `${currentRemainPct.toFixed(1)}%`;
     if (usageText) usageText.textContent = p.unlimited ? 'Unlimited' : `${currentRemainPct.toFixed(0)}%`;
 
@@ -2529,6 +2543,9 @@
         : "—";
 
     const totalBytes = usedBytes(p);
+    card.dataset.used = String(totalBytes || 0);
+    card.dataset.expiry = String(expTs || 0);
+    card.dataset.created = String(p.created_at_ts ?? tsFrom(p.created_at) ?? 0);
     const totalMiB = Math.round(totalBytes / 1048576);
     const totalStr = fmtAmountMiB(totalMiB, "Mi");
 
@@ -2572,6 +2589,9 @@
       ),
     );
 
+    const bars = card.querySelector('.peer-more-bars');
+    if (p.unlimited) bars?.remove();
+    else if (!bars) card.querySelector('.peer-more-grid')?.insertAdjacentHTML('beforebegin', peerProgressBar(p, ttl, started));
     const totalSec = timeLimitCapSeconds(p);
     const timePct =
       started && Number.isFinite(ttl) && totalSec > 0
@@ -2962,7 +2982,7 @@
     const cont = $(".peers-container");
     if (!cont) return;
     const cards = sortPeerCards($$(".peer-card", cont));
-    for (const card of cards) cont.appendChild(card);
+    cards.forEach((card, index) => { if (cont.children[index] !== card) cont.insertBefore(card, cont.children[index] || null); });
     for (const c of cards) c.dataset._match = matchPeer(c) ? "1" : "0";
     const filtered = cards.filter((c) => c.dataset._match === "1");
     const total = Math.max(1, Math.ceil(filtered.length / pagination.pageSize));
@@ -3197,7 +3217,7 @@
 
   async function refreshPeers(opts = {}) {
 
-    if (opts.quiet && (document.hidden || document.querySelector('.peerx-form-modal[aria-hidden="false"], #iface-create-modal[aria-hidden="false"], dialog[open], .peer-action-busy, .peer-actions-locked, .iface-picker.is-open, .peer-scope-picker [aria-expanded="true"]') || document.activeElement?.matches('.peers-container input, .peers-container select, .peers-container textarea, #peer-pagination select'))) { window.WGWorkspace?.live(document.querySelector(".peer-hero-live"),"paused","Refresh paused"); nextSchedule(refreshDelay); return; }
+    if (opts.quiet && (document.hidden || document.querySelector('.peerx-form-modal.open, #iface-create-modal.open, dialog[open], .peer-confirm-overlay.open, .peer-action-busy, .iface-picker.is-open, .peer-scope-picker [aria-expanded="true"]') || document.activeElement?.matches('.peers-container input, .peers-container select, .peers-container textarea, #peer-pagination select'))) { window.WGWorkspace?.live(document.querySelector(".peer-hero-live"),"paused","Refresh paused"); nextSchedule(refreshDelay); return; }
     const ifaceId = opts.ifaceId ?? SELECTED_IFACE_ID;
     const abortPrev = !!opts.abortPrev || !opts.quiet;
     const quiet = !!opts.quiet;
@@ -3284,7 +3304,7 @@
       const data = await res.json();
       if(signal.aborted || peersFetchCtrl !== ctrl || getScopeId() !== scopeId || String(SELECTED_IFACE_ID??'') !== String(ifaceId??''))return;
       if(!Array.isArray(data?.peers))throw new Error("Invalid peer response");
-      if(quiet && (document.hidden || document.querySelector('.peerx-form-modal[aria-hidden="false"], #iface-create-modal[aria-hidden="false"], dialog[open], .peer-action-busy, .peer-actions-locked')))return;
+      if(quiet && (document.hidden || document.querySelector('.peerx-form-modal.open, #iface-create-modal.open, dialog[open], .peer-confirm-overlay.open, .peer-action-busy')))return;
       const peers = data.peers;
       if (
         peers[0]?.display_timezone &&
@@ -3350,16 +3370,7 @@
       }
 
       if (quiet) {
-        const cards = Array.from(container.querySelectorAll('.peer-card'));
-        for (const card of cards) card.dataset._match = matchPeer(card) ? '1' : '0';
-        const filtered = cards.filter(card => card.dataset._match === '1');
-        const total = Math.max(1, Math.ceil(filtered.length / pagination.pageSize));
-        if (pagination.page > total) pagination.page = total;
-        const start = (pagination.page - 1) * pagination.pageSize;
-        const end = start + pagination.pageSize;
-        filtered.forEach((card, idx) => { card.style.display = idx >= start && idx < end ? '' : 'none'; });
-        cards.forEach(card => { if (card.dataset._match === '0') card.style.display = 'none'; });
-        renderPager(total);
+        applyPagi();
         restorePeerScrollAnchor(container, scrollAnchor);
         requestAnimationFrame(() => requestAnimationFrame(() => {
           container.style.removeProperty('--peer-list-min-height');
@@ -3734,6 +3745,8 @@
       once: true,
     });
     openModal(editModal);
+    const awgHost = editForm.querySelector(".awg-fields");
+    if (awgHost) window.WGAwgFields?.render(awgHost, selectedInterfaceObject(), p.awg_client_options || {}, !window.RESELLER_SECTION || (window.RESELLER_PERMISSIONS||[]).includes("network_options"));
     attachEndpoint(editModal);
   }
 
@@ -4378,6 +4391,10 @@
       ensureModalBackdrop(m);
       m.classList.add("open");
       document.body.classList.add("modal-open");
+      if (m.id === "peer-modal" || m.id === "bulk-modal") {
+        const host = m.querySelector(".awg-fields");
+        if (host) window.WGAwgFields?.render(host, selectedInterfaceObject(), {}, !window.RESELLER_SECTION || (window.RESELLER_PERMISSIONS||[]).includes('network_options'));
+      }
 
       if (document.documentElement.classList.contains("wg-mobile-shell")) {
         const scrollers = [
@@ -4632,8 +4649,9 @@
             (iface) => String(iface.id) === String(SELECTED_IFACE_ID),
           );
 
+    trigger.classList.toggle("is-awg", selected?.protocol === "amneziawg");
     if (selected) {
-      label.textContent = [selected.name || "Interface", window.WGResellerAssignment?.label(selected)].filter(Boolean).join(" · ");
+      label.textContent = [selected.name || "Interface", selected.protocol === "amneziawg" ? "AWG" : "", window.WGResellerAssignment?.label(selected)].filter(Boolean).join(" · ");
 
       if (selectedDot) {
         selectedDot.className = [
@@ -4657,7 +4675,7 @@
       }
     }
 
-    const signature=JSON.stringify([SELECTED_IFACE_ID,interfaces.map(i=>[i.id,i.name,i.is_up,i.address,i.listen_port,i.reseller_assignments])]);
+    const signature=JSON.stringify([SELECTED_IFACE_ID,interfaces.map(i=>[i.id,i.name,i.protocol,i.is_up,i.address,i.listen_port,i.reseller_assignments])]);
     if(menu._wgInterfaceSignature===signature)return;
     menu._wgInterfaceSignature=signature;
     menu.replaceChildren();
@@ -4671,7 +4689,7 @@
       icon.setAttribute("aria-hidden", "true");
 
       const copy = document.createElement("span");
-      copy.textContent = "No WireGuard interfaces available";
+      copy.textContent = "No interfaces available";
 
       empty.append(icon, copy);
       menu.appendChild(empty);
@@ -4689,6 +4707,7 @@
       const option = document.createElement("button");
       option.type = "button";
       option.className = "iface-picker-option";
+      option.classList.toggle("is-awg", iface.protocol === "amneziawg");
       option.setAttribute("role", "option");
 
       const active = String(iface.id) === String(SELECTED_IFACE_ID);
@@ -4720,7 +4739,7 @@
       top.className = "iface-picker-option-top";
 
       const name = document.createElement("strong");
-      name.textContent = String(iface.name || iface.id || "Interface");
+      name.textContent = String(iface.name || iface.id || "Interface") + (iface.protocol === "amneziawg" ? " · AWG" : "");
 
       const state = document.createElement("span");
       state.className = ["iface-picker-state", stateClass]
@@ -4744,7 +4763,7 @@
 
       meta.textContent = details.length
         ? details.join("  •  ")
-        : "WireGuard interface";
+        : (iface.protocol === "amneziawg" ? "AmneziaWG interface" : "WireGuard interface");
 
       copy.append(top, meta);
       const assignment = window.WGResellerAssignment?.label(iface);
@@ -5030,8 +5049,8 @@
           bulkIfaceSel.value ||
           (SELECTED_IFACE_ID != null ? String(SELECTED_IFACE_ID) : null);
 
-        if(window.WGWorkspace) window.WGWorkspace.options(bulkIfaceSel,IFACES.map(i=>({value:i.id,label:i.name??i.id})));
-        else bulkIfaceSel.replaceChildren(...IFACES.map(i=>new Option(i.name??i.id,i.id)));
+        if(window.WGWorkspace) window.WGWorkspace.options(bulkIfaceSel,IFACES.map(i=>({value:i.id,label:(i.name??i.id)+(i.protocol==="amneziawg"?" · AWG":" · WG")})));
+        else bulkIfaceSel.replaceChildren(...IFACES.map(i=>new Option((i.name??i.id)+(i.protocol==="amneziawg"?" · AWG":" · WG"),i.id)));
 
         const chosen =
           prev &&
@@ -5247,7 +5266,7 @@
 
         del.innerHTML = `<i class="fas fa-trash" aria-hidden="true"></i><span>Delete</span>`;
         del.disabled = false;
-        del.title = `Delete interface ${iface.name}`;
+        del.title = iface.protocol === "amneziawg" ? "Delete in AmneziaWG — peers are cleaned up automatically" : `Delete interface ${iface.name}`;
       }
     } else if (chip) {
       chip.style.display = "none";
@@ -5322,6 +5341,11 @@
     const iface = findIfaceById(SELECTED_IFACE_ID);
     if (!iface) {
       toastSafe("No interface selected.", "error");
+      return;
+    }
+
+    if (iface.protocol === "amneziawg" && !window.RESELLER_SECTION) {
+      window.location.assign("/amneziawg?delete=" + encodeURIComponent(iface.name));
       return;
     }
 
@@ -5478,7 +5502,7 @@
     let html = "";
     if (Array.isArray(window.IFACES) && IFACES.length) {
       html = IFACES.map(
-        (i) => `<option value="${i.id}">${i.name}</option>`,
+        (i) => `<option value="${peerEsc(String(i.id))}">${peerEsc(i.name)} · ${i.protocol === "amneziawg" ? "AWG" : "WG"}</option>`,
       ).join("");
     } else {
       const src =
@@ -5641,6 +5665,11 @@
 
   async function submitBulk(ev) {
     ev.preventDefault();
+    if (bulkForm.dataset.submitting === '1') return;
+    bulkForm.dataset.submitting = '1';
+    const bulkSubmitter = ev.submitter;
+    if (bulkSubmitter) bulkSubmitter.disabled = true;
+    try {
 
     const fd = new FormData(bulkForm);
     const scopeId = getScopeId();
@@ -5660,7 +5689,7 @@
       return;
     }
 
-    if (window.WGResellerAssignment?.confirm([iface]) === false) return;
+    if (window.WGResellerAssignment && !(await window.WGResellerAssignment.confirm([iface]))) return;
     const ifaceId = scopeId ? rawIfaceId : Number(rawIfaceId);
 
     if (!scopeId && !ifaceId) {
@@ -5738,6 +5767,7 @@
     }
 
     const payload = {
+      ...(window.WGAwgFields?.value(bulkForm.querySelector(".awg-fields")) ? {awg_client_options:window.WGAwgFields.value(bulkForm.querySelector(".awg-fields"))} : {}),
       scope: scopeId ? "node" : "local",
       node_id: scopeId || null,
       iface_id: scopeId ? null : ifaceId,
@@ -5801,7 +5831,7 @@
       toastSafe(`Created ${json?.created ?? finalCount} peers`, "success");
 
       const bulkModal = document.getElementById("bulk-modal");
-      if (bulkModal) bulkModal.classList.remove("open");
+      if (bulkModal) closeModal(bulkModal);
 
       if (typeof refreshInterfacesUI === "function") {
         await refreshInterfacesUI({
@@ -5831,6 +5861,10 @@
         loader.classList.add("hide");
         setTimeout(() => loader.remove(), 500);
       }
+    }
+    } finally {
+      delete bulkForm.dataset.submitting;
+      if (bulkSubmitter) bulkSubmitter.disabled = false;
     }
   }
 
@@ -6011,8 +6045,7 @@
     if (action === "download") {
       const a = document.createElement("a");
       a.href = apiPeerPath(id, "/config?download=1");
-      a.target = "_blank";
-      a.rel = "noopener";
+      a.download = "";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -6057,7 +6090,7 @@
           );
         }
 
-        toastSafe("Data reset", "success");
+        toastSafe("Quota usage reset. Runtime RX/TX counters are separate.", "success");
 
         await refreshPeers?.({
           abortPrev: true,
@@ -6293,10 +6326,7 @@
       if (!form) return;
 
     form.addEventListener('submit', event => {
-      if (window.WGResellerAssignment?.confirm([findIfaceById(SELECTED_IFACE_ID)]) === false) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
+      window.WGResellerAssignment?.guardSubmit(event, () => [findIfaceById(SELECTED_IFACE_ID)]);
     }, true);
 
       const selectEl = document.querySelector("#create-address-select");
@@ -6636,6 +6666,8 @@
     function openIfaceCreateModal() {
       const m = document.getElementById("iface-create-modal");
       if (!m) return;
+      if (window.interfaceCreateProtocol?.busy()) return;
+      document.getElementById("iface-create-form")?.reset();
 
       const usedNames = (window.IFACES || []).map((x) => String(x.name || ""));
       let nextIdx = 0;
@@ -6660,6 +6692,7 @@
       if (dnsEl && !dnsEl.value) dnsEl.value = "1.1.1.1, 1.0.0.1";
       if (mtuEl && !mtuEl.value) mtuEl.value = "";
 
+      window.interfaceCreateProtocol?.open(getScopeId());
       m.classList.add("open");
       m.setAttribute("aria-hidden", "false");
       document.body.classList.add("modal-open");
@@ -6671,6 +6704,21 @@
       e.stopPropagation();
 
       const form = e.currentTarget;
+      if (window.interfaceCreateProtocol?.isAwg()) {
+        await window.interfaceCreateProtocol.submit(getScopeId(), async (name) => {
+          closeIfaceCreateModal();
+          await refreshInterfacesUI({keepSelection:false,updateCreate:true,updateBulk:true});
+          const created = (window.IFACES || []).find(x => String(x.name) === name);
+          if (created) setIfaceById(created.id,{fromUser:true,force:true});
+          await refreshPeers?.({abortPrev:true});
+        });
+        return;
+      }
+      if (window.interfaceCreateProtocol && !window.interfaceCreateProtocol.matches(getScopeId())) {
+        toastSafe('Server changed. Reopen the interface form.','warn');
+        return;
+      }
+
 
       if (!form) {
         toastSafe("Interface form could not be found", "error");

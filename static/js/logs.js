@@ -8,6 +8,7 @@
   const SOURCES = {
   app:      { label:'Application',         endpoint:'/api/app_logs',                   supportsDelete:true  },
   tg_app:   { label:'Admin bot runtime',  endpoint:'/api/telegram/logs?format=json', supportsDelete:true  },
+  panel_admin: { label:'Panel actions', endpoint:'/api/admin_logs?channel=web', supportsDelete:false },
   tg_admin: { label:'Admins (Telegram)',   endpoint:'/api/telegram/admin_logs',       supportsDelete:true  },
   tg_reseller: { label:'Reseller bots', endpoint:'/api/telegram/worker-logs/reseller', supportsDelete:false },
   tg_shop: { label:'Plan Shop bot', endpoint:'/api/telegram/worker-logs/shop', supportsDelete:false },
@@ -499,6 +500,7 @@ function buildURL() {
   const limit = $('#limit')?.value || '500';
   if (limit) qs.set('limit', limit);
 
+  qs.set('order', 'newest');
   qs.set('_ts', Date.now().toString());
 
   const qsStr = qs.toString();
@@ -539,6 +541,13 @@ function humanSummary(x, src, rawMsg){
     }
   }
 
+  if (src === 'panel_admin') {
+    const action = String(x.action || 'Panel event');
+    const title = action.startsWith('awg_') ? 'AWG · ' + action.slice(4).replaceAll('_',' ') : action.replaceAll('_',' ');
+    const details = redactSecrets(String(x.details || ''));
+    const actor = String(x.admin_username || x.admin_id || 'Administrator');
+    return {main:title, sub: [actor, details].filter(Boolean).join(' · ')};
+  }
   if (src === 'tg_admin') {
     const action = String(x.action || x.event || x.kind || '').trim();
     const details = String(x.details || x.msg || x.message || '').trim();
@@ -581,7 +590,9 @@ function levelIcon(level){
 
 function renderizeRows(rows){
   const body = $('#logs-body'); if (!body) return;
-  const arr = Array.isArray(rows) ? rows : [];
+  const order = $('#log-order')?.value === 'oldest' ? 1 : -1;
+  const stamp = row => {const d=parseLogDate(row.ts || row.time || row.timestamp || row.when);return d instanceof Date && Number.isFinite(d.getTime()) ? d.getTime() : null;};
+  const arr = Array.isArray(rows) ? rows.map((row,index)=>({row,index,ts:stamp(row)})).sort((a,b)=>a.ts===null ? (b.ts===null ? a.index-b.index : 1) : b.ts===null ? -1 : order*(a.ts-b.ts)||a.index-b.index).map(x=>x.row) : [];
   const srcCfg = SOURCES[state.source] || SOURCES.app;
 
   const html = arr.map(x => {
@@ -638,7 +649,8 @@ function renderizeRows(rows){
       : state.source === 'tg_reseller' ? 'Reseller management bot actions and failures'
       : state.source === 'tg_shop' ? 'Plan Shop polling and delivery diagnostics'
       : state.source === 'tg_admin' ? 'Administrator bot actions'
-      : 'WireGuard interface events';
+      : state.source === 'panel_admin' ? 'Administrator web actions · WG and AWG'
+      : 'WireGuard and AmneziaWG interface events';
   }
 }
 
@@ -1215,13 +1227,13 @@ window.addEventListener('wgpanel:timezone-change',async()=>{state.localTime=true
       if (open) {
         adv?.setAttribute('hidden', '');
         toggle.setAttribute('aria-expanded', 'false');
-        toggle.querySelector('i')?.classList.remove('fa-chevron-up');
-        toggle.querySelector('i')?.classList.add('fa-chevron-down');
+        toggle.querySelector('.caret')?.classList.remove('fa-chevron-up');
+        toggle.querySelector('.caret')?.classList.add('fa-chevron-down');
       } else {
         adv?.removeAttribute('hidden');
         toggle.setAttribute('aria-expanded', 'true');
-        toggle.querySelector('i')?.classList.remove('fa-chevron-down');
-        toggle.querySelector('i')?.classList.add('fa-chevron-up');
+        toggle.querySelector('.caret')?.classList.remove('fa-chevron-down');
+        toggle.querySelector('.caret')?.classList.add('fa-chevron-up');
       }
     });
   });
@@ -1232,6 +1244,7 @@ window.addEventListener('wgpanel:timezone-change',async()=>{state.localTime=true
     $('#q')?.addEventListener('input', instantApply);
     $('#level')?.addEventListener('change', getLogs);
     $('#limit')?.addEventListener('change', getLogs);
+    $('#log-order')?.addEventListener('change', getLogs);
     $('#from')?.addEventListener('change', getLogs);
     $('#to')?.addEventListener('change', getLogs);
     $('#iface-select')?.addEventListener('change', (e)=>{ state.ifaceId = e.target.value || ''; getLogs(); });
