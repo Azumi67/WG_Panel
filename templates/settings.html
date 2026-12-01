@@ -16,7 +16,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 </style>
 <link
   rel="stylesheet"
-  href="{{ url_for('static', filename='css/settings.css') }}"
+  href="{{ url_for('static', filename='css/settings.css', ui='awgnode4') }}"
 />
 <link
   rel="stylesheet"
@@ -2476,6 +2476,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 <div class="acc-body">
                   <form
                     id="tg-token-form"
+                    method="post"
                     onsubmit="event.preventDefault()"
                     autocomplete="off"
                   >
@@ -2509,9 +2510,9 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                         type="password"
                         placeholder="123456:ABC-DEF..."
                         autocomplete="new-password"
-                        spellcheck="false"
+                        spellcheck="false" autocapitalize="none" autocorrect="off" inputmode="text"
                       />
-                      <button class="btn" id="tg-update-token" type="button">
+                      <button class="btn" id="tg-update-token" type="submit">
                         <i class="fa-solid fa-save"></i> Save Token
                       </button>
                       <button
@@ -3098,7 +3099,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
     </script>
     <script
       defer
-      src="{{ url_for('static', filename='js/settings.js') }}"
+      src="{{ url_for('static', filename='js/settings.js', ui='awgnode4') }}"
     ></script>
     <script
       defer

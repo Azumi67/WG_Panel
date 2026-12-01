@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block head_extras %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/amneziawg.css', ui='history-dialog') }}">
+{% endblock %}
+{% block content %}
+<div class="awg-workspace">
+  <header class="awg-heading">
+    <div class="awg-heading-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
+    <div><span class="awg-kicker">INFRASTRUCTURE / VPN</span><h1>AmneziaWG</h1><p>Manage runtimes, interfaces and network health.</p></div>
+  </header>
+  {% include "amneziawg_settings.html" %}
+  {% include "amneziawg_interfaces.html" %}
+  <dialog class="awg-dialog" data-awg-history aria-labelledby="awg-history-title">
+    <header class="awg-section-head"><div><h2 id="awg-history-title">Activity history</h2><p>Recorded actions for the selected server.</p></div><button class="btn awg-close" type="button" data-awg-history-close aria-label="Close history">×</button></header>
+    <div class="awg-dialog-body awg-history-body"><p data-awg-history-status role="status">Open history to load records.</p><div data-awg-history-list></div></div>
+    <footer><button class="btn" type="button" data-awg-history-refresh><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button><a class="btn" href="{{ url_for('logs_page') }}?source=panel_admin&amp;q=awg_">All AWG activity logs</a></footer>
+  </dialog>
+</div>
+<script defer src="{{ url_for('static', filename='js/amneziawg.js', ui='history-dialog') }}"></script>
+<script defer src="{{ url_for('static', filename='js/amneziawg_interfaces.js', ui='history-dialog') }}"></script>
+{% endblock %}

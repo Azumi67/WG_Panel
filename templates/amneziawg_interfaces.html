@@ -1,0 +1,34 @@
+<section class="awg-panel awg-interfaces" data-awg-interfaces>
+  <header class="awg-section-head"><div><h2>Interfaces <span class="awg-count" data-awg-count>0</span></h2><p>Create and manage VPN interfaces.</p></div><div class="awg-interface-header-actions"><button class="btn" type="button" data-awg-history-open><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> History</button><button class="btn primary" type="button" data-awg-new disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> New interface</button></div></header>
+  <div class="awg-notice" data-awg-notice><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><span data-awg-scope-note>Local interfaces appear in the main interface selectors.</span></span></div>
+  <p class="awg-status" data-awg-if-status role="status" aria-live="polite">Checking interfaces…</p>
+  <div class="awg-interface-filter"><label for="awg-interface-search">Find interface</label><input id="awg-interface-search" class="input" type="search" placeholder="Name, network or port" data-awg-search><span data-awg-visible-count aria-live="polite"></span></div>
+  <div class="awg-table" role="region" aria-label="Managed interfaces"><div class="awg-table-head" aria-hidden="true"><span>Interface</span><span>Network / port</span><span>Status / boot</span><span>Actions</span></div><div data-awg-if-list></div></div>
+  <dialog class="awg-dialog" data-awg-dialog>
+    <form data-awg-if-form>
+      <header class="awg-section-head"><strong data-awg-if-title>New interface</strong><button type="button" class="btn awg-close" data-awg-cancel aria-label="Close">×</button></header>
+      <div class="awg-dialog-body">
+        <div class="awg-if-fields" data-awg-create-fields>
+          <label class="awg-field">Name<input class="input" name="name" value="awg0" maxlength="14" pattern="awg[a-z0-9_\-]{1,11}" required></label>
+          <label class="awg-field">Private IPv4 / CIDR<input class="input" name="address" value="10.80.0.1/24" maxlength="32" required></label>
+          <label class="awg-field">UDP port<input class="input" name="port" type="number" min="1024" max="65535" value="51822" required></label>
+        </div>
+        <label class="awg-field" data-awg-egress-field hidden>Outbound adapter<input class="input" name="egress" maxlength="15" pattern="[A-Za-z0-9_.:\-]{1,15}" disabled></label>
+        <div data-awg-settings-fields class="awg-if-fields" hidden></div>
+        <p class="awg-muted" data-awg-if-detail></p>
+        <label class="awg-field" data-awg-password>Administrator password<input class="input" name="password" type="password" autocomplete="current-password" maxlength="1024"></label>
+        <label class="awg-check awg-confirm-switch" data-awg-confirm><input type="checkbox" role="switch" name="confirmed"><span class="awg-switch-track" aria-hidden="true"></span><span>I understand that this deletes the interface and its peers.</span></label>
+      </div>
+      <footer><button type="button" class="btn" data-awg-cancel>Cancel</button><button type="submit" class="btn primary" data-awg-if-submit>Confirm</button></footer>
+    </form>
+  </dialog>
+  <dialog class="awg-dialog" data-awg-journal-dialog aria-labelledby="awg-journal-title">
+    <header class="awg-section-head"><strong id="awg-journal-title">Service log</strong><button class="btn awg-close" type="button" data-awg-journal-close aria-label="Close service log">×</button></header>
+    <div class="awg-dialog-body"><pre data-awg-journal-results role="status" aria-live="polite"></pre></div>
+    <footer><button type="button" class="btn" data-awg-journal-refresh><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh log</button></footer>
+  </dialog>
+  <dialog class="awg-dialog" data-awg-diagnostic-dialog>
+    <header class="awg-section-head"><strong data-awg-diagnostic-title>Interface diagnostics</strong><button type="button" class="btn awg-close" data-awg-diagnostic-close aria-label="Close">×</button></header>
+    <div class="awg-dialog-body"><div class="awg-diagnostic-grid" data-awg-diagnostic-results role="status" aria-live="polite"></div><p class="awg-muted">RX/TX are from the server perspective. The Linux tunnel counters and AWG runtime counters measure different layers. A recent handshake does not prove Internet connectivity.</p></div>
+  </dialog>
+</section>

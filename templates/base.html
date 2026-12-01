@@ -240,14 +240,13 @@
       {% endif %}
     </script>
     <script defer src="{{ url_for('static', filename='js/base.js') }}"></script>{% if not tenant %}<script defer src="{{url_for('static',filename='js/panel-manual-rollback.js')}}"></script><link rel="stylesheet" href="{{url_for('static',filename='css/panel-manual-rollback.css')}}">{% endif %}
-    {% if not tenant or section in ('peers','subscriptions','bot','security','backup') %}
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/editor-modern.css') }}"
     />
     <script
       defer
-      src="{{ url_for('static', filename='js/panel-dialog.js') }}"
+      src="{{ url_for('static', filename='js/panel-dialog.js',v='dialogs') }}"
     ></script>
     <link
       rel="stylesheet"
@@ -257,7 +256,6 @@
       defer
       src="{{ url_for('static', filename='js/switch-polish.js') }}"
     ></script>
-    {% endif %}
   <link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-compact.css')}}"><script defer src="{{url_for('reseller.static',filename='js/reseller-ui.js')}}"></script>
 {% if not tenant or not reseller_plan_expired %}<script defer src="{{url_for('reseller.static',filename='js/inbox-visibility.js')}}"></script>{% endif %}
 {% if tenant and not reseller_plan_expired %}<script defer src="{{url_for('reseller.static',filename='js/reseller-notifications.js')}}"></script>{% endif %}{% if tenant or request.blueprint=='reseller' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-layout.bundle.css')}}">{% if not tenant or section=='bot' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-management.css')}}">{% endif %}{% endif %}
@@ -370,6 +368,9 @@
           </a>
           {% endif %}
 
+          {% if HAS_AMNEZIAWG and (current_user.is_admin|default(false) or current_user.is_superuser|default(false)) %}
+          <a href="{{ url_for('amneziawg_page') }}" class="sb2-link{{ ' active' if ep == 'amneziawg_page' else '' }}" data-tip="AmneziaWG" {% if ep == 'amneziawg_page' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">AmneziaWG</span></a>
+          {% endif %}
           <div class="sb2-section">Admin</div>
 <a class="sb2-link {{'active' if request.blueprint=='reseller' and not admin_application else ''}}" {% if request.blueprint=='reseller' and not admin_application %}aria-current="page"{% endif %} href="{{ url_for('reseller.admin_page') }}"><i class="fas fa-handshake"></i><span class="sb2-text">Resellers</span></a>
           <a
@@ -459,6 +460,9 @@
             data-tip="Nodes"
             ><i class="fas fa-server"></i><span class="sb2-text">Nodes</span></a
           >{% endif %}
+          {% if HAS_AMNEZIAWG and (current_user.is_admin|default(false) or current_user.is_superuser|default(false)) %}
+          <a href="{{ url_for('amneziawg_page') }}" class="sb2-link{{ ' active' if ep == 'amneziawg_page' else '' }}" data-tip="AmneziaWG" {% if ep == 'amneziawg_page' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">AmneziaWG</span></a>
+          {% endif %}
           <div class="sb2-section nx-nav-divider">Management</div>
 <a class="sb2-link {{'active' if request.blueprint=='reseller' and not admin_application else ''}}" {% if request.blueprint=='reseller' and not admin_application %}aria-current="page"{% endif %} href="{{ url_for('reseller.admin_page') }}"><i class="fas fa-handshake"></i><span class="sb2-text">Resellers</span></a>
           <a
@@ -503,7 +507,7 @@
             type="button"
             class="sb2-update-card"
             id="sb2-update-open"
-            data-current-version="{{ PANEL_VERSION|default('1.0.0') }}"
+            data-current-version="{{ PANEL_VERSION|default('', true) }}"
             aria-haspopup="dialog"
             aria-controls="panel-update-modal"
             data-tip="Open Update Center"
@@ -515,7 +519,7 @@
               <span class="sb2-update-k">Update center</span>
               <strong class="sb2-update-versions">
                 <span id="sb2-version-current"
-                  >v{{ PANEL_VERSION|default('1.0.0') }}</span
+                  >{% if PANEL_VERSION|default('', true) %}v{{ PANEL_VERSION }}{% else %}—{% endif %}</span
                 >
                 <i
                   class="fas fa-arrow-right sb2-version-direction"
@@ -659,7 +663,7 @@
           <i class="fas fa-house"></i><span>{{"Reseller workspace" if tenant else "Workspace"}}</span><span>/</span
           ><b
             >{{
-            {'index':'Overview','settings_page':'Settings','subscriptions_page':'Subscriptions','logs_page':'Activity','users':'Peers','nodes':'Nodes','operations.page':'Panel
+            {'index':'Overview','settings_page':'Settings','amneziawg_page':'AmneziaWG','subscriptions_page':'Subscriptions','logs_page':'Activity','users':'Peers','nodes':'Nodes','operations.page':'Panel
             Center','api_docs_page':'API Docs','api_docs':'API
             Docs','backup_page':'Backup','reseller.admin_app_key':'Telegram','reseller.admin_workspace_app_key':'Telegram','reseller.admin_operations':'Operations','reseller.admin_page':'Resellers','reseller.operations':'Operations','reseller.billing':'My plan','reseller.management_bot_settings':'Telegram','reseller.reseller_security':'Security & 2FA','reseller.reseller_backup_page':'My backup'}.get(({'peers':'users','subscriptions':'subscriptions_page','dashboard':'index','bot':'reseller.management_bot_settings','logs':'logs_page','security':'reseller.reseller_security','backup':'reseller.reseller_backup_page','billing':'reseller.billing','operations':'reseller.operations'}.get(section,'index')) if tenant else request.endpoint, 'Control panel')
             }}</b
@@ -729,7 +733,7 @@
             <div>
               
               <h2 id="pu-title">Update center</h2>
-              <p>Panel releases, snapshots and nodes.</p>
+              <p>Signed releases, snapshots and nodes.</p>
             </div>
           </div>
           <button
@@ -993,7 +997,7 @@
       defer
       src="{{ url_for('static', filename='js/account-profile.js') }}"
     ></script>{% endif %}
-{% endif %}    {% if tenant %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-polish.css')}}">{% endif %}{% if not tenant and request.endpoint in ('reseller.admin_page','users','subscriptions_page') %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-visibility.css',v='20261127f')}}"><script defer src="{{url_for('reseller.static',filename='js/reseller-visibility.js',v='20261127b')}}"></script>{% endif %}
+{% endif %}    {% if tenant %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-polish.css')}}">{% endif %}{% if not tenant and request.endpoint in ('reseller.admin_page','users','subscriptions_page') %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-visibility.css',v='20261127f')}}"><script defer src="{{url_for('reseller.static',filename='js/reseller-visibility.js',v='dialogs')}}"></script>{% endif %}
     {% block body_extras %}{% endblock %}
 
     <script src="{{ url_for('static', filename='js/visual-preferences.js') }}"></script>

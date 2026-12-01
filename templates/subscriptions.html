@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block head_extras %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-diagnose.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/awg-client-fields.css', v='awg-client-fields') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/subscriptions.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/subscription-dark.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/subscription-mobile.css') }}">
@@ -447,6 +448,7 @@
             <span id="picker-hint">Select one or more interfaces. The client will share one data and time policy across all configs.</span>
           </div>
           <div id="inbound-list" class="subx-picker"></div>
+          <div id="awg-subscription-fields" class="awg-subscription-fields" hidden></div>
 
           <div class="subx-selected">
             <div><b id="selected-count">0</b> selected</div>
@@ -757,7 +759,7 @@
           <section class="studio8-panel" data-studio8-panel="content" hidden>
             <div class="studio8-section-head"><div><b>Content</b><small>Choose which sections and supporting details are visible.</small></div></div>
             <div class="studio8-toggle-grid">
-              <label class="studio8-toggle-card"><input type="checkbox" id="show-install"><span class="studio8-toggle"></span><span><b>Install section</b><small>Official WireGuard app links.</small></span></label>
+              <label class="studio8-toggle-card"><input type="checkbox" id="show-install"><span class="studio8-toggle"></span><span><b>Install section</b><small>Official client links for assigned protocols.</small></span></label><label class="studio8-toggle-card"><input type="checkbox" id="portal-show-wg-apps"><span class="studio8-toggle"></span><span><b>WireGuard clients</b><small>Show when compatible with the subscription.</small></span></label><label class="studio8-toggle-card"><input type="checkbox" id="portal-show-awg-desktop"><span class="studio8-toggle"></span><span><b>AmneziaWG · Windows</b><small>Show when compatible with the subscription.</small></span></label><label class="studio8-toggle-card"><input type="checkbox" id="portal-show-awg-mobile"><span class="studio8-toggle"></span><span><b>AmneziaWG · Android / iOS / macOS</b><small>Show when compatible with the subscription.</small></span></label><label class="studio8-toggle-card"><input type="checkbox" id="portal-show-amnezia-vpn"><span class="studio8-toggle"></span><span><b>AmneziaVPN · desktop and mobile</b><small>Show when compatible with the subscription.</small></span></label>
               <label class="studio8-toggle-card"><input type="checkbox" id="show-support"><span class="studio8-toggle"></span><span><b>Support section</b><small>Configured contact channels.</small></span></label>
               <label class="studio8-toggle-card"><input type="checkbox" id="show-live-badge"><span class="studio8-toggle"></span><span><b>Live badge</b><small>Live indicator in the hero.</small></span></label>
               <label class="studio8-toggle-card"><input type="checkbox" id="show-status-badge"><span class="studio8-toggle"></span><span><b>Config status</b><small>Online state on location cards.</small></span></label>
@@ -944,5 +946,6 @@
 
 
 <script>window.WG_PUBLIC_CUSTOMIZATION_CSS={{url_for('static',filename='css/public-customization.css')|tojson}};</script>
-<script defer src="{{ url_for('static', filename='js/subscriptions.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/awg-client-fields.js', v='awg-client-fields') }}"></script>
+<script defer src="{{ url_for('static', filename='js/subscriptions.js', ui='dialogs') }}"></script>
 {% endblock %}
