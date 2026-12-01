@@ -431,6 +431,9 @@ def approve(order_id, actor):
     order = db.session.get(Order, order_id)
     if not order or order.state != 'pending': raise ValueError('Order is no longer pending.')
     if not order.payment_ref: raise ValueError('A payment reference is required; independently verify the payment before approval.')
+    ids=(order.spec or {}).get('interfaces',[])
+    if not ids or any(db.session.get(InterfaceConfig,i) is None for i in ids):
+        raise ValueError('The purchased interface is no longer available. Review the order before approval.')
     from .models import PaymentVerification
     if not PaymentVerification.query.filter_by(order_id=order.id).first():
         raise ValueError('Settlement verification record is required before approval. Review payment independently.')
@@ -482,11 +485,12 @@ def remote_counters(host, node_id, iface_name, timeout=5, *, node=None):
     try:
         if node is None:
             node = db.session.get(Node, node_id)
-        path = '/api/peers?iface=' + quote(iface_name.split(':', 1)[-1], safe='')
+        path = '/api/peers?iface=' + quote(iface_name.split(':', 1)[-1], safe='') + '&accounting=1'
         data = host['node_get'](node, path, timeout=timeout)
         if not isinstance(data, dict) or data.get('runtime_available') is False or not isinstance(data.get('peers'), list):
             return None
-        return {p['public_key']: p for p in data['peers'] if isinstance(p, dict) and 'public_key' in p}
+        from panel_core.node_counters import validated_peer_rows
+        return validated_peer_rows(data['peers'], iface_name.split(':', 1)[-1])
     except Exception:
         return None
 
@@ -494,7 +498,7 @@ def remote_counters(host, node_id, iface_name, timeout=5, *, node=None):
 def remote_baseline(account_id):
     return (db.session.query(InterfaceConfig.node_id, InterfaceConfig.name, Peer.public_key,
                              Peer.id, Peer.bytes_offset, Peer.used_bytes_total, Peer.status,
-                             Ownership.observed_bytes, Ownership.blocked, Account.generation)
+                             Ownership.observed_bytes, Ownership.blocked, Account.generation, Peer.remote_counter_epoch)
             .select_from(Ownership).join(Account, Account.id == Ownership.account_id)
             .join(Peer, Peer.id == Ownership.peer_id)
             .join(InterfaceConfig, InterfaceConfig.id == Peer.iface_id)
@@ -597,9 +601,15 @@ def sample(account, host, runtime_cache=None, peer_ids=None, local_snapshot=None
                 total = int(peer.used_bytes_total or 0)
             else:
                 try:
-                    live = int((Decimal(str(runtime.get('rx_mib',0)))+Decimal(str(runtime.get('tx_mib',0))))*1024*1024)
+                    from panel_core.node_counters import transfer_bytes
+                    live = sum(transfer_bytes(runtime))
                     if live < 0: raise ValueError('Invalid counter')
-                    total, _, _ = host['_accumulate_peer_usage'](peer,live)
+                    from panel_core.remote_awg import is_remote
+                    if is_remote(peer.iface):
+                        from panel_core.awg_accounting import accumulate
+                        total, _, _ = accumulate(peer,live,runtime.get('runtime_epoch'),host['_accumulate_peer_usage'])
+                    else:
+                        total, _, _ = host['_accumulate_peer_usage'](peer,live)
                 except (ValueError,TypeError,InvalidOperation):
                     complete = False
                     total = int(peer.used_bytes_total or 0)
@@ -798,10 +808,21 @@ def provision(account, iface_ids, name, subscription, host, options=None, count=
     from .network_policy import enforce_endpoint, get as network_policy
     policy=(account.generation,account.session_version,account.spec,network_policy(account))
     targets=[]
+    target_options=(options or {}).get('awg_target_options',{})
+    if not isinstance(target_options,dict) or set(target_options)-{str(i) for i in iface_ids}:
+        raise ValueError('Invalid AWG target options.')
+    if target_options and 'network_options' not in account.spec['permissions']:
+        raise ValueError('Custom AWG settings are not permitted.')
     for index,i in enumerate(iface_ids*count):
         iface=db.session.get(InterfaceConfig,i)
         if not iface: raise ValueError('Interface unavailable.')
         target={'scope':'node' if iface.node_id else 'local','iface_id':i,'iface':iface.name.split(':',1)[-1] if iface.node_id else iface.name,'node_id':iface.node_id,'server_cidr':iface.address,'listen_port':iface.listen_port,'public_key':iface.public_key}
+        awg_options=target_options.get(str(i),(options or {}).get('awg_client_options'))
+        if awg_options:
+            from panel_core.awg_runtime import is_customer_awg, interface_parameters, validate_client_options
+            if 'network_options' not in account.spec['permissions'] or not is_customer_awg(iface):
+                raise ValueError('Custom AWG settings require an assigned managed AWG interface and Network settings permission.')
+            target['awg_client_options'] = validate_client_options(awg_options, interface_parameters(iface))
         if options and options.get('address'):
             if 'choose_address' not in account.spec['permissions']:raise ValueError('Address selection is not permitted.')
             if count!=1 or subscription:raise ValueError('Choose an address for a single peer only.')
@@ -858,7 +879,11 @@ def provision(account, iface_ids, name, subscription, host, options=None, count=
             db.session.flush()
             for peer in peers:
                 db.session.add(Ownership(account_id=aid,peer_id=peer.id,subscription_id=sub.id if sub else None,observed_bytes=0))
-                if sub:db.session.add(SubscriptionPeer(subscription_id=sub.id,peer_id=peer.id,owned=True))
+                if sub:
+                    from models import ShortLink
+                    from panel_core.peer_links import add_new_peer_link
+                    add_new_peer_link(db.session, peer, ShortLink)
+                    db.session.add(SubscriptionPeer(subscription_id=sub.id,peer_id=peer.id,owned=True))
             result=dict(section='subscriptions' if sub else 'peers',ids=[sub.id] if sub else [p.id for p in peers])
             identities=[(p.id,p.public_key) for p in peers]
             audit('reseller:'+str(aid),'created_subscription' if sub else 'created_peer',name)

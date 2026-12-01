@@ -672,6 +672,7 @@
 
     const header = [
       status?.message || '',
+      status?.failure_detail || '',
       status?.backup ? `Backup: ${status.backup}` : '',
       status?.service ? `Service: ${status.service}` : '',
     ].filter(Boolean);
@@ -927,20 +928,24 @@
       : '';
 
     const latest = latestRevision
-      ? `main · ${latestRevision}`
-      : (latestVersion || 'main');
+      ? `${latestVersion || 'Release'} · ${latestRevision}`
+      : (version?.release_verified ? latestVersion : 'Unverified');
 
     setText('pu-local-current', current);
     setText('pu-local-latest', latest);
 
     const available = !!version?.update_available;
-    const comparisonComplete = version?.comparison_complete !== false
+    const verified = version?.release_verified === true;
+    const comparisonComplete = verified && version?.comparison_complete !== false
       && version?.update_reason !== 'check_incomplete';
     const stateEl = $('pu-local-state');
 
     if (stateEl) {
       stateEl.classList.remove('ready', 'update', 'error', 'is-current');
-      if (available) {
+      if (!verified) {
+        stateEl.textContent = 'Signature unavailable';
+        stateEl.classList.add('error');
+      } else if (available) {
         stateEl.textContent = 'Update available';
         stateEl.classList.add('update');
       } else if (!comparisonComplete) {
@@ -954,7 +959,7 @@
 
     setText(
       'pu-local-summary',
-      available
+      !verified ? 'Signed release required' : available
         ? 'Update available'
         : comparisonComplete
           ? 'Up to date'
@@ -972,18 +977,18 @@
       button.dataset.target = String(
         version?.target
         || version?.latest
-        || 'main',
+        || 'latest',
       );
       button.dataset.reapply = available ? '0' : comparisonComplete ? '1' : 'unknown';
 
       const label = button.querySelector('span');
       if (label) {
-        label.textContent = available ? 'Update local' : comparisonComplete ? 'Reapply local' : 'Install from main';
+        label.textContent = available ? 'Update local' : comparisonComplete ? 'Reapply local' : 'Install signed release';
       }
 
-      button.title = available || !comparisonComplete
-        ? 'Install the tracked main revision after confirmation.'
-        : 'Reapply the current main revision and run validation/repair again.';
+      button.title = !verified ? (version?.detail || 'Signed release unavailable.') : available || !comparisonComplete
+        ? 'Verify and install the signed release after confirmation.'
+        : 'Reapply the current signed release and run validation again.';
     }
   }
 
@@ -1041,25 +1046,25 @@
       : '';
 
     const latest = latestRevision
-      ? `main · ${latestRevision}`
-      : (latestVersion || 'main');
+      ? `${latestVersion || 'Release'} · ${latestRevision}`
+      : (version?.release_verified ? latestVersion : 'Unverified');
 
     const available = (
       online
       && !!version.update_available
     );
     const nodeBusy = isBusy(node.update || {});
-    const canUpdate = online && !nodeBusy && !!version.current;
-    const actionLabel = available ? 'Update' : 'Reapply';
+    const canUpdate = online && !nodeBusy && !!version.current && version.release_verified === true && version.source === 'signed-release';
+    const actionLabel = !canUpdate && online && !nodeBusy ? 'Signature required' : available ? 'Update' : 'Reapply';
     const actionTitle = available
-      ? 'Install the newest tracked main revision on this node.'
-      : 'Reapply the current main revision on this node.';
+      ? 'Install the authenticated release on this node.'
+      : 'Reapply the current authenticated release on this node.';
     const detail = String(
       node.error
       || node.detail
       || (node.update?.status === 'unavailable' ? 'Use Refresh to check this node again.' : '')
       || version.detail
-      || '',
+      || (online && version.release_verified !== true ? 'Install the verified public key and current node agent first.' : ''),
     );
 
     return `
@@ -1084,7 +1089,7 @@
           <button class="pu-update-btn pu-node-update"
                   type="button"
                   data-node-id="${escapeHtml(node.id)}"
-                  data-target="${escapeHtml(version.target || version.latest || 'main')}"
+                  data-target="${escapeHtml(version.target || version.latest || 'latest')}"
                   data-reapply="${available ? '0' : '1'}"
                   title="${escapeHtml(actionTitle)}"
                   ${canUpdate ? '' : 'disabled'}>
@@ -1109,7 +1114,7 @@
         const node = queue.shift();
         let result;
         try {
-          const data = await api('/api/panel/update/targets?node_id=' + encodeURIComponent(node.id), {timeout:18000});
+          const data = await api('/api/panel/update/targets?node_id=' + encodeURIComponent(node.id), {timeout:40000});
           result = data.nodes?.find(item => item.id === node.id);
         } catch (_) {}
         if (!current()) return;
@@ -1126,7 +1131,7 @@
 
   function localReady() {
     const version = state.localVersion;
-    return Boolean(version?.current && state.lastStatus
+    return Boolean(version?.current && version.release_verified === true && state.lastStatus
       && !isBusy(state.lastStatus) && !state.reconnecting);
   }
 
@@ -1156,7 +1161,7 @@
 
     async function check(url, render, failed) {
       try {
-        const data = await api(url);
+        const data = await api(url, {timeout:40000});
         if (current()) render(data);
       } catch (error) {
         if (!current()) return;
@@ -1196,8 +1201,8 @@
     button.disabled = true;
     await api('/api/nodes/' + encodeURIComponent(button.dataset.nodeId) + '/update', {
       method: 'POST',
-      body: { target: button.dataset.target || 'main' },
-      timeout: 16000,
+      body: { target: button.dataset.target || 'latest' },
+      timeout: 50000,
     });
   }
 
@@ -1240,9 +1245,9 @@
 
     const reapply = button.dataset.reapply === '1';
     const accepted = await askConfirmation({
-      title: button.dataset.reapply === 'unknown' ? 'Install from main?' : reapply ? 'Reapply local panel?' : 'Update local panel?',
+      title: button.dataset.reapply === 'unknown' ? 'Install signed release?' : reapply ? 'Reapply local panel?' : 'Update local panel?',
       message: reapply
-        ? 'No newer revision is currently detected. The panel will re-apply the tracked main revision, create a rollback backup, validate the code and dependencies, then restart safely.'
+        ? 'No newer revision is currently detected. The panel will re-apply the authenticated release, create a rollback backup, validate the code and dependencies, then restart safely.'
         : 'A rollback backup will be created, the new code will be validated, and the panel service will restart automatically.',
       acceptLabel: reapply ? 'Reapply local' : 'Start update',
     });
@@ -1257,7 +1262,7 @@
       button.dataset.target
       || state.localVersion?.target
       || state.localVersion?.latest
-      || 'main',
+      || 'latest',
     );
 
     try {
@@ -1298,7 +1303,7 @@
     const accepted = await askConfirmation({
       title: reapply ? 'Reapply remote node?' : 'Update remote node?',
       message: reapply
-        ? 'No newer revision is currently detected for this node. It will re-apply the tracked main revision, create a rollback backup, validate the update and restart its own agent.'
+        ? 'No newer revision is currently detected for this node. It will re-apply the authenticated release, create a rollback backup, validate the update and restart its own agent.'
         : 'The selected node will create a rollback backup and restart its own agent.',
       acceptLabel: reapply ? 'Reapply node' : 'Update node',
     });

@@ -22,14 +22,14 @@ LOCK_NAMES = {'workspace-bots': 'reseller-worker.lock', 'shop': 'reseller-plan-s
               'provision': 'reseller-provision.lock', 'monitor': 'reseller-monitor.lock'}
 HEALTH_GROUPS = {
     'worker': ('workspace-bots',),
-    'provision': ('provision-lane-0', 'provision-lane-1', 'provision-results'),
+    'provision': ('provision-lane-0', 'provision-lane-1', 'provision-results', 'provision-results-1'),
     'monitor': ('quota-monitor', 'reseller-history-cleanup'),
     'shop_worker': ('plan-shop', 'plan-shop-delivery', 'plan-shop-notices', 'purchase-alerts'),
 }
 ROLE_HEALTH_GROUP = {'workspace-bots':'worker','provision':'provision','monitor':'monitor','shop':'shop_worker'}
 THRESHOLDS = {'reseller-history-cleanup': 420, 'quota-monitor': 180,
               'provision-lane-0': 180, 'provision-lane-1': 180,
-              'provision-results': 180, 'plan-shop-notices': 240, 'purchase-alerts': 240}
+              'provision-results': 180, 'provision-results-1': 180, 'plan-shop-notices': 240, 'purchase-alerts': 240}
 _local = threading.local()
 
 

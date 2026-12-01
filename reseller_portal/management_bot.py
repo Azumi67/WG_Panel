@@ -346,7 +346,8 @@ def _handle(a,b,update,host,defer_files,budget):
             profile_suffix=' '+str(profile.id)
         b.pending=None
         interfaces=InterfaceConfig.query.filter(InterfaceConfig.id.in_(a.spec['interfaces'])).order_by(InterfaceConfig.name).all()
-        rows=[[customers.button(i.name,f'new-interface {section} {i.id} {mode}'+profile_suffix)] for i in interfaces]
+        from panel_core.awg_telegram import protocol_name
+        rows=[[customers.button(i.name + (' · AWG' if protocol_name(i)=='AmneziaWG' else ''),f'new-interface {section} {i.id} {mode}'+profile_suffix)] for i in interfaces]
         rows.append([customers.button(tr('Back','بازگشت'),section+' 0')])
         return reply(tr('Choose an interface.','رابط موردنظر را انتخاب کنید.') if interfaces else tr('No interfaces are assigned to your account.','هیچ رابطی برای حساب شما تعیین نشده است.'),rows)
     if cmd=='new-interface' and len(parts) in (3,4,5):
@@ -912,6 +913,8 @@ def run(app,host,stop):
         with alert_lock:
             if aid in scheduled:
                 return
+            if len(scheduled) >= 24:
+                return False
             scheduled.add(aid)
         def send():
             try:
@@ -921,7 +924,12 @@ def run(app,host,stop):
                 app.logger.warning('Workspace alert delivery deferred for account %s (%s).',aid,type(exc).__name__)
             finally:
                 with alert_lock:scheduled.discard(aid)
-        alerts.submit(send)
+        try:
+            alerts.submit(send)
+        except RuntimeError:
+            with alert_lock:scheduled.discard(aid)
+            return False
+        return True
 
     def job(aid,poll_timeout):
         with app.app_context():
@@ -953,7 +961,7 @@ def run(app,host,stop):
     bot_record(app.instance_path, 'reseller','INFO','poller_started')
     with (workspace_telegram_clients() as connect,
           callback_answers(connect,'workspace-buttons') as acknowledge,
-          MenuPublisher(telegram) as publisher,
+          MenuPublisher(telegram, initializer=connect) as publisher,
           ThreadPoolExecutor(max_workers=3,thread_name_prefix='workspace-alerts',initializer=connect) as alerts,
           ThreadPoolExecutor(max_workers=capacity,thread_name_prefix='reseller-management',initializer=connect) as pool):
         while not stop.is_set():

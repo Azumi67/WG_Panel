@@ -1,0 +1,164 @@
+.awg-workspace{--awg-border:var(--ws-line,#d5dbe5);--awg-surface:var(--ws-card,#fff);--awg-muted:var(--ws-muted,#526176);--awg-accent:var(--ws-accent,#6745c7);--awg-field:var(--set-surface-2,#f4f6fa);display:grid;gap:14px;min-width:0;width:100%;max-width:1500px;margin-inline:auto;color:inherit;font-size:13px}
+html[data-theme="dark"] .awg-workspace{--awg-border:var(--ws-line,#333c4c);--awg-surface:var(--ws-card,#181c25);--awg-muted:var(--ws-muted,#a5b1c2);--awg-accent:var(--ws-accent,#b7a3ff);--awg-field:var(--set-surface-2,#202530)}
+.awg-workspace [hidden]{display:none!important}.awg-workspace *{box-sizing:border-box}.awg-heading{display:flex;align-items:center;gap:12px;min-width:0;padding:4px 0}.awg-heading-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:color-mix(in srgb,var(--awg-accent) 15%,transparent);color:var(--awg-accent);font-size:18px}.awg-heading h1{font-size:clamp(22px,3vw,28px);margin:2px 0;line-height:1.2;color:inherit}.awg-kicker{font-size:10px;letter-spacing:.09em;font-weight:700;color:var(--awg-muted)}.awg-heading p,.awg-section-head p{margin:3px 0 0;color:var(--awg-muted);font-size:12px;line-height:1.4}
+.awg-panel{min-width:0;border:1px solid var(--awg-border);background:var(--awg-surface);border-radius:12px;padding:0;overflow:hidden}.awg-toolbar{display:flex;align-items:center;gap:10px;padding:12px 16px;flex-wrap:wrap}.awg-toolbar label{font-weight:650;white-space:nowrap}.awg-toolbar label i{color:var(--awg-accent);margin-right:3px}.awg-toolbar select{flex:1;min-width:120px;max-width:360px}.awg-pill,.awg-count,.awg-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--awg-border);border-radius:6px;padding:3px 7px;font-size:11px;font-weight:650;color:var(--awg-accent);white-space:nowrap}.awg-count{color:var(--awg-muted);margin-left:4px}.awg-pill{margin-left:auto}
+.awg-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--awg-border);border-bottom:1px solid var(--awg-border)}.awg-summary>div{padding:10px 16px;display:grid;gap:3px;min-width:0;border-right:1px solid var(--awg-border)}.awg-summary>div:last-child{border-right:0}.awg-summary span,.awg-muted,.awg-status{color:var(--awg-muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}.awg-summary strong{font-size:13px;overflow-wrap:anywhere}
+.awg-runtime-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:start;padding:12px 16px}.protocol-job{display:grid;gap:4px;min-width:0}.protocol-job [data-job-message]{font-size:12px;color:var(--awg-muted);overflow-wrap:anywhere;line-height:1.45}.protocol-progress{height:4px;background:var(--awg-border);border-radius:8px;overflow:hidden}.protocol-progress span{display:block;width:35%;height:100%;background:var(--awg-accent);animation:awg-progress 1.5s ease-in-out infinite alternate}@keyframes awg-progress{to{transform:translateX(185%)}}@media(prefers-reduced-motion:reduce){.protocol-progress span{animation:none}}
+.awg-disclosure{min-width:0;max-width:420px}.awg-disclosure summary{list-style:none;cursor:pointer;border:1px solid var(--awg-border);padding:8px 10px;border-radius:7px;font-weight:600;font-size:12px;white-space:normal}.awg-disclosure summary::-webkit-details-marker{display:none}.awg-disclosure summary i{margin-right:4px;color:var(--awg-accent)}.awg-disclosure[open]{grid-column:1/-1;max-width:none}.awg-disclosure form,.awg-disclosure[open]>p,.awg-disclosure[open]>pre{margin:10px 0}.awg-disclosure form{display:grid;gap:10px;max-width:540px}.awg-disclosure fieldset{border:0;margin:0;padding:0;min-width:0}.awg-disclosure legend{font-weight:650;margin-bottom:6px}.protocol-choices{display:flex;gap:8px;flex-wrap:wrap}.protocol-choices label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--awg-border);border-radius:7px}.protocol-choices label:has(input:checked){border-color:var(--awg-accent)}
+.awg-workspace .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;min-height:34px;border-radius:7px;font:inherit;font-weight:600;font-size:12px;cursor:pointer;border:1px solid var(--awg-border);background:var(--awg-field);color:inherit;white-space:nowrap;text-decoration:none}.awg-workspace .btn.primary{background:#6546ce;border-color:#6546ce;color:#fff}.awg-workspace .btn:disabled{opacity:.5;cursor:not-allowed}.awg-workspace .input{background:var(--awg-field);color:inherit;border:1px solid var(--awg-border);border-radius:7px;padding:8px 10px;font:inherit;font-size:14px;min-height:36px;max-width:100%;min-width:0;width:100%}.awg-workspace input[type=radio],.awg-workspace input[type=checkbox]{accent-color:var(--awg-accent);width:16px;height:16px;flex:none;margin:0}.awg-field{display:grid;gap:6px;font-size:12px;font-weight:600;min-width:0}.awg-field small{font-weight:400;color:var(--awg-muted)}.awg-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.45}
+.awg-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;min-width:0}.awg-section-head h2{font-size:16px;margin:0;line-height:1.4;color:inherit}.awg-notice{display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.4;color:var(--awg-muted);background:color-mix(in srgb,var(--awg-accent) 6%,transparent);padding:8px 16px;margin:0;overflow-wrap:anywhere}.awg-notice i{color:var(--awg-accent);margin-top:2px}.awg-status{margin:0;padding:8px 16px}.awg-table-head,.awg-if-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(115px,1.3fr) minmax(75px,.7fr) minmax(180px,auto);align-items:center;gap:10px;padding:9px 16px}.awg-table-head{border-top:1px solid var(--awg-border);background:var(--awg-field);font-size:11px;color:var(--awg-muted);font-weight:650}.awg-if-row{border-top:1px solid var(--awg-border);min-width:0}.awg-if-row>div{min-width:0;overflow-wrap:anywhere}.awg-if-row strong{font-size:13px}.awg-if-row small{display:block;font-size:11px;color:var(--awg-muted);margin-top:3px}.awg-if-actions{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-start}.awg-if-actions .btn{min-height:32px;padding:5px 8px}.awg-if-row .awg-state{font-size:12px;display:flex;align-items:center;gap:6px}.awg-state:before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:var(--awg-muted)}.awg-state[data-state=active]:before{background:#36a986}.awg-state[data-state=failed]:before{background:#d95062}.awg-if-empty{padding:18px 16px;color:var(--awg-muted);margin:0}.awg-if-row details{grid-column:1/-1}.awg-if-row details summary{cursor:pointer;font-size:12px;color:var(--awg-muted)}.awg-workspace pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;background:var(--awg-field);padding:10px;border:1px solid var(--awg-border);border-radius:7px;font-size:11px;line-height:1.5;margin:8px 0}
+.awg-dialog{border:1px solid var(--awg-border);background:var(--awg-surface);color:inherit;border-radius:12px;padding:0;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:hidden;box-shadow:0 20px 65px #0005;color-scheme:light}.awg-dialog[open],.awg-dialog form[data-awg-if-form]{display:flex;flex-direction:column;min-height:0}.awg-dialog::backdrop{background:#0008}html[data-theme=dark] .awg-dialog{color-scheme:dark}.awg-dialog .awg-section-head{border-bottom:1px solid var(--awg-border)}.awg-dialog-body{padding:14px 16px;display:grid;gap:12px;overflow:auto;min-height:0}.awg-dialog-body p{margin:0}.awg-dialog-body .awg-status{padding:0}.awg-if-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.awg-if-fields label:nth-child(2){grid-column:1/-1;grid-row:2}.awg-dialog footer{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--awg-border)}.awg-dialog form[data-awg-peer-form]{display:grid;gap:10px}.awg-peer-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--awg-border);min-width:0}.awg-peer-row div{min-width:0;overflow-wrap:anywhere}.awg-peer-row small{display:block;color:var(--awg-muted);font-size:11px}
+@media(max-width:800px){.awg-table-head{display:none}.awg-if-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.awg-if-actions{grid-column:1/-1}.awg-runtime-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.protocol-job{grid-column:1/-1}.awg-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.awg-summary>div:nth-child(-n+2){border-bottom:1px solid var(--awg-border)}.awg-summary>div:nth-child(2){border-right:0}}
+@media(max-width:480px){.awg-workspace{gap:10px}.awg-toolbar,.awg-runtime-line,.awg-section-head,.awg-if-row{padding:10px}.awg-toolbar select{flex-basis:calc(100% - 80px);max-width:none}.awg-pill{margin-left:0}.awg-desktop{display:none}.awg-summary>div{padding:8px 10px}.awg-workspace .btn{min-height:40px}.awg-workspace .input{font-size:16px}.awg-section-head h2{font-size:15px}.awg-notice,.awg-status{padding:8px 10px}.awg-if-fields{grid-template-columns:minmax(0,1fr)}.awg-if-fields label:nth-child(2){grid-column:auto;grid-row:auto}.awg-dialog-body{padding:12px}.awg-heading p{font-size:11px}}
+
+.awg-runtime-line{grid-template-columns:minmax(0,1fr) auto}.awg-runtime-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.awg-runtime-dialog form{display:grid;gap:12px;min-width:0}.awg-runtime-dialog fieldset{border:0;padding:0;margin:0;min-width:0}.awg-runtime-dialog legend{font-size:12px;font-weight:650;margin-bottom:8px}.awg-runtime-dialog .awg-dialog-body{max-height:calc(100dvh - 110px)}.awg-diagnostic-result{display:grid;gap:5px;padding:10px;border:1px solid var(--awg-border);border-radius:8px}.awg-runtime-dialog pre{margin:0}.awg-runtime-dialog .btn{align-self:start}.awg-runtime-dialog [data-protocol-submit]{font-weight:650}.awg-workspace .awg-toolbar select{width:auto;max-width:420px}.awg-workspace .awg-toolbar{justify-content:flex-start}.awg-workspace .awg-pill{margin-left:0}.awg-runtime-actions .btn{background:transparent}.awg-runtime-actions .btn:hover{background:var(--awg-field)}@media(max-width:800px){.awg-runtime-line{grid-template-columns:1fr}.awg-runtime-actions{justify-content:flex-start}}@media(max-width:480px){.awg-workspace .awg-toolbar select{flex-basis:calc(100% - 80px);max-width:none}.awg-runtime-actions .btn{flex:1}}
+html[data-design] body .awg-workspace{gap:10px;max-width:1200px;margin-inline:0;font-size:12px}
+html[data-design] body .awg-workspace .awg-heading{padding:0;gap:9px}
+html[data-design] body .awg-workspace .awg-heading h1{font-size:23px;margin:0}
+html[data-design] body .awg-workspace .awg-heading-icon{width:34px;height:34px;font-size:16px}
+html[data-design] body .awg-workspace .awg-panel{border-radius:9px}
+html[data-design] body .awg-workspace .awg-toolbar{padding:8px 12px;gap:8px}
+html[data-design] body .awg-workspace .awg-toolbar select{flex:0 1 260px;width:260px;max-width:100%;min-width:100px}
+html[data-design] body .awg-workspace .awg-summary>div{padding:7px 12px;gap:2px}
+html[data-design] body .awg-workspace .awg-summary strong{font-size:12px}
+html[data-design] body .awg-workspace .awg-runtime-line{padding:8px 12px;align-items:center}
+html[data-design] body .awg-workspace .awg-section-head{padding:9px 12px}
+html[data-design] body .awg-workspace .awg-section-head h2{font-size:16px!important;margin:0}
+html[data-design] body .awg-workspace .awg-section-head p{font-size:11px;margin:2px 0 0}
+html[data-design] body .awg-workspace .awg-notice,html[data-design] body .awg-workspace .awg-status{padding:6px 12px;font-size:11px}
+html[data-design] body .awg-workspace :is(.awg-table-head,.awg-if-row){padding:7px 12px;gap:8px;grid-template-columns:minmax(110px,1fr) minmax(105px,1fr) minmax(65px,.55fr) minmax(135px,auto)}
+html[data-design] body .awg-workspace .awg-if-row details{margin-top:0}
+html[data-design][data-theme] body .awg-workspace button.btn{min-height:30px!important;height:auto!important;padding:5px 9px!important;border-radius:6px!important;font-size:11px!important;line-height:1.3!important;font-weight:600!important;background:var(--awg-field)!important;color:inherit!important;border:1px solid var(--awg-border)!important;box-shadow:none!important}
+html[data-design][data-theme] body .awg-workspace button.btn.primary{background:#6546ce!important;color:#fff!important;border-color:#6546ce!important}
+html[data-design][data-theme] body .awg-workspace button.btn.awg-close{width:28px!important;min-height:28px!important;padding:0!important;font-size:17px!important}
+html[data-design][data-theme] body .awg-workspace :is(input.input,select.input){min-height:32px!important;height:32px!important;padding:5px 9px!important;font-size:13px!important;border-radius:6px!important}
+html[data-design] body .awg-workspace dialog.awg-dialog{position:fixed!important;inset:0!important;margin:auto!important;transform:none!important;width:min(440px,calc(100vw - 24px))!important;max-height:calc(100dvh - 24px)!important;height:fit-content!important;max-width:calc(100vw - 24px)!important;border-radius:10px!important}
+html[data-design] body .awg-workspace .awg-dialog-body{padding:10px 12px;gap:9px}
+html[data-design] body .awg-workspace .awg-dialog footer{padding:8px 12px}
+@media(max-width:800px){html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html[data-design] body .awg-workspace .awg-runtime-line{grid-template-columns:1fr}html[data-design] body .awg-workspace .awg-if-actions{grid-column:1/-1}}
+@media(max-width:480px){html[data-design] body .awg-workspace .awg-toolbar select{flex:1 1 100px;width:auto}html[data-design][data-theme] body .awg-workspace button.btn{min-height:36px!important}html[data-design][data-theme] body .awg-workspace :is(input.input,select.input){font-size:16px!important;min-height:36px!important}html[data-design] body .awg-workspace .awg-toolbar{gap:5px}}
+
+html[data-design] body .awg-workspace{max-width:none;gap:12px}
+html[data-design] body .awg-workspace .awg-panel{border-radius:12px}
+html[data-design] body .awg-workspace .awg-heading-icon{color:#0d9488;background:rgba(13,148,136,.12)}
+html[data-theme=dark][data-design] body .awg-workspace .awg-heading-icon{color:#5eead4}
+.awg-if-health{display:grid;gap:4px;align-content:center;min-width:0}
+.awg-if-health small{color:var(--awg-muted);font-size:11px}
+.awg-diagnostic-grid,.awg-version-grid{display:grid;gap:7px;min-width:0}
+.awg-diagnostic-item,.awg-version-grid>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--awg-border);border-radius:8px;min-width:0}
+.awg-version-grid>div{display:grid;gap:4px}.awg-version-grid small,.awg-diagnostic-item span{font-size:11px;color:var(--awg-muted)}
+.awg-diagnostic-item strong{font-size:12px;overflow-wrap:anywhere;text-align:right}
+html[data-design] body .awg-workspace :is(.awg-table-head,.awg-if-row){grid-template-columns:minmax(110px,1fr) minmax(115px,1fr) minmax(90px,.65fr) minmax(220px,1.5fr)}
+.awg-if-actions{flex-wrap:wrap}
+@media(max-width:900px){html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-design] body .awg-workspace .awg-table-head{display:none}.awg-if-actions{grid-column:1/-1}}
+
+.awg-workspace [data-awg-settings-fields] label:nth-child(2){grid-column:auto;grid-row:auto}.awg-workspace [data-awg-settings-fields] label{min-width:0;overflow-wrap:anywhere}.awg-workspace [data-awg-settings-fields] input{min-width:0;width:100%}.awg-workspace .protocol-choices{flex-wrap:wrap}
+
+html[data-design] body .awg-workspace{--awg-accent:#0e887d;gap:14px}
+html[data-theme=dark][data-design] body .awg-workspace{--awg-accent:#5eead4}
+html[data-design] body .awg-workspace .awg-heading{align-items:center;margin-bottom:2px}
+html[data-design] body .awg-workspace .awg-heading-icon{width:44px;height:44px;border-radius:12px}
+html[data-design] body .awg-workspace .awg-heading h1{font-size:26px;line-height:1.2}
+html[data-design] body .awg-workspace .awg-kicker{font-size:9px;letter-spacing:.12em}
+html[data-design] body .awg-workspace .protocol-preparation{padding:12px;display:grid;gap:10px}
+html[data-design] body .awg-workspace .awg-toolbar{padding:0;gap:8px}
+html[data-design] body .awg-workspace .awg-summary{gap:8px;border:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-design] body .awg-workspace .awg-summary>div{padding:10px;border:1px solid var(--awg-border);border-radius:8px;background:var(--awg-field);min-height:56px;align-content:center}
+html[data-design] body .awg-workspace .awg-summary strong{font-size:13px}
+html[data-design] body .awg-workspace .awg-runtime-line{padding:8px 10px;background:color-mix(in srgb,var(--awg-accent) 4%,var(--awg-surface));border:1px solid var(--awg-border);border-radius:8px}
+html[data-design] body .awg-workspace .awg-interfaces{padding:12px}
+html[data-design] body .awg-workspace .awg-interfaces>.awg-section-head{padding:0 0 10px}
+html[data-design] body .awg-workspace .awg-notice{border-radius:7px;margin:0 0 8px;border:1px solid var(--awg-border)}
+html[data-design] body .awg-workspace .awg-table-head{display:none}
+html[data-design] body .awg-workspace [data-awg-if-list]{display:grid;gap:8px}
+html[data-design] body .awg-workspace .awg-if-row{border:1px solid var(--awg-border);border-radius:9px;background:var(--awg-field);padding:12px;grid-template-columns:minmax(110px,.8fr) minmax(140px,1fr) minmax(100px,.7fr) minmax(220px,1.6fr);gap:12px}
+html[data-design] body .awg-workspace .awg-interface-name{color:var(--awg-accent);font-size:15px;letter-spacing:.01em}
+html[data-design] body .awg-workspace .awg-if-row details{border-top:1px solid var(--awg-border);padding-top:7px}
+.awg-inline-warning{border:1px solid var(--awg-border);border-left:3px solid #c58a32;border-radius:7px;background:color-mix(in srgb,#c58a32 8%,var(--awg-surface));padding:8px 10px;font-size:12px;overflow-wrap:anywhere}
+.awg-workspace [hidden]{display:none!important}
+html[data-design] body .awg-workspace dialog.awg-runtime-dialog{width:min(520px,calc(100vw - 24px))!important}
+.awg-workspace .protocol-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.awg-workspace .protocol-choices label{padding:7px 9px;font-size:12px;min-width:0}
+@media(max-width:900px){html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-design] body .awg-workspace .awg-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){html[data-design] body .awg-workspace .awg-heading h1{font-size:23px}html[data-design] body .awg-workspace .awg-if-row{padding:9px;gap:9px}html[data-design] body .awg-workspace .awg-if-actions .btn{flex:1 1 auto}html[data-design] body .awg-workspace .awg-summary>div{padding:8px;min-height:50px}}
+
+.awg-workspace .awg-backup-link{margin-left:auto;align-self:center;color:inherit}.awg-workspace .awg-backup-link i{color:var(--awg-accent)}@media(max-width:480px){.awg-workspace .awg-heading{flex-wrap:wrap}.awg-workspace .awg-backup-link{margin-left:0;min-height:32px}}
+
+html[data-design] body .awg-workspace dialog.awg-dialog{width:min(600px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;max-height:calc(100dvh - 40px)!important;margin:auto!important;overflow:hidden!important;box-sizing:border-box!important;color:var(--ws-text,inherit);}
+html[data-design] body .awg-workspace dialog.awg-runtime-dialog{width:min(510px,calc(100vw - 32px))!important;}
+.awg-workspace .awg-dialog[open]{display:flex!important;flex-direction:column;min-height:0;}
+.awg-workspace .awg-dialog>header,.awg-workspace .awg-dialog form>header,.awg-workspace .awg-dialog footer{flex:none;}
+.awg-workspace .awg-dialog form[data-awg-if-form]{min-height:0;max-height:inherit;overflow:hidden;}
+html[data-design] body .awg-workspace .awg-dialog-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;max-height:none;gap:10px;padding:12px 14px;}
+.awg-workspace .awg-runtime-dialog form{display:grid;gap:10px;min-width:0;}
+.awg-workspace .awg-release-details{border:1px solid var(--awg-border);border-radius:7px;padding:7px 9px;}
+.awg-workspace .awg-release-details summary{cursor:pointer;font-weight:600;font-size:12px;}
+.awg-workspace .awg-release-details .awg-version-grid{margin-top:7px;}
+.awg-workspace .awg-version-grid>div{padding:6px 8px;}
+.awg-workspace .awg-confirm-switch{position:relative;display:flex;align-items:center;gap:8px;min-width:0;line-height:1.4;cursor:pointer;}
+.awg-workspace .awg-confirm-switch>input{position:absolute;left:0;top:0;width:34px;height:20px;opacity:0;z-index:1;cursor:pointer;}
+.awg-workspace .awg-switch-track{width:34px;height:20px;border-radius:20px;background:#788293;position:relative;flex:none;transition:background .15s;}
+.awg-workspace .awg-switch-track::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:white;transition:transform .15s;}
+.awg-workspace .awg-confirm-switch input:checked+.awg-switch-track{background:#0e887d;}
+.awg-workspace .awg-confirm-switch input:checked+.awg-switch-track::after{transform:translateX(14px);}
+.awg-workspace .awg-confirm-switch input:focus-visible+.awg-switch-track{outline:2px solid var(--awg-accent);outline-offset:3px;}
+.awg-workspace .awg-setting-group{border:1px solid var(--awg-border);border-radius:8px;background:var(--awg-field);padding:10px;min-width:0;}
+.awg-workspace .awg-setting-group h3{font-size:12px;font-weight:650;margin:0 0 8px;color:inherit;}
+.awg-workspace [data-awg-settings-fields]{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}
+.awg-workspace .awg-setting-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.awg-workspace .awg-setting-grid.awg-header-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.awg-workspace .awg-setting-grid .awg-field{grid-column:auto;grid-row:auto;min-width:0;font-size:11px;}
+html[data-design][data-theme] body .awg-workspace .awg-dialog .input{height:34px!important;min-height:34px!important;max-width:100%;box-sizing:border-box!important;}
+html[data-design][data-theme] body .awg-workspace button.awg-danger{color:#b42335!important;border-color:color-mix(in srgb,#d95062 45%,var(--awg-border))!important;}
+html[data-design][data-theme=dark] body .awg-workspace button.awg-danger{color:#fca5a5!important;}
+html[data-design][data-theme] body .awg-workspace button.primary.awg-danger{background:#b42335!important;color:#fff!important;}
+html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:minmax(90px,.75fr) minmax(110px,1fr) minmax(85px,.65fr) minmax(180px,1.5fr);gap:9px;padding:10px;}
+@media(max-width:900px){html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:480px){html[data-design] body .awg-workspace dialog.awg-dialog{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;max-height:calc(100dvh - 24px)!important;}.awg-workspace .awg-setting-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.awg-workspace .awg-setting-grid.awg-header-grid{grid-template-columns:minmax(0,1fr);}.awg-workspace .awg-runtime-dialog .protocol-choices{grid-template-columns:repeat(2,minmax(0,1fr));}html[data-design] body .awg-workspace .awg-dialog-body{padding:10px;}.awg-workspace .awg-dialog footer>.btn{flex:1;}}
+
+/* Keep the AWG identifier separate from the selected layout's action accent. */
+html[data-design] body .awg-workspace,html[data-theme=dark][data-design] body .awg-workspace{--awg-accent:var(--ws-accent,var(--accent,#6554dc));--awg-surface:var(--ws-panel,var(--card-bg,#fff));--awg-field:var(--ws-raised,var(--card-bg,#f4f6fa));--awg-action:var(--ws-accent,var(--accent,#6554dc));--awg-action-text:var(--ws-bg,#fff);--awg-protocol:#0e887d}
+html[data-theme=dark] body .awg-workspace{--awg-protocol:#5eead4}
+html[data-design] body .awg-workspace .awg-heading-icon{color:var(--awg-accent);background:var(--ws-soft)}
+html[data-design] body .awg-workspace .awg-interface-name{color:var(--awg-protocol)}
+html[data-design][data-theme] body .awg-workspace button.btn.primary:not(.awg-danger){background:var(--awg-action)!important;border-color:var(--awg-action)!important;color:var(--awg-action-text)!important}
+.awg-workspace .protocol-progress{height:5px;background:var(--ws-line,var(--awg-border))}
+.awg-workspace .protocol-progress span,.awg-workspace .awg-confirm-switch input:checked+.awg-switch-track{background:var(--awg-action)}
+.awg-workspace .protocol-choices input{accent-color:var(--awg-action)}
+.awg-workspace .protocol-choices label:has(input:checked){border-color:var(--awg-accent);background:var(--ws-soft,var(--awg-field))}
+html[data-design] body .awg-workspace .awg-summary>div{min-height:48px;padding:9px 11px}
+html[data-design] body .awg-workspace .awg-runtime-line{background:var(--awg-field);align-items:center}
+html[data-design] body .awg-workspace .awg-notice{background:transparent;margin:0 0 6px;padding:7px 9px}
+html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr);padding:12px;gap:10px;align-items:center}
+.awg-if-identity,.awg-if-network,.awg-if-health{min-width:0;overflow-wrap:anywhere}
+html[data-design] body .awg-workspace .awg-if-actions{grid-column:1/-1;display:flex;justify-content:flex-start;border-top:1px solid var(--awg-border);padding-top:9px;gap:6px}
+html[data-design] body .awg-workspace .awg-if-row details{grid-column:1/-1;border-top:0;padding:0}
+.awg-workspace .awg-if-empty{border:1px dashed var(--awg-border);border-radius:8px;margin:4px 0 0;padding:16px;text-align:center;color:var(--awg-muted)}
+html[data-design] body .awg-workspace dialog.awg-dialog{width:min(680px,calc(100vw - 32px))!important}
+html[data-design] body .awg-workspace dialog.awg-runtime-dialog{width:min(480px,calc(100vw - 32px))!important}
+.awg-workspace .awg-dialog>header,.awg-workspace .awg-dialog form>header{background:var(--awg-field);padding:12px 16px}
+.awg-workspace .awg-setting-group{padding:12px;background:var(--awg-surface)}
+.awg-workspace .awg-setting-group h3{font-size:13px;margin:0 0 2px}
+.awg-workspace .awg-setting-hint{color:var(--awg-muted);font-size:11px;line-height:1.35;margin:0 0 9px}
+.awg-workspace [data-awg-settings-fields]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.awg-workspace .awg-setting-group:nth-child(n+3){grid-column:1/-1}
+.awg-workspace .awg-setting-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.awg-workspace .awg-setting-group:first-child .awg-setting-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.awg-workspace .awg-setting-group:last-child .awg-setting-grid:not(.awg-header-grid){grid-template-columns:repeat(2,minmax(0,1fr))}
+.awg-workspace .awg-setting-grid .awg-field{font-size:12px;line-height:1.3}
+@media(max-width:700px){html[data-design] body .awg-workspace .awg-if-row{grid-template-columns:repeat(2,minmax(0,1fr))}.awg-workspace [data-awg-settings-fields]{grid-template-columns:minmax(0,1fr)}.awg-workspace .awg-if-health{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}}
+@media(max-width:480px){html[data-design] body .awg-workspace dialog.awg-dialog{width:calc(100vw - 20px)!important}.awg-workspace .awg-setting-grid.awg-header-grid{grid-template-columns:1fr}.awg-workspace .awg-setting-group:first-child .awg-setting-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.awg-workspace .awg-setting-group{padding:9px}.awg-workspace .awg-runtime-actions{justify-content:flex-start}html[data-design] body .awg-workspace .awg-if-row{padding:10px}.awg-workspace .awg-dialog>header,.awg-workspace .awg-dialog form>header{padding:10px 12px}}
+
+.awg-interface-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;font-size:12px;color:var(--awg-muted)}.awg-interface-filter .input{flex:1 1 180px;min-width:0;max-width:360px}.awg-interface-filter [data-awg-visible-count]{margin-left:auto}.awg-workspace .awg-if-row[hidden]{display:none!important}
+html[data-design] body .awg-workspace .awg-if-actions{gap:5px;padding-top:6px}.awg-workspace .awg-if-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 9px;font-size:12px;white-space:normal}.awg-if-actions .btn i{font-size:11px}.awg-if-actions .awg-start{color:var(--awg-accent)}
+.awg-history-body{padding:8px 12px 12px}.awg-history-body>p{font-size:12px;color:var(--awg-muted);margin:4px 0 8px}.awg-history-body>a{margin-top:8px}.awg-history-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-top:1px solid var(--awg-border);padding:8px 0;min-width:0;font-size:12px}.awg-history-row>div{min-width:0;overflow-wrap:anywhere}.awg-history-row strong{display:block;text-transform:capitalize}.awg-history-row small,.awg-history-row time{color:var(--awg-muted);font-size:11px}.awg-history-row time{flex:0 0 auto;text-align:right}
+@media(max-width:480px){.awg-workspace .awg-if-actions .btn{min-height:40px;flex:1 1 100px}.awg-history-row{flex-direction:column;gap:3px}.awg-interface-filter [data-awg-visible-count]{margin-left:0}}
+
+.awg-interface-header-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;min-width:0}
+.awg-workspace [data-awg-history] .awg-history-body{display:block;max-height:min(65dvh,520px);overflow:auto}
+.awg-workspace [data-awg-history] footer{flex-wrap:wrap}
+.awg-workspace [data-awg-history] footer .btn{min-width:0;white-space:normal}
+.awg-workspace [data-awg-journal-dialog] pre{margin:0;min-height:60px;max-height:60dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+html[data-design] body .awg-workspace .awg-if-row{padding:10px;gap:8px}
+html[data-design] body .awg-workspace .awg-if-actions{padding-top:7px;gap:5px}
+@media(max-width:480px){.awg-interfaces>.awg-section-head{flex-wrap:wrap}.awg-interface-header-actions{width:100%;justify-content:flex-start}.awg-interface-header-actions .btn{flex:1 1 auto}.awg-workspace [data-awg-history] footer>.btn{flex:1 1 auto}}

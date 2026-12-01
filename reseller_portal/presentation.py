@@ -72,7 +72,10 @@ def peer_states(peers,host,live=True,runtime_cache=None,owner_account_id=None,lo
             if live:
                 status=live.get('conn_status') or live.get('connection_status')
                 if status in ('online','offline'):state['connection']=status
-                try:state.update(rx=max(0,float(live.get('rx_mib',0)))*1048576,tx=max(0,float(live.get('tx_mib',0)))*1048576)
+                try:
+                    from panel_core.node_counters import transfer_bytes
+                    rx,tx=transfer_bytes(live)
+                    state.update(rx=rx,tx=tx)
                 except (ValueError,TypeError): pass
         result[p.id]=state
     return result

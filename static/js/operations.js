@@ -1211,6 +1211,12 @@
     }
     await loadHistory();
     const params = new URLSearchParams(location.search);
+    if (params.get('from') === 'node') {
+      const selected = params.get('node');
+      const select = $('ops-scope');
+      if (selected && [...select.options].some(option => option.value === selected)) { select.value = selected; resetForScope(); }
+      else setStatus('Selected node is unavailable. Choose the correct server before scanning.', 'warning');
+    }
     if (params.get('from') === 'peer') {
       const node = params.get('node');
       const select = $('ops-scope');

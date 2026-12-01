@@ -1166,12 +1166,20 @@
                           },
                           "remote": {
                             "type": "boolean"
+                          },
+                          "protocol": {
+                            "type": "string",
+                            "enum": [
+                              "wireguard",
+                              "amneziawg"
+                            ]
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "remote"
+                          "remote",
+                          "protocol"
                         ]
                       }
                     }
@@ -2158,7 +2166,7 @@
           "200": {
             "description": "Successful response",
             "content": {
-              "text/plain": {
+              "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "format": "binary"

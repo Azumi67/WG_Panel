@@ -18,7 +18,7 @@
         <span class="logs-kicker">Observability</span>
         <h1>Logs</h1>
         <p>
-          Inspect panel, Telegram, administrator, and WireGuard events without
+          Inspect panel, Telegram, administrator, WireGuard and AmneziaWG events without
           digging through raw files.
         </p>
       </div>
@@ -97,8 +97,11 @@
           <button class="tab" data-source="tg_shop" type="button">
             <i class="fas fa-store"></i><span>Plan Shop bot</span>
           </button>
+          <button class="tab" data-source="panel_admin" type="button">
+            <i class="fas fa-user-shield"></i><span>Panel actions</span>
+          </button>
           <button class="tab" data-source="tg_admin" type="button">
-            <i class="fas fa-user-shield"></i><span>Admin actions</span>
+            <i class="fab fa-telegram"></i><span>Bot actions</span>
           </button>
           <button class="tab" data-source="iface" type="button">
             <i class="fas fa-network-wired"></i><span>Interface</span>
@@ -234,6 +237,7 @@
           ><i class="fas fa-chevron-down caret"></i>
         </button>
         <div class="filters-advanced" hidden>
+          <label><span>Order</span><select id="log-order" class="input"><option value="newest" selected>Newest first</option><option value="oldest">Oldest first</option></select></label>
           <label
             ><span>From</span
             ><input id="from" class="input" type="datetime-local"

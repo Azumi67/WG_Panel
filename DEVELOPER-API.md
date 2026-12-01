@@ -8,7 +8,7 @@ Back up the existing source, PostgreSQL database and WireGuard configuration. Re
 
 ## Access policy
 
-Settings > Telegram > Applications lists the admin integration and reseller workspaces. Choose Manage, enable external application access, select allowed scopes and optionally allow the reseller to issue and rotate its own key. Save, then issue a key if needed. Phase 9 supports the original legacy key plus up to 16 named keys per role/workspace. Existing workspace keys are not deleted on upgrade but are unusable until the administrator explicitly enables access and assigns scopes. The administrator can enable an existing key without rotating it. Disabling access revokes all application keys for that reseller. Admin and shop keys are unaffected.
+Settings > Telegram > Applications lists the admin integration and reseller workspaces. Choose Manage, enable external application access, select allowed scopes and optionally allow the reseller to issue and rotate its own key. Save, then issue a key if needed. Named application credentials support the original legacy key plus up to 16 named keys per role/workspace. Existing workspace keys are not deleted on upgrade but are unusable until the administrator explicitly enables access and assigns scopes. The administrator can enable an existing key without rotating it. Disabling access revokes all application keys for that reseller. Admin and shop keys are unaffected.
 
 Effective access is the intersection of application scopes, account permissions, and Telegram feature grants. Set the reseller's Telegram feature grants in Manage Account if a scope is not effective. Custom bots use their own Telegram token; no built-in bot connection is necessary for customer API access. The optional message endpoint still requires an approved, enabled built-in bot and linked recipient. Never share the panel's global API key with a reseller. Admin application keys remain scoped to payment review and messaging; administrator-owned full management integrations may use the existing admin API with its existing global credential only on trusted servers. These are different keys.
 
@@ -16,7 +16,7 @@ The panel stores key digests, shows a new credential only at issuance, and keeps
 
 ## Custom bot usage
 
-Use HTTPS and Authorization: Bearer WORKSPACE_APP_KEY. See the Applications tab for 19 four-language examples and the API reference for additional existing admin/shop routes. API writes for create/edit/enable/disable/reset/rotate/delete use POST and return 202 with operation.id and status_url. For each intended mutation use a unique Idempotency-Key (1–80 ASCII letters, digits, underscores or hyphens). Keep that key on your side. When a submission is uncertain, GET /api/bot-apps/workspace/operations/by-request/{key} to recover it; if no job is found, retry the identical submission using the same key only, not a new key. Never blindly retry an operation in review. A completed create returns IDs. A completed mutation is not a guarantee of remote availability after completion. The legacy /access path is retained, but now requires Idempotency-Key and returns 202 with an operation reference instead of synchronous 200. Update older integrations before deploying Phase 4. The /access and /actions endpoints share the same normalized enable/disable request. A replay using the same authenticated key and payload returns the original operation, even after deletion; current permissions still apply.
+Use HTTPS and Authorization: Bearer WORKSPACE_APP_KEY. See the Applications tab for 19 four-language examples and the API reference for additional existing admin/shop routes. API writes for create/edit/enable/disable/reset/rotate/delete use POST and return 202 with operation.id and status_url. For each intended mutation use a unique Idempotency-Key (1–80 ASCII letters, digits, underscores or hyphens). Keep that key on your side. When a submission is uncertain, GET /api/bot-apps/workspace/operations/by-request/{key} to recover it; if no job is found, retry the identical submission using the same key only, not a new key. Never blindly retry an operation in review. A completed create returns IDs. A completed mutation is not a guarantee of remote availability after completion. The legacy /access path is retained, but now requires Idempotency-Key and returns 202 with an operation reference instead of synchronous 200. Update older integrations before upgrading. The /access and /actions endpoints share the same normalized enable/disable request. A replay using the same authenticated key and payload returns the original operation, even after deletion; current permissions still apply.
 
 The example at examples/custom_reseller_bot.py runs separately from WG Panel. Use an independent BotFather token and set PANEL, WORKSPACE_APP_KEY, CUSTOM_BOT_TOKEN and BOT_OWNER_ID in its environment. Install requests and python-telegram-bot in its own virtual environment. It accepts only the configured owner in private chat. It demonstrates read, create and request-status recovery; it is not a payment or full service bot. Test with a disposable account. Do not run two pollers against the same bot token.
 
@@ -28,7 +28,7 @@ My backup > Generate & download already generated a fresh encrypted customer arc
 
 ## Cleanup and diagnostics
 
-Old intermediate repair reports remain excluded from distribution; source updates and tests remain. No files named v32, v34 or v43 were present in the input archive. Redundant literal asset version arguments are removed where the panel's existing content-hash mechanism supplies rev. Ordinary Python/JS comments were removed with syntax-aware checks; licenses, shebangs, type/lint directives, vendor code, necessary version metadata and migrations remain. Removed files are absent in the ZIP; an overlay will not delete copies on the server. Do not use rsync --delete on an installation containing runtime state.
+Development reports are excluded from distribution; source, tests and essential documentation remain. Keep licenses, shebangs, type/lint directives, vendor code, necessary version metadata and migrations. An overlay does not delete obsolete files from an installed server. Do not use rsync --delete on an installation containing runtime state.
 
 For continuing SQLSTATE 57014 cancellations or slow commits, run venv/bin/python scripts/diagnose_postgres_contention.py --seconds 45 while reproducing the issue; for CPU and I/O pressure use sudo python3 wg-postgres.py --resources. Keep synchronous commit and fsync enabled for customer/financial writes. Previous concurrency and bot fixes are preserved; the external API update does not resolve server storage or replication latency.
 
@@ -51,16 +51,12 @@ unset WORKSPACE_APP_KEY
 
 Expected result: HTTP 200 and the approved workspace ID, quota and grants. A revoked or invalid key yields 401; an inactive account, disabled scope or wrong role yields 403. Do not test mutating endpoints on a live customer. The admin application key is not a global administrator API key; it is limited to the documented payment and registered-admin messaging endpoints. Admin and shop messaging still need the appropriate Telegram token and recipient configuration. The reseller custom bot can use its own Telegram connection without the built-in bot, except when calling the optional panel-managed messaging endpoint. Replacing or revoking a key does not cancel operations already running.
 
-## Validation performed in this build
-
-Python and Jinja parsing, first-party JavaScript syntax, the existing five application policy tests, seven simulated concurrency tests, five browser operation-client tests, two reseller bot reply tests, seven peer/history Chromium scenarios, seven workspace-feature Chromium scenarios, four developer UI scenarios, eight Telegram layout/API status scenarios, three application lifecycle tests and two Persian language tests passed. Lifecycle tests execute the real key-management and authorization functions with mocked database/session and request objects. Browser tests render the actual templates with stubbed backend responses; the layout suite uses the panel CSS cascade. These are not live PostgreSQL or WireGuard tests. The production Flask stack is not installed in the build environment; live Telegram connectivity, database performance and full deployment must be checked on staging.
-
-## Phase 5 application credential restrictions
+## Application credential restrictions
 
 Administrators can set an expiry date (00:00 UTC on that date) and optional IP/CIDR allowlist in Telegram Applications. Updating these role/workspace-wide restrictions revokes all its application credentials; issue replacements. Named credentials additionally support independent expiry and IP restrictions. Unrestricted existing credentials continue to work. A request with an expired key or disallowed source IP is denied; queued requests also recheck credential validity and expiry before execution. Configure trusted proxy settings before enforcing source IP restrictions. Existing non-browser API clients retain bearer authentication; administrator browser-session API writes require CSRF.
 
 
-## Phase 9 named applications and OpenAPI
+## Named applications and OpenAPI
 
 Use Telegram > Applications > Named applications to create separate credentials for integrations. The administrator can issue keys for admin, Plan Shop, or individual workspaces. A reseller can issue/rotate/revoke its workspace keys only when self-management has been enabled by the administrator. A workspace key has no native administrator API privileges. The original legacy key continues to work with the same permissions and request IDs.
 
@@ -71,3 +67,8 @@ Download the machine-readable OpenAPI 3.0.3 document from Applications or API re
 Activity shows UTC-day authenticated request attempts that reach the named-key budget, including throttled attempts, and the most recent such attempt. Last seen is retained for about 30 days using existing budget cleanup. It does not represent successful business operations, a lifetime counter, or detailed request logs. The minute, day and last-seen rows are updated atomically by the existing request guard. The role/account-wide and recipient budgets still apply. Named keys add a budget transaction per authenticated API request; measure PostgreSQL latency before deploying at large volume. No new schema is required.
 
 The starter bot adds cursor-based peer/subscription listing and peer enable/disable. It derives mutation request IDs from Telegram bot and update IDs to protect duplicate handling of the same Telegram update; a new user command is a new request. It does not automatically replay an uncertain mutation.
+
+
+## AWG observability
+
+See `AWG.md` for the additive native peer response fields, quota reset failure handling and activity log behavior. See API.md for the generated native and node route references and their coverage limitations.

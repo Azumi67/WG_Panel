@@ -1,3 +1,4 @@
+from panel_core.awg_runtime import tool as awg_tool
 def bind_services(*,
     InterfaceConfig,
     Peer,
@@ -697,7 +698,7 @@ def bind_services(*,
         add("table", "Live policy table", "pass", "inet wgpanel_traffic is loaded in the kernel.")
 
         iface_proc = subprocess.run(
-            ["wg", "show", iface],
+            [awg_tool(iface), "show", iface],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=5,

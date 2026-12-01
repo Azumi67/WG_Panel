@@ -194,3 +194,43 @@ html[data-theme] dialog.bk-restore-progress .bk-activity-tabs button[aria-presse
 .bk-activity-command{margin:12px 0;padding:12px;border:1px solid var(--restore-line);border-radius:8px;background:var(--activity-soft);font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;max-width:100%;box-sizing:border-box;user-select:text}
 @media(max-width:560px){html[data-theme] dialog.bk-restore-progress,html[data-theme] dialog.bk-restore-progress[data-view="activity"]{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:14px}.bk-restore-progress-head{padding:14px 15px 10px}.bk-restore-progress-head strong{font-size:17px}.bk-restore-progress-body{padding:2px 15px 12px}.bk-restore-progress-actions{padding:10px 15px;padding-bottom:max(10px,env(safe-area-inset-bottom));justify-content:stretch}.bk-restore-progress-actions .bk-btn{flex:1 1 auto;min-height:44px}.bk-restore-progress-actions .bk-restore-signin{flex-basis:100%}html[data-theme] dialog.bk-restore-progress .bk-activity-control,html[data-theme] dialog.bk-restore-progress .bk-activity-tabs button{min-height:44px}.bk-activity-nav{grid-template-columns:auto minmax(0,1fr) auto;gap:5px}.bk-activity-nav>strong{font-size:12px}.bk-activity-entry-head{display:grid;gap:2px}}
 @media(prefers-reduced-motion:reduce){.bk-restore-progress-track span{animation:none}}
+
+html[data-design][data-theme] body .backup-shell.bk-reworked{gap:10px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-grid,.bk-download-grid,.bk-restore-flow){gap:10px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-head,.bk-body){padding:10px 12px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card{min-height:0!important;padding:10px 12px!important;gap:8px!important;border-radius:10px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card .name{font-size:14px!important;margin:2px 0!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-symbol{width:30px!important;height:30px!important;font-size:14px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-step-card,.bk-inline-panel,.bk-offline-guide){padding:10px!important;gap:8px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-choice span,.bk-mode>div){padding:9px 10px!important;min-height:48px!important}
+@media(min-width:641px){html[data-design][data-theme] body .backup-shell.bk-reworked .bk-mini.bk-download-card{flex-direction:row!important;align-items:center!important;flex-wrap:wrap}html[data-design][data-theme] body .backup-shell.bk-reworked .bk-mini.bk-download-card button{align-self:center}}
+
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-restore-shell{gap:10px;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-card{grid-template-columns:28px minmax(0,1fr);border-radius:10px;padding:8px!important;gap:8px!important}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-mark{width:25px;height:25px;font-size:12px}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-content{gap:7px}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-title{font-size:14px;line-height:1.35}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-upload.compact{padding:8px;gap:8px;border-radius:8px}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-upload-ico{width:28px;height:28px;font-size:14px;border-radius:8px}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-upload-name{font-size:13px}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-server-compact,.bk-network-option,.bk-node-details,.bk-scope-notice){padding:8px;gap:7px;border-radius:9px}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-option-strip,.bk-mode-grid.compact,.bk-preview-grid,.bk-custom-grid.slim){gap:6px}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-choice strong,.bk-mode strong){font-size:13px}
+html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-choice small,.bk-mode span){font-size:11px;line-height:1.35}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card>div{min-width:0}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-grid{grid-template-columns:1fr}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card{flex-direction:row!important;align-items:center!important;flex-wrap:wrap}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card button{align-self:center;flex:none}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card>div{flex:1 1 160px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:center}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card .bk-download-symbol{grid-row:1/span 3;margin:0}
+html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card :is(.desc,.bk-subline){grid-column:2}
+@media(max-width:1280px){html[data-design][data-theme] body .backup-shell.bk-reworked .bk-restore-shell{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-card{grid-template-columns:24px minmax(0,1fr)}html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-mark{width:23px;height:23px}html[data-design][data-theme] body .backup-shell.bk-reworked .bk-upload.compact{grid-template-columns:auto minmax(0,1fr);justify-items:stretch}html[data-design][data-theme] body .backup-shell.bk-reworked .bk-upload.compact .bk-btn{grid-column:1/-1;min-height:44px}html[data-design][data-theme] body .backup-shell.bk-reworked :is(.bk-option-strip,.bk-mode-grid.compact){grid-template-columns:repeat(2,minmax(0,1fr))}html[data-design][data-theme] body .backup-shell.bk-reworked .bk-download-card button{min-height:44px;max-width:100%}}
+@media(max-width:380px){html[data-design][data-theme] body .backup-shell.bk-reworked .bk-step-card{grid-template-columns:minmax(0,1fr)}html[data-design][data-theme] body .backup-shell.bk-reworked .bk-custom-grid.slim{grid-template-columns:minmax(0,1fr)}}
+
+.backup-shell .bk-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--ws-line,rgba(128,128,128,.25));font-size:13px}.backup-shell .bk-history-row>div{min-width:0;overflow-wrap:anywhere}.backup-shell .bk-history-row button{flex:none}.backup-shell #bk-history-list{margin:10px 0}@media(max-width:420px){.backup-shell .bk-history-row{align-items:flex-start;flex-direction:column;gap:6px}}
+
+.backup-shell #backup-encryption-setup{margin-top:8px;min-width:0}
+.backup-shell #backup-encryption-setup[hidden]{display:none!important}
+.backup-shell #backup-encryption-form{display:grid;gap:8px;min-width:0}
+.backup-shell #backup-encryption-result:empty{display:none}

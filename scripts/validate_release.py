@@ -1,6 +1,7 @@
 import argparse
 import json
 import builtins
+import hashlib
 import re
 import symtable
 import subprocess
@@ -65,6 +66,13 @@ def main():
     if unresolved:
         raise ValueError('\n'.join(unresolved))
     print('Python global name resolution passed.')
+    inventory = json.loads((ROOT/'static/vendor/inventory.json').read_text())
+    expected = {str(p.relative_to(ROOT)) for p in (ROOT/'static/vendor').rglob('*') if p.is_file() and p.name!='inventory.json'}
+    expected |= {str(p.relative_to(ROOT)) for p in (ROOT/'static/fonts').rglob('*') if p.is_file()}
+    expected.add('static/js/qrcode.min.js')
+    if set(inventory['files']) != expected or any(hashlib.sha256((ROOT/p).read_bytes()).hexdigest()!=digest for p,digest in inventory['files'].items()):
+        raise ValueError('Vendored asset inventory mismatch; review provenance and regenerate hashes.')
+    print('Vendored asset integrity inventory passed.')
     if args.pyright_names:
         validate_pyright_names()
     for path in source_files('.html'):
@@ -92,7 +100,7 @@ def main():
         yaml.safe_load(path.read_text(encoding='utf-8'))
     if args.js_names:
         subprocess.run(['node', str(ROOT / 'scripts/validate_js_names.cjs')], cwd=ROOT, check=True)
-    for script in ('build_frontend_assets.py','build_application_spec.py'):
+    for script in ('build_frontend_assets.py','build_application_spec.py','build_native_specs.py'):
         subprocess.run([sys.executable,str(ROOT/'scripts'/script),'--check'],cwd=ROOT,check=True)
     for suffix in ('.py','.html','.css','.js','.cjs','.sh','.yml','.yaml'):
         print(f'{suffix}: {len(source_files(suffix))} files checked')

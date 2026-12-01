@@ -36,3 +36,30 @@ html[data-peer-custom-colors=true] :is(.meter-fill,.action-button.primary){backg
 html[data-peer-font-family] .meter-fill{background:linear-gradient(110deg,var(--accent),var(--accent-2))!important}
 html[data-peer-font-family] :is(.metric-icon.data,.status-pill.online){color:var(--accent)!important;background:var(--accent-glow)!important;border-color:var(--accent)!important}
 html[data-peer-font-family] .status-pill.online .status-dot{background:var(--accent)!important;box-shadow:0 0 0 4px var(--accent-glow)!important}
+
+/* Client links must fit their card, including narrow desktop split layouts.
+   Use the existing portal colors; preserve admin visibility flags. */
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) {
+  min-width: 0; container-type: inline-size;
+}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 174px), 1fr));
+  gap: 7px; margin: 12px 0 0; padding: 0; align-content: start; min-width: 0;
+}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link {
+  box-sizing: border-box; min-width: 0; width: 100%; min-height: 48px;
+  padding: 7px 8px; gap: 7px; border-radius: 12px;
+  grid-template-columns: 28px minmax(0, 1fr) 12px; box-shadow: none;
+}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-icon {
+  width: 28px; height: 28px; border-radius: 8px; font-size: .88rem;
+}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link span:nth-child(2) {min-width:0;}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link strong,
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link small {
+  white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; line-height: 1.25;
+}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link strong {font-size: .78rem;}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link small {font-size: .68rem; margin-top: 2px;}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link > i {display: block; font-size: .65rem; justify-self: end;}
+.apps-card:has([data-client-flag^="show_awg"], [data-client-flag="show_amnezia_vpn"]) .app-link[hidden] {display: none !important;}

@@ -1,24 +1,20 @@
 [Unit]
-Description=WG Panel (Flask + Gunicorn)
-After=network.target
+Description=WG Panel node agent
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
 User=root
-Group=root
-
-WorkingDirectory=/root/wg/agent
-
-EnvironmentFile=/root/wg/agent/.env
-Environment=USE_GUNICORN=1
-Environment=FLASK_ENV=production
-ExecStart=/root/wp2/agent/venv/bin/python /root/wp2/agent/agent_node.py
-
-Restart=always
+WorkingDirectory=/usr/local/bin/WG_Panel/agent
+EnvironmentFile=/usr/local/bin/WG_Panel/agent/.env
+ExecStart=/usr/local/bin/WG_Panel/agent/venv/bin/python /usr/local/bin/WG_Panel/agent/node_agent.py
+Restart=on-failure
 RestartSec=5
-
+TimeoutStopSec=60
+KillMode=mixed
+UMask=0077
 LimitNOFILE=65535
 
 [Install]
 WantedBy=multi-user.target
-

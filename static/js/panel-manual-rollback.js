@@ -10,7 +10,7 @@ async function monitor(){clearTimeout(timer);try{const data=await api('/api/pane
 async function start(path,body){busy=true;controls();info.textContent='Starting…';try{await api(path,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]')?.content||''},body:JSON.stringify(body||{})});document.dispatchEvent(new CustomEvent('panel-code-operation'));timer=setTimeout(monitor,1500);}catch(error){info.textContent=error.message+' · Check update status before trying again.';busy=false;controls();}}
 select.onchange=controls;
 create.onclick=()=>start('/api/panel/update/snapshots');
-button.onclick=()=>{if(!select.value||busy)return;if(!confirm('Restore this snapshot’s code? Customer data and settings stay unchanged. The panel will restart.'))return;start('/api/panel/update/rollback-code',{snapshot:select.value,confirm:'ROLLBACK_CODE_ONLY'});};
+button.onclick=async()=>{if(!select.value||busy||button.dataset.confirming)return;const snapshot=select.value;button.dataset.confirming='1';try{if(!await window.wgConfirm({title:'Restore code snapshot?',body:'Customer data and settings stay unchanged. The panel will restart.',okText:'Restore code'}))return;if(busy||select.value!==snapshot)return;await start('/api/panel/update/rollback-code',{snapshot,confirm:'ROLLBACK_CODE_ONLY'});}finally{delete button.dataset.confirming;}};
 document.getElementById('sb2-update-open')?.addEventListener('click',()=>{if(!busy)load();});
 document.getElementById('pu-refresh')?.addEventListener('click',()=>{if(!busy)load();});
 })();

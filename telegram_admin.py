@@ -220,6 +220,8 @@ async def _send_subscription_bundle(g, update, sid, link_id):
     if not cfg_bytes:
         raise RuntimeError("The returned config is empty")
     cfg_text = cfg_bytes.decode("utf-8", "replace")
+    from panel_core.awg_telegram import config_protocol
+    protocol = config_protocol(cfg_text)
 
     display_name = str(loc.get("name") or f"peer-{loc.get('peer_id') or link_id}")
     name = _safe_filename(display_name)
@@ -228,7 +230,7 @@ async def _send_subscription_bundle(g, update, sid, link_id):
     cfg_block = f"<pre><code>{_html(g, cfg_text)}</code></pre>"
 
     caption = (
-        f"📄 <b>{_html(g, display_name)}.conf</b>\n"
+        f"📄 <b>{_html(g, display_name)}.conf</b> · {protocol}\n"
         f"{cfg_block}\n"
         f"🔗 <b>Short link</b>: {short_text}"
     )
@@ -236,7 +238,7 @@ async def _send_subscription_bundle(g, update, sid, link_id):
         room = max(120, 820 - len(portal) - len(display_name))
         preview = cfg_text[:room].rstrip() + "\n…"
         caption = (
-            f"📄 <b>{_html(g, display_name)}.conf</b>\n"
+            f"📄 <b>{_html(g, display_name)}.conf</b> · {protocol}\n"
             f"<pre><code>{_html(g, preview)}</code></pre>\n"
             f"🔗 <b>Short link</b>: {short_text}"
         )
@@ -259,7 +261,7 @@ async def _send_subscription_bundle(g, update, sid, link_id):
 
     if qr_bytes:
         qr_caption = (
-            f"▦ <b>{_html(g, display_name)} · QR</b>\n"
+            f"▦ <b>{_html(g, display_name)} · QR</b> · {protocol}\n"
             f"{cfg_block}\n"
             f"🔗 <b>Short link</b>: {short_text}"
         )
@@ -267,7 +269,7 @@ async def _send_subscription_bundle(g, update, sid, link_id):
             room = max(120, 820 - len(portal) - len(display_name))
             preview = cfg_text[:room].rstrip() + "\n…"
             qr_caption = (
-                f"▦ <b>{_html(g, display_name)} · QR</b>\n"
+                f"▦ <b>{_html(g, display_name)} · QR</b> · {protocol}\n"
                 f"<pre><code>{_html(g, preview)}</code></pre>\n"
                 f"🔗 <b>Short link</b>: {short_text}"
             )
@@ -749,7 +751,8 @@ def _target_label(item, kind):
         src = item.get("node_name") or "Local"
         return f"{item.get('name') or 'Config'} · {src} · {item.get('iface') or ''}"[:60]
     src = item.get("node_name") or "Local"
-    return f"{src} · {item.get('iface') or item.get('label') or 'Interface'}"[:60]
+    protocol = " · AWG" if item.get("protocol") == "amneziawg" else ""
+    return f"{src} · {item.get('iface') or item.get('label') or 'Interface'}{protocol}"[:60]
 
 
 def _target_payload(item, kind, index):
@@ -781,7 +784,7 @@ async def _show_subscription_source_menu(g, update, context):
     context.user_data["client_workflow_create"] = create
     await g["edit_send"](
         update,
-        "⌘ <b>Configs for this client</b>\n\nChoose where the client should work. Optional WireGuard values can be changed before selecting configs.",
+        "⌘ <b>Configs for this client</b>\n\nChoose where the client should work. Optional VPN values can be changed before selecting configs. AWG client settings can be customized after selecting interfaces.",
         InlineKeyboardMarkup([
             [InlineKeyboardButton("⌁ Advanced WireGuard options", callback_data="client:create:advanced")],
             [InlineKeyboardButton("ⓘ Fixed client endpoint guide", callback_data="client:create:fixedhelp")],
@@ -1212,6 +1215,9 @@ async def handle_callback(g, update, context):
     if data.startswith("client:create:target:"):
         _, _, _, kind, idx_s = data.split(":", 4)
         create = context.user_data.get("client_workflow_create") or {}
+        if not idx_s.isdigit() or kind != create.get("target_kind") or not 0 <= int(idx_s) < len(create.get("target_items") or []):
+            await update.callback_query.answer("Refresh the interface picker.", show_alert=True)
+            return True
         idx = int(idx_s)
         selected = {int(x) for x in (create.get("selected_indexes") or [])}
         if idx in selected:
@@ -1228,7 +1234,7 @@ async def handle_callback(g, update, context):
         create = context.user_data.get("client_workflow_create") or {}
         items = create.get("target_items") or []
         kind = create.get("target_kind") or "new"
-        selected = [int(x) for x in (create.get("selected_indexes") or [])]
+        selected = sorted({int(x) for x in (create.get("selected_indexes") or []) if str(x).isdigit() and 0 <= int(x) < len(items)})
         if not selected:
             await update.callback_query.answer("Select at least one config or interface.", show_alert=True)
             return True
@@ -1238,7 +1244,13 @@ async def handle_callback(g, update, context):
             if 0 <= idx < len(items)
         ]
         context.user_data["client_workflow_create"] = create
-        await _submit_client_create(g, update, context)
+        awg_items = [(pos,items[idx]) for pos,idx in enumerate(selected) if 0 <= idx < len(items) and kind == 'new' and items[idx].get('protocol') == 'amneziawg']
+        if awg_items:
+            create['awg_pending'] = awg_items
+            create['stage'] = 'awg_settings'
+            await _prompt_awg_target(g,update,context)
+        else:
+            await _submit_client_create(g, update, context)
         return True
 
     if data == "client:create:retry":
@@ -1367,6 +1379,15 @@ async def handle_callback(g, update, context):
     return False
 
 
+async def _prompt_awg_target(g, update, context):
+    create = context.user_data['client_workflow_create']
+    pos,item = create['awg_pending'][0]
+    defaults = item.get('awg_parameters') or {}
+    name = _html(g,item.get('iface') or 'AWG')
+    hint = ' '.join(str(defaults.get(k,'?')) for k in ('Jc','Jmin','Jmax'))
+    await g['send_text'](update, f'AWG · <b>{name}</b>\nSend Jc Jmin Jmax separated by spaces, or inherit.\nInterface defaults: <code>{_html(g,hint)}</code>. Other values are inherited.', kb=InlineKeyboardMarkup([[InlineKeyboardButton('Cancel',callback_data='client:list:1')]]))
+
+
 async def _submit_client_create(g, update, context):
     create = context.user_data.get("client_workflow_create")
     if not create or create.get("submitting"):
@@ -1423,6 +1444,22 @@ async def handle_text(g, update, context):
     create = context.user_data.get("client_workflow_create")
 
     if create:
+        if create.get('stage') == 'awg_settings' and create.get('awg_pending') and not create.get('submitting'):
+            from panel_core.awg_telegram import junk_options
+            pos,item = create['awg_pending'][0]
+            try:
+                options = junk_options(text,item.get('awg_parameters'))
+            except ValueError as exc:
+                await g['send_text'](update,_html(g,str(exc))); return True
+            if options:
+                create['selected_targets'][pos]['awg_client_options'] = options
+            create['awg_pending'].pop(0)
+            if create['awg_pending']:
+                await _prompt_awg_target(g,update,context)
+            else:
+                create['stage'] = 'source'
+                await _submit_client_create(g,update,context)
+            return True
         if create.get("submitting"):
             await g["send_text"](
                 update,

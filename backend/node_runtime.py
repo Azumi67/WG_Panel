@@ -1,3 +1,5 @@
+from panel_core.awg_runtime import client_parameters
+
 def bind_http_url(_panel_context):
     def _http_url(u: str) -> bool:
         try:
@@ -615,6 +617,7 @@ def bind_client_conf_txt(_panel_context):
             lines.append(f"DNS = {dns_val}")
         if mtu_val:
             lines.append(f"MTU = {mtu_val}")
+        lines.extend(client_parameters(iface, peer))
         lines.append("")
         lines.append("[Peer]")
         lines.append(f"PublicKey = {server_pub}")

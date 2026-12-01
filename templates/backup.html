@@ -10,13 +10,13 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/backup.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/backup-dark.css') }}">
 {% endblock %}
-{% block final_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/backup-workspace.css', ui='activity2') }}">{% endblock %}
+{% block final_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/backup-workspace.css', ui='backup-encryption-setup') }}">{% endblock %}
 {% block responsive_extras %}
 {% endblock %}
 
 
 {% block content %}
-<div class="backup-shell bk-reworked" data-database-backend="{{ database_backend|default('') }}">
+<div class="backup-shell bk-reworked" data-database-backend="{{ database_backend|default('') }}" data-backup-encryption="{{ backup_encryption|default('disabled') }}">
   <div class="bk-top">
     <div class="bk-title">
       <h1><i class="fas fa-box-archive"></i> Backup & restore</h1>
@@ -31,6 +31,7 @@
     <button class="bk-tab active" type="button" data-bk-tab="backup"><i class="fas fa-download"></i> Backup</button>
     <button class="bk-tab" type="button" data-bk-tab="restore"><i class="fas fa-rotate-left"></i> Restore</button>
     <button class="bk-tab" type="button" data-bk-tab="auto"><i class="fas fa-clock-rotate-left"></i> Auto-backup</button>
+    <button class="bk-tab" type="button" data-bk-tab="history"><i class="fas fa-list-ul"></i> History</button>
   </nav>
 
   <section class="bk-tab-panel active" data-bk-panel="backup">
@@ -40,7 +41,7 @@
         <div class="bk-body">
           <div class="bk-download-grid">
           <div class="bk-hero bk-download-card">
-            <div><span class="bk-download-symbol"><i class="fas fa-box-archive"></i></span><div class="name">Full backup</div><div class="desc">Database, panel settings and optional WireGuard configurations.</div></div>
+            <div><span class="bk-download-symbol"><i class="fas fa-box-archive"></i></span><div class="name">Full backup</div><div class="desc">Database, panel settings and optional WireGuard and AmneziaWG configurations.</div></div>
             <button id="btn-full" class="bk-primary-btn" type="button"><i class="fas fa-cloud-arrow-down"></i> Download</button>
           </div>
           <div class="bk-mini bk-download-card"><div><span class="bk-download-symbol"><i class="fas fa-database"></i></span><div class="name">Database</div><div class="desc">Customers, resellers and purchases.</div><div id="db-last" class="bk-subline">Last: —</div></div><button id="btn-db" class="bk-btn" type="button"><i class="fas fa-download"></i> Download</button></div>
@@ -48,10 +49,24 @@
           </div>
           <h3 class="bk-option-heading">Download options</h3>
           <div class="bk-switch-row">
-            <label class="bk-switch"><input id="include-wg" type="checkbox"><span class="track"></span><span>Include WireGuard configs</span></label>
+            <label class="bk-switch"><input id="include-wg" type="checkbox"><span class="track"></span><span>Include WG / AWG configs</span></label>
             <label class="bk-switch"><input id="send-telegram" type="checkbox"><span class="track"></span><span>Send copy to Telegram</span></label>
           </div>
-          <div class="bk-compact-note bk-small"><i class="fas fa-shield-halved"></i> Full and database archives contain sensitive records, including reseller data. Keep downloads private.</div>
+          <div class="bk-compact-note bk-small" id="backup-encryption-note" role="status"><i class="fas fa-shield-halved"></i> <span id="backup-encryption-message">{% if backup_encryption == "enabled" %}Encrypted exports enabled (AES-256-GCM). Keep the backup password separately. Older archives may be unencrypted.{% elif backup_encryption == "error" %}Backup password configuration is invalid or missing. Exports are blocked until corrected.{% else %}Exports are unencrypted. Enable backup encryption below. Telegram delivery requires encryption.{% endif %}</span></div>
+          {% if backup_encryption != "enabled" %}
+          <details class="bk-offline-guide" id="backup-encryption-setup">
+            <summary><i class="fas fa-lock"></i> Enable backup encryption</summary>
+            <form id="backup-encryption-form" autocomplete="off">
+              <p class="bk-small bk-muted">Choose a unique, strong password (at least 16 characters). Save a separate copy before continuing. This protects future exports and enables encrypted Telegram delivery. Existing archives are unchanged.</p>
+              <div class="bk-field"><label for="backup-encryption-password">Backup password</label><input id="backup-encryption-password" type="password" autocomplete="new-password" minlength="16" maxlength="1024" required></div>
+              <div class="bk-field"><label for="backup-encryption-confirm">Confirm backup password</label><input id="backup-encryption-confirm" type="password" autocomplete="new-password" minlength="16" maxlength="1024" required></div>
+              <div class="bk-field"><label for="backup-encryption-current">Administrator password</label><input id="backup-encryption-current" type="password" autocomplete="current-password" maxlength="1024" required></div>
+              <div class="bk-action-row"><button class="bk-primary-btn" type="submit" id="backup-encryption-save"><i class="fas fa-lock"></i> Enable encryption</button></div>
+              <p id="backup-encryption-result" class="bk-small" role="status" aria-live="polite"></p>
+              <p class="bk-small bk-muted">Requires HTTPS and server permission to create the password file. Existing password files cannot be overwritten here.</p>
+            </form>
+          </details>
+          {% endif %}
           {% if database_backend == 'postgresql' %}
           {% include "backup_offline_restore.html" %}
           {% endif %}
@@ -88,10 +103,19 @@
                 <span class="bk-upload-ico"><i class="fas fa-file-zipper"></i></span>
                 <span>
                   <span id="restore-file-name" class="bk-upload-name">No file chosen</span>
-                  <span id="restore-file-hint" class="bk-upload-hint">The panel will inspect the ZIP before restore.</span>
+                  <span id="restore-file-hint" class="bk-upload-hint">The panel authenticates encrypted archives with the configured backup password, then inspects the ZIP.</span>
                 </span>
                 <button id="restore-file-trigger" class="bk-btn" type="button"><i class="fas fa-folder-open"></i> Choose</button>
               </label>
+              <details class="bk-offline-guide" id="telegram-restore-import">
+                <summary><i class="fas fa-file-import"></i> Open backup from Telegram</summary>
+                <div class="bk-field">
+                  <label for="telegram-restore-reference">One-time restore reference</label>
+                  <input id="telegram-restore-reference" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" placeholder="Paste reference from the Admin Bot">
+                </div>
+                <div class="bk-action-row"><button id="telegram-restore-load" type="button" class="bk-btn"><i class="fas fa-file-import"></i> Load backup</button></div>
+                <p class="bk-small bk-muted">Review the imported archive and confirm the restore below. References expire after 15 minutes and can be opened once.</p>
+              </details>
             </div>
           </div>
 
@@ -118,7 +142,7 @@
               </div>
               <div class="bk-network-option">
                 <div class="bk-restore-inline">
-                  <label class="bk-switch"><input id="restore-wg" type="checkbox" aria-describedby="restore-wg-help"><span class="track"></span><span>Restore WireGuard configs</span></label>
+                  <label class="bk-switch"><input id="restore-wg" type="checkbox" aria-describedby="restore-wg-help"><span class="track"></span><span>Restore WG / AWG configs</span></label>
                 </div>
                 <div id="restore-wg-help" class="bk-small bk-muted">Only restore trusted network files that match this server.</div>
               </div>
@@ -179,13 +203,16 @@
             <div id="restore-node-list" class="bk-file-list"></div>
             <div id="node-status-lines"><div class="bk-node-line warn"><i class="fas fa-circle-info"></i><span>Select a backup to see node status.</span></div></div>
             <button id="node-guide-toggle" class="bk-btn" type="button"><i class="fas fa-terminal"></i> Show install command</button>
-            <div id="node-command-box" class="bk-command"><pre id="node-install-command"></pre><div class="bk-command-actions"><button id="copy-node-command" class="bk-btn" type="button"><i class="fas fa-copy"></i> Copy command</button></div></div>
+            <div id="node-command-box" class="bk-command"><p class="bk-small bk-muted">On the node, transfer the reviewed installer, signed ZIP and manifest/signature sidecars. Install the independently verified release public key first. See RELEASE.md.</p><pre id="node-install-command"></pre><div class="bk-command-actions"><button id="copy-node-command" class="bk-btn" type="button"><i class="fas fa-copy"></i> Copy command</button></div></div>
           </details>
         </div>
       </aside>
     </div>
   </section>
 
+  <section class="bk-tab-panel" data-bk-panel="history">
+    <div class="bk-card"><div class="bk-head"><div class="ttl"><i class="fas fa-list-ul"></i> Restore history</div></div><div class="bk-body"><p class="bk-muted" id="bk-history-empty">No managed restore result loaded.</p><div id="bk-history-result" hidden></div><div id="bk-history-list" aria-live="polite"></div><a class="bk-btn" href="{{ url_for('logs_page') }}">Activity logs</a></div></div>
+  </section>
   <section class="bk-tab-panel" data-bk-panel="auto">
     <div class="bk-grid">
       <div class="bk-card">
@@ -214,7 +241,7 @@
             <label class="bk-switch">
               <input id="schedule-include-wg" type="checkbox">
               <span class="track"></span>
-              <span>Include WG</span>
+              <span>Include WG / AWG</span>
             </label>
 
             <label class="bk-switch">
@@ -364,5 +391,5 @@
 {% endblock %}
 
 {% block body_extras %}
-<script defer src="{{ url_for('static', filename='js/backup.js', ui='activity2') }}"></script>
+<script defer src="{{ url_for('static', filename='js/backup.js', ui='backup-encryption-setup') }}"></script>
 {% endblock %}

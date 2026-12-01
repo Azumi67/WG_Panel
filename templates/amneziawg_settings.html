@@ -1,0 +1,32 @@
+{% if protocol_inventory is defined %}
+<section class="awg-panel protocol-preparation" data-protocol-preparation>
+  <div class="awg-toolbar">
+    <label for="awg-server"><i class="fa-solid fa-server" aria-hidden="true"></i> Server</label>
+    <select class="input" id="awg-server" data-protocol-server><option value="local">Local server</option>{% for node in protocol_nodes|default([]) %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</select>
+    <span class="awg-pill" data-protocol-state>Checking</span>
+    <button class="btn" type="button" data-protocol-refresh aria-label="Refresh server status" title="Refresh server status"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span class="awg-desktop">Refresh</span></button>
+  </div>
+  <div class="awg-summary">
+    <div><span>WireGuard</span><strong data-wg-state>{{ 'Tools detected' if protocol_inventory.wireguard.tools_present else 'Tools not detected' }}</strong></div>
+    <div><span>Runtime</span><strong data-awg-state>{{ protocol_inventory.amneziawg.prepared_generation or 'Not prepared' }}</strong><small class="awg-muted" data-awg-version></small></div>
+    <div><span>Verification</span><strong data-test-readiness>Checking</strong></div>
+    <div><span>Customer management</span><strong data-customer-management>Local peers &amp; subscriptions</strong></div>
+  </div>
+  <div class="awg-runtime-line">
+    <div class="protocol-job" data-protocol-job aria-live="polite"><strong data-job-stage>Checking server</strong><span data-job-message>Reading runtime inventory.</span><div class="protocol-progress" data-job-progress hidden><span></span></div></div>
+    <div class="awg-runtime-actions"><button class="btn" type="button" data-open-runtime><i class="fa-solid fa-sliders" aria-hidden="true"></i> Runtime</button><button class="btn" type="button" data-open-diagnostics><i class="fa-solid fa-terminal" aria-hidden="true"></i> Diagnostics</button></div>
+    <dialog class="awg-dialog awg-runtime-dialog" data-protocol-auth><header class="awg-section-head"><div><strong>Runtime management</strong><p data-runtime-target></p></div><button type="button" class="btn awg-close" data-close-runtime aria-label="Close">×</button></header><div class="awg-dialog-body">
+      <form data-protocol-form hidden>
+        <p class="awg-muted" data-protocol-description>Install and verify one runtime per server. WireGuard remains unchanged.</p>
+        <p class="awg-inline-warning" data-protocol-error role="alert" hidden></p><p class="awg-inline-warning" data-protocol-constraint hidden></p><fieldset data-protocol-operation hidden><legend>Action</legend><div class="protocol-choices"><label><input type="radio" name="operation" value="verify" checked> Verify</label><label><input type="radio" name="operation" value="remove"> Uninstall</label><label data-rollback-option hidden><input type="radio" name="operation" value="rollback"> Roll back runtime</label></div></fieldset>
+        <fieldset data-protocol-generations><legend>Generation</legend><div class="protocol-choices"><label><input type="radio" name="generation" value="2.0" required> AWG 2.0</label><label><input type="radio" name="generation" value="3.1" required> AWG 3.1</label></div></fieldset>
+        <details class="awg-release-details"><summary>Release information</summary><div class="awg-version-grid" data-awg-release-list></div></details><label class="awg-field" data-protocol-password>Administrator password<input class="input" type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
+        <label class="awg-check awg-confirm-switch"><input type="checkbox" role="switch" name="confirmed" required><span class="awg-switch-track" aria-hidden="true"></span><span data-protocol-confirm>I authorize runtime preparation on the selected server.</span></label>
+        <button class="btn primary" type="submit"><span data-protocol-submit>Install &amp; verify</span></button>
+      </form><p class="awg-muted" data-protocol-unavailable hidden>Runtime management is unavailable for this server.</p>
+    </div></dialog>
+    <dialog class="awg-dialog awg-runtime-dialog" data-protocol-diagnostics><header class="awg-section-head"><div><strong>Runtime diagnostics</strong><p data-diagnostics-target></p></div><button class="btn" type="button" data-close-diagnostics aria-label="Close">×</button></header><div class="awg-dialog-body"><div class="awg-diagnostic-result"><strong data-diagnostic-stage></strong><p class="awg-muted" data-diagnostic-message></p></div><label class="awg-field">Server journal <small>Run on the selected server over SSH.</small></label><pre data-protocol-journal></pre><button class="btn" type="button" data-copy-journal>Copy command</button></div></dialog>
+  </div>
+  <span data-runtime-readiness hidden></span>
+</section>
+{% endif %}

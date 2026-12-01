@@ -266,7 +266,10 @@ def bind_norm_adminlog(_panel_context):
 
 
     def logpanel_action(action: str, details: str = ""):
-        _panel_context._norm_adminlog({"action": action, "details": details})
+        aid, username = _panel_context._whoami_logs()
+        _panel_context._norm_adminlog({"action": action, "details": details,
+                                      "admin_id": aid, "admin_username": username,
+                                      "channel": "web" if aid or username else "api"})
 
 
     def _will_persist() -> bool:

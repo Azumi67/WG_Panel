@@ -64,6 +64,21 @@ def validate_options(account,data):
     except ValueError:raise ValueError('DNS must contain IP addresses separated by commas.')
     if 'network_options' not in account.spec['permissions'] and any(k in data for k in NETWORK):
         raise ValueError('Custom network settings are not permitted.')
+    if 'awg_client_options' in data:
+        if 'network_options' not in account.spec['permissions']:
+            raise ValueError('Custom AWG settings are not permitted.')
+        from panel_core.awg_runtime import validate_client_options
+        if data['awg_client_options'] != {}:
+            validate_client_options(data['awg_client_options'], {'Jc':4})
+    if 'awg_target_options' in data:
+        targets = data['awg_target_options']
+        if 'network_options' not in account.spec['permissions']:
+            raise ValueError('Custom AWG settings are not permitted.')
+        if not isinstance(targets,dict) or len(targets)>100 or any(k not in {str(i) for i in account.spec['interfaces']} for k in targets):
+            raise ValueError('Invalid or unassigned AWG target.')
+        from panel_core.awg_runtime import validate_client_options
+        for opts in targets.values():
+            validate_client_options(opts, {'Jc':4})
     def endpoint(key):
         value=text(key,253)
         if not value:return None
@@ -203,6 +218,7 @@ def renew_exhausted_customer(account,resource,peers,host):
     reset_peers=peers if resource in exhausted else [p for p in peers if p in exhausted]
     baselines=[]
     for p in reset_peers:
+        result={}
         row,_=s.own_peer(account,p.id)
         if p.iface.node_id:
             result=host['node_post'](p.iface.node,'/api/peer/'+p.public_key+'/reset_data',{},timeout=12)
@@ -215,8 +231,10 @@ def renew_exhausted_customer(account,resource,peers,host):
             reader=host.get('_wg_transfer')
             current=reader(p) if callable(reader) else None
         if current is None:raise ValueError('Current customer usage is unavailable; activation stopped.')
-        baselines.append((p,row,max(0,int(current))))
-    for p,row,current in baselines:
+        baselines.append((p,row,max(0,int(current)),result))
+    for p,row,current,result in baselines:
+        from panel_core.awg_accounting import reset_epoch
+        reset_epoch(p,result)
         p.bytes_offset=current;p.used_bytes_total=0;row.observed_bytes=0
     for obj in expired:
         obj.first_used_at=None
@@ -245,6 +263,14 @@ def change(account,kind,rid,action,data,host,*,fields=None):
     if not s.sample(account,host):raise ValueError('Usage is unavailable. Try again after connectivity recovers.')
     s.require_active(account)
     if action=='edit':
+        awg_edit = 'awg_client_options' in data
+        if awg_edit:
+            if not isinstance(resource,Peer):
+                raise ValueError('Edit AWG client options on standalone peers only.')
+            from panel_core.awg_runtime import reseller_peer_options
+            awg_value = reseller_peer_options(account, resource.iface, data['awg_client_options'])
+        if 'awg_target_options' in data:
+            raise ValueError('Per-interface AWG settings are supported during subscription creation only.')
         if isinstance(resource,Peer):
             from .network_policy import normalize_inherited_endpoint
             data=normalize_inherited_endpoint(account,resource.iface,data,host)
@@ -262,9 +288,12 @@ def change(account,kind,rid,action,data,host,*,fields=None):
         if fields is None:
             apply_options(resource,values,account)
         else:
-            for key in fields:setattr(resource,key,values[key])
+            for key in fields:
+                if key != 'awg_client_options':setattr(resource,key,values[key])
             if {'data_limit_value','time_limit_days'} & set(fields):resource.unlimited=False
             if {'time_limit_days','start_on_first_use'} & set(fields):apply_timer(resource,account)
+        if awg_edit:
+            resource.awg_client_options = awg_value
         if fields is None or {'data_limit_value','time_limit_days','start_on_first_use'} & set(fields):
             enforce_children(account,host)
         if isinstance(resource,Peer) and resource.status=='online' and 'network_options' in account.spec['permissions'] and (fields is None or set(NETWORK).intersection(fields)):
@@ -356,6 +385,9 @@ def reset_customer(acc,section,rid,action,host):
                 if current is None:current=int(result.get('rx_bytes',0))+int(result.get('tx_bytes',0))
             else:current=host['_wg_transfer'](p)
             if current is None:raise ValueError('Runtime usage is unavailable; reset was stopped.')
+            if p.iface.node_id:
+                from panel_core.awg_accounting import reset_epoch
+                reset_epoch(p,result)
             p.bytes_offset=max(0,int(current));p.used_bytes_total=0;row.observed_bytes=0
             db.session.commit()
     else:

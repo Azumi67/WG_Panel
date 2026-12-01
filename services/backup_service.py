@@ -164,6 +164,14 @@ def bind_services(*,
             tmp.flush()
             tmp.close()
 
+            from panel_core.backup_encryption import unwrap_upload, BackupEncryptionError
+            try:
+                unwrap_upload(tmp.name)
+            except BackupEncryptionError as exc:
+                return jsonify(ok=False, error='backup_encryption', message=str(exc)), 400
+            except zipfile.BadZipFile:
+                return jsonify(ok=False, error='invalid_zip', message='File is not a valid ZIP backup.'), 400
+
             try:
                 z = zipfile.ZipFile(tmp.name, 'r')
             except Exception:
@@ -226,6 +234,19 @@ def bind_services(*,
                         message='Restore kind must be auto, db, settings, or full.'
                     ), 400
 
+                from panel_core.awg_backup import inspect as inspect_awg, is_awg_path
+                awg_rows = inspect_awg(z)
+                from panel_core.node_awg_backup import inspect_panel
+                node_awg_rows = inspect_panel(z)
+                if restore_wg and any(row['managed'] or row['test'] for row in node_awg_rows):
+                    return jsonify(ok=False,error='node_awg_manual_recovery',message='Remote AWG configuration recovery requires offline review. No live files were changed.'),409
+                from models import InterfaceConfig
+                local_awg = any(is_awg_path(i.name,i.path) for i in InterfaceConfig.query.filter_by(node_id=None).all())
+                if db.engine.dialect.name != 'postgresql' and kind in ('db','full') and (awg_rows or local_awg):
+                    return jsonify(ok=False,error='awg_manual_recovery',message='SQLite AWG database recovery requires coordinated offline recovery. No live files were changed.'),409
+                if restore_wg and kind == 'settings' and awg_rows:
+                    return jsonify(ok=False,error='awg_full_required',message='AWG configuration recovery requires a compatible Full PostgreSQL restore.'),409
+
                 if db.engine.dialect.name == 'postgresql':
                     from scripts import postgres_restore as recovery
                     if recovery.blocked() or recovery.active():
@@ -244,7 +265,7 @@ def bind_services(*,
                         except ValidationError:
                             return jsonify(ok=False, error='csrf_required', message='Refresh the page and try again.'), 400
                         if server_settings_mode != 'keep' or (restore_wg and kind != 'full'):
-                            return jsonify(ok=False, error='restore_scope', message='Managed PostgreSQL restore requires Keep current server settings. WireGuard recovery is available with Full restore only.'), 400
+                            return jsonify(ok=False, error='restore_scope', message='Managed PostgreSQL restore requires Keep current server settings. Network configuration recovery is available with Full restore only.'), 400
                         if request.form.get('restore_confirmed') != '1':
                             return jsonify(ok=False, error='confirmation_required', message='Confirm the trusted backup, recovery scope and maintenance window.'), 400
                         actor = current_user.username
@@ -644,6 +665,8 @@ def bind_services(*,
                     with zipfile.ZipFile(BytesIO(raw), "r") as nz:
                         from panel_core.backup_integrity import verify_archive
                         verify_archive(nz)
+                        from panel_core.node_awg_backup import copy_to_panel
+                        rec['awg'] = copy_to_panel(nz, z, node.id)
                         members = nz.namelist()
 
                         for member in members:
@@ -676,7 +699,7 @@ def bind_services(*,
                                 continue
 
                     rec["files"] = sorted(set(rec["files"]))
-                    rec["ok"] = bool(rec["files"] or rec["env_file"])
+                    rec["ok"] = bool(rec["files"] or rec["env_file"] or rec.get("awg", {}).get("managed") or rec.get("awg", {}).get("test"))
 
                     if not rec["ok"]:
                         rec["error"] = "node_backup_had_no_wg_or_env"

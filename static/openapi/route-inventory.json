@@ -1,0 +1,3098 @@
+{
+  "native_and_workspace": [
+    {
+      "path": "/api/logs/retention",
+      "method": "get",
+      "handler": "logs_retention",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/logs/retention",
+      "method": "post",
+      "handler": "logs_retention_post",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/logs",
+      "method": "get",
+      "handler": "logs_page",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/logs/settings",
+      "method": "get",
+      "handler": "logs_settings_get",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/logs/settings",
+      "method": "post",
+      "handler": "logs_settings_post",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/logs/backup",
+      "method": "get",
+      "handler": "logs_backup",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/app_status",
+      "method": "get",
+      "handler": "app_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/version",
+      "method": "get",
+      "handler": "api_panel_version",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/app_logs",
+      "method": "get",
+      "handler": "app_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/app_logs",
+      "method": "delete",
+      "handler": "app_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin_logs",
+      "method": "get",
+      "handler": "admin_logs",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin_logs",
+      "method": "post",
+      "handler": "admin_logs",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin_logs",
+      "method": "delete",
+      "handler": "admin_logs",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection/capabilities",
+      "method": "get",
+      "handler": "http_security_capabilities_get",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection",
+      "method": "get",
+      "handler": "http_security_settings_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection",
+      "method": "post",
+      "handler": "http_security_settings_post",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection/unban",
+      "method": "post",
+      "handler": "http_security_unban",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection/events",
+      "method": "get",
+      "handler": "http_security_events_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection/events",
+      "method": "delete",
+      "handler": "http_security_events_clear",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection/temporary-allow",
+      "method": "post",
+      "handler": "http_security_temporary_allow_add",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/security/http-protection/temporary-allow/remove",
+      "method": "post",
+      "handler": "http_security_temporary_allow_remove",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/test",
+      "method": "post",
+      "handler": "tg_test",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/settings",
+      "method": "get",
+      "handler": "tg_settings_get",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/settings",
+      "method": "post",
+      "handler": "tg_settings_post",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/token",
+      "method": "post",
+      "handler": "tg_token_set",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/token",
+      "method": "delete",
+      "handler": "tg_token_clear",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/admins",
+      "method": "get",
+      "handler": "tg_admins_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/admins",
+      "method": "post",
+      "handler": "tg_admins_post",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/admins/<tg_id>",
+      "method": "delete",
+      "handler": "tg_admins_del",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/logs",
+      "method": "get",
+      "handler": "tg_logs_get",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/logs",
+      "method": "delete",
+      "handler": "tg_logs_del",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/worker-logs/<stream>",
+      "method": "get",
+      "handler": "telegram_worker_logs",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update/status",
+      "method": "get",
+      "handler": "api_panel_update_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update",
+      "method": "post",
+      "handler": "api_panel_update_start",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update/rollback-candidates",
+      "method": "get",
+      "handler": "api_panel_rollback_candidates",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update/snapshots/<name>",
+      "method": "get",
+      "handler": "api_panel_snapshot_download",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update/snapshots",
+      "method": "post",
+      "handler": "api_panel_snapshot_create",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update/rollback-code",
+      "method": "post",
+      "handler": "api_panel_rollback_code",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/update/targets",
+      "method": "get",
+      "handler": "api_panel_update_targets",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/update",
+      "method": "post",
+      "handler": "api_node_update_start",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/update/status",
+      "method": "get",
+      "handler": "api_node_update_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/backup",
+      "method": "get",
+      "handler": "backup_page",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/encryption/setup",
+      "method": "post",
+      "handler": "backup_encryption_setup",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/restore",
+      "method": "post",
+      "handler": "backup_restore",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/restore_api",
+      "method": "post",
+      "handler": "backup_restore_api",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/inspect",
+      "method": "post",
+      "handler": "backup_inspect",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/telegram-archive",
+      "method": "post",
+      "handler": "backup_telegram_archive",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/node-agent/install-command",
+      "method": "get",
+      "handler": "backup_node_agent_install_command",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backups/auto",
+      "method": "get",
+      "handler": "backups_autolist",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backups/file/<path:fname>",
+      "method": "get",
+      "handler": "backups_auto",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backups/file/<path:fname>",
+      "method": "delete",
+      "handler": "backups_auto",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backups/inspect/<path:fname>",
+      "method": "get",
+      "handler": "inspect_saved_auto_backup",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/prefs",
+      "method": "get",
+      "handler": "backup_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/prefs",
+      "method": "post",
+      "handler": "backup_post",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/db",
+      "method": "get",
+      "handler": "backup_db",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/last",
+      "method": "get",
+      "handler": "backup_last_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/last",
+      "method": "post",
+      "handler": "backup_last_post",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/settings",
+      "method": "get",
+      "handler": "backup_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/full",
+      "method": "get",
+      "handler": "backup_full",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/status",
+      "method": "get",
+      "handler": "backup_status",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/schedule",
+      "method": "get",
+      "handler": "backup_schedule_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/backup/schedule",
+      "method": "post",
+      "handler": "backup_schedule_post",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/healthz",
+      "method": "get",
+      "handler": "healthz",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/runtime",
+      "method": "get",
+      "handler": "runtime_get",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/panel/restart",
+      "method": "post",
+      "handler": "api_panel_restart",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/runtime",
+      "method": "post",
+      "handler": "runtime_post",
+      "guards": [
+        "csrf.exempt",
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/status",
+      "method": "get",
+      "handler": "tg_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/heartbeat",
+      "method": "post",
+      "handler": "tg_heartbeat",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/status",
+      "method": "get",
+      "handler": "iface_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/logs",
+      "method": "get",
+      "handler": "iface_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/logs",
+      "method": "delete",
+      "handler": "iface_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/shortlink",
+      "method": "get",
+      "handler": "api_shortlink",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/shortlink",
+      "method": "post",
+      "handler": "api_shortlink",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<path:public_key>/shortlink",
+      "method": "get",
+      "handler": "api_shortlink_by_public_key",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<path:public_key>/shortlink",
+      "method": "post",
+      "handler": "api_shortlink_by_public_key",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/settings",
+      "method": "get",
+      "handler": "settings_page",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/amneziawg",
+      "method": "get",
+      "handler": "amneziawg_page",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/settings/protocols",
+      "method": "get",
+      "handler": "protocol_status",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/settings/protocols/prepare",
+      "method": "post",
+      "handler": "protocol_prepare",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/settings/awg-interfaces",
+      "method": "get",
+      "handler": "awg_interfaces",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/settings/awg-interfaces",
+      "method": "post",
+      "handler": "awg_interfaces",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/settings",
+      "method": "get",
+      "handler": "api_settings",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/settings",
+      "method": "post",
+      "handler": "api_settings",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/timezone",
+      "method": "get",
+      "handler": "api_timezone",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/template_settings",
+      "method": "get",
+      "handler": "template_settings_get",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/template_settings",
+      "method": "post",
+      "handler": "template_settings_post",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/admin_logs",
+      "method": "get",
+      "handler": "tg_admin_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/admin_logs",
+      "method": "delete",
+      "handler": "tg_adminlogs_clear",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/admin_log",
+      "method": "post",
+      "handler": "tg_adminlog",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/u/<token>",
+      "method": "get",
+      "handler": "user_peer_page",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/preview/template/<name>",
+      "method": "get",
+      "handler": "preview_template",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/u/<token>",
+      "method": "get",
+      "handler": "user_peer",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/u/<token>/config",
+      "method": "get",
+      "handler": "userpeer_config",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/config",
+      "method": "get",
+      "handler": "node_peer_config",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/config_qr",
+      "method": "get",
+      "handler": "node_peer_config_qr",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/shortlink",
+      "method": "get",
+      "handler": "node_peer_shortlink",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/shortlink",
+      "method": "post",
+      "handler": "node_peer_shortlink",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/logs",
+      "method": "get",
+      "handler": "node_peer_logs",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/logs",
+      "method": "delete",
+      "handler": "node_peer_logs",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>",
+      "method": "delete",
+      "handler": "node_peer_delete",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<path:public_key>/config",
+      "method": "get",
+      "handler": "api_peer_config_by_public_key",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<path:public_key>/config_qr",
+      "method": "get",
+      "handler": "api_peer_config_qr_by_public_key",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/clear_total",
+      "method": "post",
+      "handler": "peer_clear_total",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/health",
+      "method": "get",
+      "handler": "node_health",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/summary",
+      "method": "get",
+      "handler": "node_summary",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/interfaces",
+      "method": "get",
+      "handler": "node_ifaces",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/interfaces",
+      "method": "post",
+      "handler": "node_ifaces",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/available_ips",
+      "method": "get",
+      "handler": "node_iface_available_ips",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/<action>",
+      "method": "post",
+      "handler": "node_iface_toggle",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>",
+      "method": "delete",
+      "handler": "node_iface_delete",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>",
+      "method": "get",
+      "handler": "iface_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>",
+      "method": "post",
+      "handler": "iface_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/endpoint-default",
+      "method": "get",
+      "handler": "api_iface_endpoint_default_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/endpoint-default",
+      "method": "put",
+      "handler": "api_iface_endpoint_default_put",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/endpoint-default",
+      "method": "get",
+      "handler": "api_node_iface_endpoint_default_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/endpoint-default",
+      "method": "put",
+      "handler": "api_node_iface_endpoint_default_put",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/endpoint-default/apply",
+      "method": "post",
+      "handler": "api_iface_endpoint_default_apply",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/endpoint-default/apply",
+      "method": "post",
+      "handler": "api_node_iface_endpoint_default_apply",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iid>/<action>",
+      "method": "post",
+      "handler": "iface_updown",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peers",
+      "method": "get",
+      "handler": "node_peers",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peers",
+      "method": "post",
+      "handler": "node_peers",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/logs",
+      "method": "delete",
+      "handler": "clear_peer_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/nodes",
+      "method": "get",
+      "handler": "nodes",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/ui/nodes",
+      "method": "get",
+      "handler": "ui_nodes",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api-docs",
+      "method": "get",
+      "handler": "api_docs_page",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes",
+      "method": "get",
+      "handler": "api_nodes",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes",
+      "method": "post",
+      "handler": "api_nodes",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/disable",
+      "method": "post",
+      "handler": "node_disable_peer",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/enable",
+      "method": "post",
+      "handler": "node_enable_peer",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/reset_data",
+      "method": "post",
+      "handler": "node_reset_peer_data_only",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>/reset_timer",
+      "method": "post",
+      "handler": "node_reset_peer_timer_only",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>",
+      "method": "delete",
+      "handler": "node_one",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>",
+      "method": "put",
+      "handler": "node_one",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>",
+      "method": "patch",
+      "handler": "node_one",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/login",
+      "method": "get",
+      "handler": "login",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/login",
+      "method": "post",
+      "handler": "login",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/register/twofa_begin",
+      "method": "post",
+      "handler": "register_twofa_begin",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/register/twofa_confirm",
+      "method": "post",
+      "handler": "register_twofa_confirm",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/register",
+      "method": "get",
+      "handler": "register",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/register",
+      "method": "post",
+      "handler": "register",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin",
+      "method": "get",
+      "handler": "admin_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin/password",
+      "method": "post",
+      "handler": "admin_change_password",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin/rename",
+      "method": "post",
+      "handler": "admin_rename",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin/twofa_begin",
+      "method": "post",
+      "handler": "twofa_begin",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin/twofa_confirm",
+      "method": "post",
+      "handler": "twofa_confirm",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/admin/twofa_disable",
+      "method": "post",
+      "handler": "twofa_disable",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/logout",
+      "method": "get",
+      "handler": "logout",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/",
+      "method": "get",
+      "handler": "index",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/health-center",
+      "method": "get",
+      "handler": "health_center_api",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/operations/peer-diagnose",
+      "method": "post",
+      "handler": "peer_diagnose_api",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/users",
+      "method": "get",
+      "handler": "users",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/users",
+      "method": "post",
+      "handler": "users",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/endpoint_presets",
+      "method": "get",
+      "handler": "endpoint_presets",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/endpoint_presets",
+      "method": "post",
+      "handler": "endpoint_presets",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/endpoint_presets",
+      "method": "delete",
+      "handler": "endpoint_presets",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer_counts",
+      "method": "get",
+      "handler": "api_peer_counts",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/logs",
+      "method": "get",
+      "handler": "node_iface_logs",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/iface/<name>/logs",
+      "method": "delete",
+      "handler": "node_iface_logs",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/stats",
+      "method": "get",
+      "handler": "api_stats",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/stats/mini",
+      "method": "get",
+      "handler": "stats_mini",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peers",
+      "method": "post",
+      "handler": "peers_create",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peers",
+      "method": "get",
+      "handler": "panel_peers",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peers/bulk",
+      "method": "post",
+      "handler": "panel_peers_bulk",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iface_id>/available_ips",
+      "method": "get",
+      "handler": "iface_available_ips",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/get-interfaces",
+      "method": "get",
+      "handler": "get_interfaces",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/interfaces",
+      "method": "post",
+      "handler": "create_local_interface",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iface_id>/enable",
+      "method": "post",
+      "handler": "iface_enable",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iface_id>/disable",
+      "method": "post",
+      "handler": "iface_disable",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/iface/<int:iface_id>",
+      "method": "delete",
+      "handler": "iface_delete",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/enable",
+      "method": "post",
+      "handler": "api_enable",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/reset_data",
+      "method": "post",
+      "handler": "reset_data",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/reset_timer",
+      "method": "post",
+      "handler": "api_reset_timer",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/disable",
+      "method": "post",
+      "handler": "api_disable",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>",
+      "method": "put",
+      "handler": "api_edit",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/nodes/<int:nid>/peer/<path:pub>",
+      "method": "put",
+      "handler": "api_edit_node_peer",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>",
+      "method": "delete",
+      "handler": "api_delete",
+      "guards": [
+        "csrf.exempt",
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/peer/<int:pid>/logs",
+      "method": "get",
+      "handler": "peer_logs",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/subscriptions",
+      "method": "get",
+      "handler": "subscriptions_page",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/settings",
+      "method": "get",
+      "handler": "api_subscription_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/settings",
+      "method": "post",
+      "handler": "api_subscription_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/template-preview",
+      "method": "post",
+      "handler": "api_subscription_template_preview",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/portal-settings",
+      "method": "get",
+      "handler": "api_subscription_portal_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/portal-settings",
+      "method": "post",
+      "handler": "api_subscription_portal_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/portal-settings",
+      "method": "delete",
+      "handler": "api_subscription_portal_settings",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/locations",
+      "method": "get",
+      "handler": "api_subscriptions_locations",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/inbounds_catalog",
+      "method": "get",
+      "handler": "api_subscriptions_inbounds_catalog",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions",
+      "method": "get",
+      "handler": "api_subscriptions",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions",
+      "method": "post",
+      "handler": "api_subscriptions",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>",
+      "method": "get",
+      "handler": "api_subscription_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>",
+      "method": "put",
+      "handler": "api_subscription_update",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/inbounds",
+      "method": "post",
+      "handler": "api_subscription_add_inbounds",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/inbounds/<int:link_id>",
+      "method": "patch",
+      "handler": "api_subscription_patch_inbound",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/inbounds/<int:link_id>",
+      "method": "delete",
+      "handler": "api_subscription_remove_inbound",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>",
+      "method": "delete",
+      "handler": "api_subscription_delete",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/disable",
+      "method": "post",
+      "handler": "api_subscription_disable",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/enable",
+      "method": "post",
+      "handler": "api_subscription_enable",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/reset_data",
+      "method": "post",
+      "handler": "api_subscription_reset_data",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/reset_timer",
+      "method": "post",
+      "handler": "api_subscription_reset_timer",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/subscriptions/<int:sid>/shortlink",
+      "method": "get",
+      "handler": "api_subscription_shortlink",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/s/<token>",
+      "method": "get",
+      "handler": "subscription_public_page",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/s/<token>/api",
+      "method": "get",
+      "handler": "subscription_public_api",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/s/<token>/config",
+      "method": "get",
+      "handler": "subscription_public_config",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/s/<token>/inbound/<int:link_id>/config",
+      "method": "get",
+      "handler": "subscription_public_inbound_config",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/s/<token>/inbound/<int:link_id>/qr",
+      "method": "get",
+      "handler": "subscription_public_inbound_qr",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/s/<token>/inbound/<int:link_id>/geo",
+      "method": "get",
+      "handler": "subscription_public_inbound_geo",
+      "guards": [],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/traffic-control",
+      "method": "get",
+      "handler": "traffic_control_get",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/traffic-control",
+      "method": "post",
+      "handler": "traffic_control_save",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/traffic-control/apply",
+      "method": "post",
+      "handler": "traffic_control_apply",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/traffic-control/status",
+      "method": "get",
+      "handler": "traffic_control_status",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/traffic-control/test",
+      "method": "post",
+      "handler": "traffic_control_test",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/traffic-control/test-destination",
+      "method": "post",
+      "handler": "traffic_control_test_destination",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/operations",
+      "method": "get",
+      "handler": "page",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/history",
+      "method": "get",
+      "handler": "history",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/nodes",
+      "method": "get",
+      "handler": "nodes",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/guide",
+      "method": "get",
+      "handler": "guide",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/scan",
+      "method": "post",
+      "handler": "scan",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/verify",
+      "method": "post",
+      "handler": "verify",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/repair",
+      "method": "post",
+      "handler": "repair",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/rollback",
+      "method": "post",
+      "handler": "rollback",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/account/profile",
+      "method": "get",
+      "handler": "account_profile",
+      "guards": [
+        "login_required"
+      ],
+      "source": "panel_operations/profile.py"
+    },
+    {
+      "path": "/api/account/profile",
+      "method": "put",
+      "handler": "account_profile",
+      "guards": [
+        "login_required"
+      ],
+      "source": "panel_operations/profile.py"
+    },
+    {
+      "path": "/resellers/resource-visibility",
+      "method": "get",
+      "handler": "resource_visibility",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/resource-visibility",
+      "method": "post",
+      "handler": "resource_visibility",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers",
+      "method": "get",
+      "handler": "admin_page",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/plans/<int:pid>/dialog",
+      "method": "get",
+      "handler": "plan_dialog_fragment",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/dialog",
+      "method": "get",
+      "handler": "account_dialog_fragment",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/resources",
+      "method": "get",
+      "handler": "account_resources",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/network",
+      "method": "post",
+      "handler": "account_network",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/api/notifications",
+      "method": "get",
+      "handler": "notifications",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/api/notifications",
+      "method": "post",
+      "handler": "notifications",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/activity",
+      "method": "get",
+      "handler": "activity",
+      "guards": [
+        "member('logs')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/health",
+      "method": "get",
+      "handler": "health_status",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/settings",
+      "method": "post",
+      "handler": "settings_save",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/password-policy",
+      "method": "post",
+      "handler": "password_policy",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/bot/test",
+      "method": "post",
+      "handler": "bot_test",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/api/purchase-alerts",
+      "method": "get",
+      "handler": "purchase_alerts",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/api/purchase-alerts",
+      "method": "post",
+      "handler": "purchase_alerts",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/api/health-alert-reads",
+      "method": "get",
+      "handler": "health_alert_reads",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/api/health-alert-reads",
+      "method": "post",
+      "handler": "health_alert_reads",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/orders/<int:oid>/receipt",
+      "method": "get",
+      "handler": "receipt_image",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/plans",
+      "method": "post",
+      "handler": "plan_save",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/plans/<int:pid>",
+      "method": "post",
+      "handler": "plan_update",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/plans/<int:pid>/payment",
+      "method": "post",
+      "handler": "plan_payment",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/plans/<int:pid>/toggle",
+      "method": "post",
+      "handler": "plan_toggle",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/plans/<int:pid>/delete",
+      "method": "post",
+      "handler": "delete_plan",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/delete",
+      "method": "post",
+      "handler": "delete_account",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/accounts",
+      "method": "post",
+      "handler": "account_create",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/orders/<int:oid>/<action>",
+      "method": "post",
+      "handler": "review",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/<action>",
+      "method": "post",
+      "handler": "account_action",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/<token>",
+      "method": "get",
+      "handler": "login",
+      "guards": [],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/<token>",
+      "method": "post",
+      "handler": "login",
+      "guards": [],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/setup/<token>",
+      "method": "get",
+      "handler": "password_setup",
+      "guards": [],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/setup/<token>",
+      "method": "post",
+      "handler": "password_setup",
+      "guards": [],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/backup",
+      "method": "get",
+      "handler": "reseller_backup_page",
+      "guards": [
+        "member('backup')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/backup/export",
+      "method": "get",
+      "handler": "reseller_backup_export",
+      "guards": [
+        "member('backup')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/backup/recovery",
+      "method": "get",
+      "handler": "reseller_backup_recovery",
+      "guards": [
+        "member('backup')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/backup/inspect",
+      "method": "post",
+      "handler": "reseller_backup_inspect",
+      "guards": [
+        "member('restore')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/backup/restore",
+      "method": "post",
+      "handler": "reseller_backup_restore",
+      "guards": [
+        "member('restore')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/security",
+      "method": "get",
+      "handler": "reseller_security",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/security/<action>",
+      "method": "post",
+      "handler": "reseller_security_action",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/logout",
+      "method": "post",
+      "handler": "logout",
+      "guards": [],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/panel/<section>",
+      "method": "get",
+      "handler": "portal",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/create/<kind>",
+      "method": "post",
+      "handler": "create_resource",
+      "guards": [
+        "member('create')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/peers/<int:pid>/delete",
+      "method": "post",
+      "handler": "delete_peer",
+      "guards": [
+        "member('delete')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/peers/<int:pid>/config",
+      "method": "get",
+      "handler": "config",
+      "guards": [
+        "member('download')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/subscriptions/<int:sid>/link",
+      "method": "get",
+      "handler": "subscription_link",
+      "guards": [
+        "member('download')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/billing",
+      "method": "get",
+      "handler": "billing",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/billing.py"
+    },
+    {
+      "path": "/r/billing/status",
+      "method": "get",
+      "handler": "billing_status",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/billing.py"
+    },
+    {
+      "path": "/r/billing/orders",
+      "method": "post",
+      "handler": "billing_order",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/billing.py"
+    },
+    {
+      "path": "/r/billing/orders/<int:oid>/<any(receipt,cancel,hide,unhide):action>",
+      "method": "post",
+      "handler": "billing_action",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/billing.py"
+    },
+    {
+      "path": "/r/billing/orders/<int:oid>/receipt",
+      "method": "get",
+      "handler": "billing_photo",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/billing.py"
+    },
+    {
+      "path": "/resellers/bot-applications/<any(admin,shop):role>",
+      "method": "get",
+      "handler": "admin_app_key",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/resellers/bot-applications/<any(admin,shop):role>",
+      "method": "post",
+      "handler": "admin_app_key",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/resellers/bot-applications/workspaces/<int:aid>",
+      "method": "get",
+      "handler": "admin_workspace_app_key",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/resellers/bot-applications/workspaces/<int:aid>",
+      "method": "post",
+      "handler": "admin_workspace_app_key",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/r/bot-application",
+      "method": "get",
+      "handler": "workspace_app_key",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/r/bot-application",
+      "method": "post",
+      "handler": "workspace_app_key",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/management-bot",
+      "method": "post",
+      "handler": "management_bot_approval",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/management_bot.py"
+    },
+    {
+      "path": "/r/api/management-bot/status",
+      "method": "get",
+      "handler": "management_bot_status",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/management_bot.py"
+    },
+    {
+      "path": "/r/management-bot",
+      "method": "get",
+      "handler": "management_bot_settings",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/management_bot.py"
+    },
+    {
+      "path": "/r/management-bot",
+      "method": "post",
+      "handler": "management_bot_settings",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/management_bot.py"
+    },
+    {
+      "path": "/r/api/operations/request/<key>",
+      "method": "get",
+      "handler": "operation_by_request",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/provision_queue.py"
+    },
+    {
+      "path": "/r/api/operations/<jid>",
+      "method": "get",
+      "handler": "operation_status",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/provision_queue.py"
+    },
+    {
+      "path": "/r/operations",
+      "method": "get",
+      "handler": "operations",
+      "guards": [
+        "bp.get('/r/operations/<jid>')",
+        "member()"
+      ],
+      "source": "reseller_portal/provision_queue.py"
+    },
+    {
+      "path": "/r/operations/<jid>",
+      "method": "get",
+      "handler": "operations",
+      "guards": [
+        "bp.get('/r/operations')",
+        "member()"
+      ],
+      "source": "reseller_portal/provision_queue.py"
+    },
+    {
+      "path": "/resellers/operations",
+      "method": "get",
+      "handler": "admin_operations",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/provision_queue.py"
+    },
+    {
+      "path": "/resellers/operations/<jid>/resolve",
+      "method": "post",
+      "handler": "resolve_operation",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/provision_queue.py"
+    },
+    {
+      "path": "/r/shared/users",
+      "method": "post",
+      "handler": "shared_form_create",
+      "guards": [
+        "member('create')"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/shared/api/<path:path>",
+      "method": "get",
+      "handler": "shared_api",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/shared/api/<path:path>",
+      "method": "post",
+      "handler": "shared_api",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/shared/api/<path:path>",
+      "method": "put",
+      "handler": "shared_api",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/shared/api/<path:path>",
+      "method": "patch",
+      "handler": "shared_api",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/shared/api/<path:path>",
+      "method": "delete",
+      "handler": "shared_api",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/shared/preview/template/<name>",
+      "method": "get",
+      "handler": "shared_peer_preview",
+      "guards": [
+        "member('peer_template')"
+      ],
+      "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/r/api/workspace/<section>",
+      "method": "get",
+      "handler": "workspace_data",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/create/<kind>",
+      "method": "post",
+      "handler": "workspace_create",
+      "guards": [
+        "member('create')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/<section>/<int:rid>/<action>",
+      "method": "post",
+      "handler": "workspace_change",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/<section>/bulk/<action>",
+      "method": "post",
+      "handler": "workspace_bulk",
+      "guards": [
+        "member('bulk')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/peers/<int:pid>/logs",
+      "method": "get",
+      "handler": "workspace_logs",
+      "guards": [
+        "member('logs')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/peers/<int:pid>/qr",
+      "method": "get",
+      "handler": "workspace_qr",
+      "guards": [
+        "member('download')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/subscriptions/<int:sid>/link",
+      "method": "get",
+      "handler": "workspace_link",
+      "guards": [
+        "member('download')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/interfaces/<int:iid>/addresses",
+      "method": "get",
+      "handler": "workspace_addresses",
+      "guards": [
+        "member('choose_address')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/profiles/<kind>",
+      "method": "get",
+      "handler": "workspace_profiles",
+      "guards": [
+        "member('profiles')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/profiles/<kind>",
+      "method": "post",
+      "handler": "workspace_profiles",
+      "guards": [
+        "member('profiles')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/profiles/<kind>/<int:pid>/<action>",
+      "method": "post",
+      "handler": "workspace_profile_action",
+      "guards": [
+        "member('profiles')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/export/<section>",
+      "method": "get",
+      "handler": "workspace_export",
+      "guards": [
+        "member('export')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    },
+    {
+      "path": "/r/api/subscriptions/<int:sid>/logs",
+      "method": "get",
+      "handler": "workspace_subscription_logs",
+      "guards": [
+        "member('logs')"
+      ],
+      "source": "reseller_portal/workspace.py"
+    }
+  ],
+  "node": [
+    {
+      "path": "/api/system/healthz",
+      "method": "get",
+      "handler": "node_healthz",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/protocols",
+      "method": "get",
+      "handler": "node_protocol_status",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/protocols/prepare",
+      "method": "post",
+      "handler": "node_protocol_prepare",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/awg-interfaces",
+      "method": "get",
+      "handler": "node_awg_interfaces",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/awg-interfaces",
+      "method": "post",
+      "handler": "node_awg_interfaces",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/awg-customers",
+      "method": "get",
+      "handler": "node_awg_customers",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/awg-customers",
+      "method": "post",
+      "handler": "node_awg_customers",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/health",
+      "method": "get",
+      "handler": "health",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/operations/diagnostic",
+      "method": "get",
+      "handler": "node_operations_diagnostic",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/operations/peer-diagnostic",
+      "method": "post",
+      "handler": "node_operations_peer_diagnostic",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/operations/repair",
+      "method": "post",
+      "handler": "node_operations_repair",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/operations/rollback",
+      "method": "post",
+      "handler": "node_operations_rollback",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/backup/wg",
+      "method": "get",
+      "handler": "node_backup_wg",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/backup/wg/restore",
+      "method": "post",
+      "handler": "node_restore_wg",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/interfaces/create",
+      "method": "post",
+      "handler": "create_interface",
+      "guards": [
+        "require_api_key",
+        "_creation_lock"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/interfaces",
+      "method": "get",
+      "handler": "interfaces",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/peers",
+      "method": "get",
+      "handler": "peers",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/version",
+      "method": "get",
+      "handler": "node_system_version",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/update/status",
+      "method": "get",
+      "handler": "node_system_update_status",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/system/update",
+      "method": "post",
+      "handler": "node_system_update_start",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/peers/add",
+      "method": "post",
+      "handler": "add_peer",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/peer/<path:pub>/reset_data",
+      "method": "post",
+      "handler": "reset_peer_data",
+      "guards": [
+        "require_api_key",
+        "_peer_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/peer/<path:pub>/enable",
+      "method": "post",
+      "handler": "enable_peer",
+      "guards": [
+        "require_api_key",
+        "_peer_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/peer/<path:pub>/disable",
+      "method": "post",
+      "handler": "disable_peer",
+      "guards": [
+        "require_api_key",
+        "_peer_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/peer/<path:pub>",
+      "method": "delete",
+      "handler": "delete_peer",
+      "guards": [
+        "require_api_key",
+        "_peer_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>/available_ips",
+      "method": "get",
+      "handler": "iface_availableIPS",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>/up",
+      "method": "post",
+      "handler": "iface_up",
+      "guards": [
+        "require_api_key",
+        "_interface_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>/down",
+      "method": "post",
+      "handler": "iface_down",
+      "guards": [
+        "require_api_key",
+        "_interface_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>",
+      "method": "delete",
+      "handler": "iface_delete",
+      "guards": [
+        "require_api_key",
+        "_interface_mutation"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>/pubkey",
+      "method": "get",
+      "handler": "iface_pubkey",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>/logs",
+      "method": "get",
+      "handler": "agent_iface_logs",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/iface/<name>/logs",
+      "method": "delete",
+      "handler": "agent_iface_logs",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/traffic-control/status",
+      "method": "get",
+      "handler": "node_traffic_control_status",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/traffic-control/apply",
+      "method": "post",
+      "handler": "node_traffic_control_apply",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/traffic-control/test",
+      "method": "post",
+      "handler": "traffic_control_test",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/traffic-control/test-destination",
+      "method": "post",
+      "handler": "traffic_control_test_destination",
+      "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    }
+  ]
+}

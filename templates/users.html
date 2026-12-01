@@ -3,6 +3,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users-page.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-dark.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/awg-client-fields.css', v='awg-client-fields') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-workspace.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-interface-inline.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-mobile.css') }}">
@@ -10,7 +11,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-diagnose.css') }}">
 {% endblock %}
 {% block final_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/peer-layout.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/peer-layout.css', v='interface-owner-theme-fix') }}">
 {% endblock %}
 {% block responsive_extras %}
 {% endblock %}
@@ -25,7 +26,7 @@
     <div class="peer-hero-icon"><i class="fas fa-users" aria-hidden="true"></i></div>
     <div class="peer-hero-copy">
         <span class="ws-eyebrow">ACCESS / CLIENT DIRECTORY</span><h1 class="page-title">Peer workspace</h1>
-        <p>Manage WireGuard peers, view usage, and control access to your network.</p>
+        <p>Manage WireGuard and AmneziaWG peers, usage and network access.</p>
     </div>
     <div class="peer-hero-live" data-live-state="loading" role="status"><span aria-hidden="true"></span><b>Updating</b><small id="peer-hero-updated">Fetching status</small></div>
 </section>
@@ -132,47 +133,48 @@
     </div>
 </section>
 
-<div id="iface-create-modal" class="modal" aria-hidden="true" aria-labelledby="iface-create-title" role="dialog">
+<div id="iface-create-modal" class="modal" aria-hidden="true" aria-labelledby="iface-create-title" role="dialog" aria-modal="true">
     <div class="modal-backdrop" tabindex="-1"></div>
     <div class="modal-content iface-create-card interface-studio" role="document">
         <button id="iface-create-close" class="modal-close" aria-label="Close" type="button">&times;</button>
         <h2 id="iface-create-title"><i class="fas fa-diagram-project"></i> New interface</h2>
-        <p class="muted" style="margin-top:-4px;margin-bottom:14px">
-            Creates a WireGuard interface on the selected scope: local server or selected node.
+        <p class="muted">
+            Create a VPN interface on the selected server.
         </p>
         <form id="iface-create-form" autocomplete="off">
+            <fieldset class="iface-protocol-picker" aria-describedby="iface-protocol-status">
+                <legend>Protocol</legend>
+                <label><input type="radio" name="interface_protocol" value="wg" checked><strong>WireGuard</strong></label>
+                <label><input type="radio" name="interface_protocol" value="awg" disabled><strong>AmneziaWG</strong></label>
+                <small id="iface-protocol-status" role="status" aria-live="polite">Checking AWG availability…</small>
+            </fieldset>
             <div class="iface-create-grid">
                 <div class="form-group">
                     <label for="iface-new-name">Interface name</label>
                     <input id="iface-new-name" name="name" class="input" placeholder="wg1" required pattern="[A-Za-z0-9_.\-]{1,32}">
-                    <div class="small-text">Use a unique name such as <code>wg1</code> or <code>vpn1</code>.</div>
+                    
                 </div>
                 <div class="form-group">
                     <label for="iface-new-address">Server address</label>
                     <input id="iface-new-address" name="address" class="input" placeholder="10.77.0.1/24" required>
-                    <div class="small-text">This becomes the server address for this interface.</div>
+                    
                 </div>
                 <div class="form-group">
                     <label for="iface-new-port">Listen port</label>
                     <input id="iface-new-port" name="listen_port" class="input" type="number" min="1" max="65535" placeholder="51821" required>
                 </div>
-                <div class="form-group">
-                    <label for="iface-new-dns">Client DNS</label>
+                <div class="form-group" data-wg-only>
+                    <label for="iface-new-mtu">MTU <small>(optional)</small></label>
+                    <input id="iface-new-mtu" name="mtu" class="input" type="number" min="576" max="9000" placeholder="Auto">
+                </div>
+                <div class="form-group wide" data-wg-only>
+                    <label for="iface-new-dns">Client DNS <small>(client configurations only)</small></label>
                     <input id="iface-new-dns" name="dns" class="input" placeholder="1.1.1.1, 1.0.0.1">
-                    <div class="small-text">
-                        Used as the default DNS in generated client configs.
-                        It does not change the server DNS or write a DNS directive to the server WireGuard interface.
-                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="iface-new-mtu">MTU</label>
-                    <input id="iface-new-mtu" name="mtu" class="input" type="number" min="576" max="9000" placeholder="optional">
-                </div>
-                <div class="form-group wide iface-auto-up-row">
-                    <label class="iface-auto-up iface-auto-up-toggle compact-inline" for="iface-new-auto-up">
+                <div class="form-group wide" data-wg-only>
+                    <label class="iface-start-option" for="iface-new-auto-up">
                         <input id="iface-new-auto-up" name="auto_up" type="checkbox" checked>
-                        <span class="iface-auto-up-switch" aria-hidden="true"></span>
-                        <span class="iface-auto-up-copy"><b>Start after creation</b><small>Bring the new interface online immediately.</small></span><span class="iface-auto-up-state" aria-hidden="true"><span></span><b></b></span>
+                        <div><strong>Start after creation</strong><small>Bring the new interface online immediately.</small></div>
                     </label>
                 </div>
             </div>
@@ -209,15 +211,15 @@
                     <span><i class="fas fa-sliders"></i></span>
                     <div><b>Profile defaults</b><small>Apply or save reusable peer defaults.</small></div>
                 </div>
-                <div class="peer-toolbar-compact peerx-profile-row">
-                    <label class="toggle mini black" title="Apply saved defaults to this form">
+                <div class="peer-toolbar-compact peerx-profile-row peer-profile-controls">
+                    <label class="peer-profile-toggle" title="Apply saved defaults to this form">
                         <input id="use-profile-toggle" type="checkbox">
-                        <span class="track" aria-hidden="true"></span>
-                        <span class="label"><i class="fas fa-user-cog"></i> Use profile</span>
+                        <span class="peer-profile-track" aria-hidden="true"></span>
+                        <span class="peer-profile-label">Use profile</span>
                     </label>
                     <div class="profile-picker" style="position:relative;">
                         <i class="fas fa-layer-group" aria-hidden="true"></i>
-                        <select id="profile-select" title="Choose a saved profile"></select>
+                        <select id="profile-select" aria-label="Saved profile" title="Choose a saved profile"></select>
                         <button id="save-profile-btn" type="button" class="icon-btn" title="Save to this profile"><i class="fas fa-save"></i></button>
                         <button id="profile-menu-btn" type="button" class="icon-btn" title="More actions" aria-haspopup="true" aria-expanded="false"><i class="fas fa-ellipsis-vertical"></i></button>
                         <div id="profile-menu" class="dropdown-panel peerx-profile-menu">
@@ -261,6 +263,7 @@
             </section>
             </div>
             <div class="peerx-column peerx-right-col">
+<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden></section>
 <section class="peerx-form-card peerx-wireguard-card">
                 <div class="peerx-section-head peerx-section-head-endpoint">
                     <div class="peerx-section-head-main">
@@ -354,6 +357,7 @@
             </section>
             </div>
             <div class="peerx-column peerx-right-col">
+<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden></section>
 <section class="peerx-form-card peerx-wireguard-card">
                 <div class="peerx-section-head peerx-section-head-endpoint">
                     <div class="peerx-section-head-main">
@@ -447,6 +451,7 @@
             </section>
             </div>
             <div class="peerx-column peerx-right-col">
+<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden></section>
 <section class="peerx-form-card peerx-wireguard-card">
                 <div class="peerx-section-head peerx-section-head-endpoint">
                     <div class="peerx-section-head-main">
@@ -475,7 +480,9 @@
     </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/users.js') }}"></script>
+<script src="{{ url_for('static', filename='js/awg-client-fields.js', v='awg-client-fields') }}"></script>
+<script src="{{ url_for('static', filename='js/interface-create.js') }}"></script>
+<script src="{{ url_for('static', filename='js/users.js', ui='live') }}"></script>
 <script src="{{ url_for('static', filename='js/users-more-info.js') }}"></script>
 <script src="{{ url_for('static', filename='js/peer-ui-stability.js') }}"></script>
 <script>
@@ -504,6 +511,8 @@
 
   const ifaceName = iface =>
     String(iface?.name ?? iface?.id ?? 'Interface');
+
+  const ifaceDisplayName = iface => ifaceName(iface) + (iface?.protocol === 'amneziawg' ? ' · AWG' : '');
 
   const stateClass = iface =>
     iface?.is_up === true
@@ -563,7 +572,7 @@
         ?.trim();
 
     const byName = interfaces().find(
-      iface => ifaceName(iface) === currentLabel || [ifaceName(iface), window.WGResellerAssignment?.label(iface)].filter(Boolean).join(" · ") === currentLabel
+      iface => ifaceName(iface) === currentLabel || [ifaceDisplayName(iface), window.WGResellerAssignment?.label(iface)].filter(Boolean).join(" · ") === currentLabel
     );
 
     return byName
@@ -636,13 +645,14 @@
     const assignment = window.WGResellerAssignment?.label(selected) || '';
     const name = document.createElement('span');
     name.className = 'iface-selected-name';
-    name.textContent = ifaceName(selected);
+    name.textContent = ifaceDisplayName(selected);
     label.replaceChildren(name);
     if (assignmentBadge) {
       assignmentBadge.textContent = assignment;
       assignmentBadge.hidden = !assignment;
     }
-    trigger.title = [ifaceName(selected), assignment].filter(Boolean).join(' · ');
+    trigger.classList.toggle('is-awg', selected.protocol === 'amneziawg');
+    trigger.title = [ifaceDisplayName(selected), assignment].filter(Boolean).join(' · ');
     visibleDot.className =
       ['iface-dot', stateClass(selected)]
         .filter(Boolean)
@@ -654,6 +664,7 @@
       const option = document.createElement('button');
       option.type = 'button';
       option.className = 'iface-status-option';
+      option.classList.toggle('is-awg', iface.protocol === 'amneziawg');
       option.setAttribute('role', 'option');
 
       const selectedNow =
@@ -682,7 +693,7 @@
       top.className = 'iface-status-top';
 
       const name = document.createElement('strong');
-      name.textContent = ifaceName(iface);
+      name.textContent = ifaceDisplayName(iface);
 
       const state = document.createElement('span');
       state.className =
@@ -706,7 +717,7 @@
 
       meta.textContent = details.length
         ? details.join(' • ')
-        : 'WireGuard interface';
+        : (iface.protocol === 'amneziawg' ? 'AmneziaWG interface' : 'WireGuard interface');
 
       copy.append(top, meta);
       const assignment = window.WGResellerAssignment?.label(iface);

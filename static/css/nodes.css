@@ -246,3 +246,5 @@ body.dark .nodes-confirm {
   .nodes-modal__head,.nodes-modal__body,.nodes-modal__footer { padding-left:14px; padding-right:14px; }
   .nodes-modal__note { margin-left:14px; margin-right:14px; }
 }
+
+.node-card__footer{flex-wrap:wrap}

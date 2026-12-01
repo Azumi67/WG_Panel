@@ -44,7 +44,9 @@ def _expiry(peer, fa):
 def caption(peer, config, short_link, *, qr=False, language='en', expires_label=None):
 
     fa = language == 'fa'
-    kind = ('کد QR' if qr else 'تنظیمات WireGuard') if fa else ('QR code' if qr else 'WireGuard configuration')
+    from panel_core.awg_telegram import config_protocol
+    protocol = config_protocol(config)
+    kind = ('کد QR '+protocol if qr else 'تنظیمات '+protocol) if fa else (protocol+' QR code' if qr else protocol+' configuration')
     name = escape(str(getattr(peer, 'name', None) or f'peer-{peer.id}')[:64], quote=False)
     iface = getattr(peer, 'iface', None)
     iface_name = escape(str(getattr(iface, 'name', None) or '—')[:64], quote=False)

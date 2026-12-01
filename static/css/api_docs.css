@@ -117,3 +117,11 @@ html[data-design][data-theme] body .api-docs #apiSearch::placeholder{color:var(-
 .api-docs .api-side-links a .api-nav-icon{flex:none}
 @media(max-width:1200px){.api-docs .api-side-links a .api-nav-text{flex:0 0 auto!important;white-space:nowrap!important}}
 @media(max-width:600px){.api-docs .api-download{max-width:100%;white-space:normal}.api-docs .api-start-grid{grid-template-columns:1fr!important}}
+
+html[data-design][data-theme] body .api-docs .quick-cards{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))!important;gap:10px!important;margin:10px 0 14px!important}
+html[data-design][data-theme] body .api-docs .quick-card{display:grid!important;grid-template-columns:30px minmax(0,1fr);align-content:start;align-items:center;gap:5px 9px;padding:12px!important;margin:0!important;min-width:0;min-height:0!important}
+html[data-design][data-theme] body .api-docs .quick-card .quick-icon{grid-column:1;grid-row:1;position:static!important;display:grid;place-items:center;background:color-mix(in srgb,var(--api-accent) 12%,transparent);border-radius:7px;width:30px!important;height:30px!important;color:var(--api-accent)!important}
+html[data-design][data-theme] body .api-docs .quick-card h3{grid-column:2;grid-row:1;margin:0!important;font-size:14px!important}
+html[data-design][data-theme] body .api-docs .quick-card p{grid-column:1/-1;margin:0!important;font-size:12px!important;line-height:1.5!important;overflow-wrap:anywhere}
+html[data-design][data-theme] body .api-docs .quick-card code{white-space:normal!important;overflow-wrap:anywhere}
+html[data-design][data-theme] body .api-docs .api-side-links a .api-nav-text{flex:1 1 0!important;white-space:normal!important;overflow-wrap:anywhere!important}

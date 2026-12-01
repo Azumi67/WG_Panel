@@ -83,7 +83,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta id="browser-theme-color" name="theme-color" content="#07111f">
-    <title>{{ portal_title or sub.name }} — WireGuard</title>
+    <title>{{ portal_title or sub.name }} — {{ 'WireGuard & AmneziaWG' if 'awg' in portal_protocols|default([]) and 'wg' in portal_protocols|default([]) else ('AmneziaWG' if 'awg' in portal_protocols|default([]) else 'WireGuard') }}</title>
     <script>
       (() => { const root = document.documentElement; const configured = root.dataset.defaultTheme || 'auto'; const preview = root.dataset.preview === 'true'; let theme; if (preview) { theme = configured === 'light' ? 'light' : configured === 'dark' ? 'dark' : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } else { try { const saved = localStorage.getItem('sub-theme'); theme = saved === 'light' || saved === 'dark' ? saved : (configured === 'light' || configured === 'dark' ? configured : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')); } catch (_) { theme = configured === 'light' ? 'light' : 'dark'; } } root.dataset.theme = theme; root.style.colorScheme = theme; const meta = document.getElementById('browser-theme-color'); if (meta) meta.content = theme === 'light' ? '#eef5fb' : '#07111f'; })();
     </script>
@@ -299,17 +299,24 @@
           </section>
           <section class="install-card surface" data-module-key="install">
             <div>
-              <h2><i class="fas fa-mobile-screen-button"></i> {{ ps.get('install_title','Install WireGuard') }}</h2>
-              <p>Open the official app, then scan QR or import a config.</p>
+              <h2><i class="fas fa-mobile-screen-button"></i> {{ 'Install compatible apps' if 'awg' in portal_protocols|default([]) and ps.get('install_title','Install WireGuard') == 'Install WireGuard' else ps.get('install_title','Install WireGuard') }}</h2>
+              <p>Open the matching protocol app, then scan QR or import a config.</p>
             </div>
-            <div class="client-links"><a href="https://www.wireguard.com/install/" target="_blank" rel="noopener"
+            <div class="client-links protocol-client-links">
+              {% if 'wg' in portal_protocols|default(['wg']) and ps.get('show_wg_apps',true) %}<div class="protocol-client-group">{% if 'awg' in portal_protocols|default([]) %}<b>WireGuard</b>{% endif %}<div class="client-links"><a href="https://www.wireguard.com/install/" target="_blank" rel="noopener"
                 title="Desktop"><i class="fas fa-desktop"></i></a><a
                 href="https://apps.apple.com/app/wireguard/id1441195209" target="_blank" rel="noopener"
                 title="iPhone / iPad"><i class="fab fa-apple"></i></a><a
                 href="https://play.google.com/store/apps/details?id=com.wireguard.android" target="_blank"
                 rel="noopener" title="Android"><i class="fab fa-android"></i></a><a
                 href="https://www.wireguard.com/install/" target="_blank" rel="noopener" title="All platforms"><i
-                  class="fas fa-arrow-up-right-from-square"></i></a></div>
+                  class="fas fa-arrow-up-right-from-square"></i></a></div></div>{% endif %}
+              {% if 'awg' in portal_protocols|default(['wg']) and (ps.get('show_awg_desktop',true) or ps.get('show_awg_mobile',true) or ps.get('show_amnezia_vpn',true)) %}<div class="protocol-client-group"><b>AmneziaWG</b><div class="client-links">
+              {% if ps.get('show_awg_desktop',true) %}<a href="https://github.com/amnezia-vpn/amneziawg-windows-client/releases/latest" target="_blank" rel="noopener" title="AmneziaWG Windows" aria-label="AmneziaWG Windows" class="awg-app-link"><i class="fas fa-desktop"></i><span>Windows</span></a>{% endif %}
+              {% if ps.get('show_awg_mobile',true) %}<a href="https://github.com/amnezia-vpn/amneziawg-android/releases/latest" target="_blank" rel="noopener" title="AmneziaWG Android" aria-label="AmneziaWG Android" class="awg-app-link"><i class="fab fa-android"></i><span>Android</span></a><a href="https://apps.apple.com/app/amneziawg/id6478942365" target="_blank" rel="noopener" title="AmneziaWG iOS / macOS" aria-label="AmneziaWG iOS / macOS" class="awg-app-link"><i class="fab fa-apple"></i><span>iOS / macOS</span></a>{% endif %}
+              {% if ps.get('show_amnezia_vpn',true) %}<a href="https://amnezia.org/downloads" target="_blank" rel="noopener" title="AmneziaVPN" aria-label="AmneziaVPN" class="awg-app-link"><i class="fas fa-shield-halved"></i><span data-app-name="vpn">AmneziaVPN</span></a>{% endif %}
+              </div></div>{% endif %}
+              </div>
           </section>
           <section class="configs surface" id="configs-section" data-module-key="configs">
             <div class="section-head">
@@ -353,11 +360,11 @@
         aria-label="Close QR"></button>
       <section class="qr-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-title">
         <header>
-          <div><span class="qr-icon"><i class="fas fa-qrcode"></i></span><span><b id="qr-title">WireGuard QR</b><small
-                id="qr-location">Scan with the WireGuard app</small></span></div><button data-close-qr
+          <div><span class="qr-icon"><i class="fas fa-qrcode"></i></span><span><b id="qr-title">VPN QR</b><small
+                id="qr-location">Scan with the matching VPN app</small></span></div><button data-close-qr
             aria-label="Close"><i class="fas fa-times"></i></button>
         </header>
-        <div class="qr-code-wrap"><img id="qr-image" alt="WireGuard QR code"></div>
+        <div class="qr-code-wrap"><img id="qr-image" alt="VPN QR code"></div>
         <footer><a class="qr-download" id="qr-download" href="#"><i class="fas fa-download"></i> Download
             config</a><button data-close-qr>Done</button></footer>
       </section>

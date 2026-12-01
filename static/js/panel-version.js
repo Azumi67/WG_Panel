@@ -31,8 +31,8 @@
       || ''
     );
 
-    const available = !!payload?.update_available;
-    const comparisonComplete = payload?.comparison_complete !== false
+    const available = payload?.release_verified === true && !!payload?.update_available;
+    const comparisonComplete = payload?.release_verified === true && payload?.comparison_complete !== false
       && payload?.update_reason !== 'check_incomplete';
 
     const currentRevision = shortRevision(
@@ -74,12 +74,12 @@
       }
 
       if (hintElement) {
-        hintElement.textContent = 'Could not verify GitHub main';
+        hintElement.textContent = 'Signed release unavailable';
       }
 
       if (card) {
         card.dataset.updateAvailable = '0';
-        card.dataset.target = 'main';
+        card.dataset.target = payload?.target || 'latest';
         card.dataset.latestRevision = latestRevision;
         card.setAttribute(
           'aria-label',
@@ -107,12 +107,12 @@
 
       if (card) {
         card.dataset.updateAvailable = '1';
-        card.dataset.target = 'main';
+        card.dataset.target = payload?.target || 'latest';
         card.dataset.latestRevision = latestRevision;
         card.setAttribute(
           'aria-label',
           latestRevision
-            ? `WG Panel update available, main revision ${latestRevision}`
+            ? `WG Panel update available, signed revision ${latestRevision}`
             : 'WG Panel update available'
         );
       }
@@ -132,12 +132,12 @@
     }
 
     if (hintElement) {
-      hintElement.textContent = 'Repository is current';
+      hintElement.textContent = 'Signed release is current';
     }
 
     if (card) {
       card.dataset.updateAvailable = '0';
-      card.dataset.target = 'main';
+      card.dataset.target = payload?.target || 'latest';
       card.dataset.latestRevision = latestRevision;
       card.setAttribute(
         'aria-label',
@@ -185,7 +185,7 @@
 
     if (hintElement) {
       hintElement.textContent = (
-        'Could not check GitHub main'
+        'Could not check signed releases'
       );
 
       hintElement.title = String(
@@ -198,7 +198,7 @@
 
   async function fetchJson(
     url,
-    timeoutMs = 12000,
+    timeoutMs = 40000,
   ) {
     const controller = new AbortController();
 
@@ -265,7 +265,7 @@
 
     if (hintElement) {
       hintElement.textContent = (
-        'Checking GitHub main…'
+        'Checking signed releases…'
       );
 
       hintElement.removeAttribute(
@@ -327,8 +327,8 @@
       || ''
     );
 
-    const available = !!payload?.update_available;
-    const comparisonComplete = payload?.comparison_complete !== false
+    const available = payload?.release_verified === true && !!payload?.update_available;
+    const comparisonComplete = payload?.release_verified === true && payload?.comparison_complete !== false
       && payload?.update_reason !== 'check_incomplete';
     const currentRevision = shortRevision(payload, 'current');
     const latestRevision = shortRevision(payload, 'latest');
@@ -366,14 +366,14 @@
     if (noteElement) {
       if (available) {
         noteElement.textContent = latestRevision
-          ? `New main revision · ${latestRevision}`
-          : 'New main revision available';
+          ? `New signed revision · ${latestRevision}`
+          : 'New signed revision available';
       } else if (!comparisonComplete) {
-        noteElement.textContent = 'Could not verify GitHub main';
+        noteElement.textContent = 'Signed release unavailable';
       } else {
         noteElement.textContent = currentRevision
-          ? `Main revision · ${currentRevision}`
-          : 'Repository is current';
+          ? `Signed revision · ${currentRevision}`
+          : 'Signed release is current';
       }
     }
 
@@ -382,7 +382,7 @@
     }
 
     card.dataset.updateAvailable = available ? '1' : '0';
-    card.dataset.target = 'main';
+    card.dataset.target = payload?.target || 'latest';
   }
 
   function renderDashboardFailure(error) {
@@ -403,7 +403,7 @@
     }
 
     if (noteElement) {
-      noteElement.textContent = 'Could not check GitHub main';
+      noteElement.textContent = 'Could not check signed releases';
       noteElement.title = String(
         error?.message
         || error
@@ -431,7 +431,7 @@
     }
 
     if (noteElement) {
-      noteElement.textContent = 'Checking GitHub main…';
+      noteElement.textContent = 'Checking signed releases…';
       noteElement.removeAttribute('title');
     }
 

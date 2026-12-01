@@ -118,6 +118,10 @@ def bind_shortlink_schema(_panel_context):
             statements.append('ALTER TABLE peer ADD COLUMN address_host VARCHAR(64)')
         if 'peer_endpoint' not in peer_cols:
             statements.append('ALTER TABLE peer ADD COLUMN peer_endpoint VARCHAR(128)')
+        if 'awg_client_options' not in peer_cols:
+            statements.append('ALTER TABLE peer ADD COLUMN awg_client_options TEXT')
+        if 'remote_counter_epoch' not in peer_cols:
+            statements.append('ALTER TABLE peer ADD COLUMN remote_counter_epoch VARCHAR(32)')
         if 'timer_started_at' not in peer_cols:
             statements.append('ALTER TABLE peer ADD COLUMN timer_started_at TIMESTAMP')
 
@@ -225,6 +229,8 @@ def bind_shortlink_schema(_panel_context):
             statements.append(
                 'ALTER TABLE interface_config ADD COLUMN endpoint_port INTEGER'
             )
+        if 'remote_awg' not in cols:
+            statements.append('ALTER TABLE interface_config ADD COLUMN remote_awg TEXT')
         if 'public_key' not in cols:
             statements.append(
                 'ALTER TABLE interface_config ADD COLUMN public_key VARCHAR(128)'

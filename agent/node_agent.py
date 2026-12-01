@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 if __package__:
+    from .protocols import capabilities as protocol_capabilities, managed_protocol
     from .node_values import (_first_cidr, _upsert_peer_block_text, _traffic_host_addresses, _traffic_normalize_domain, _traffic_resolve_domains, _traffic_parse_cidrs)
 else:
+    from protocols import capabilities as protocol_capabilities, managed_protocol
     from node_values import (_first_cidr, _upsert_peer_block_text, _traffic_host_addresses, _traffic_normalize_domain, _traffic_resolve_domains, _traffic_parse_cidrs)
 
 import os, json, subprocess, time, socket, ssl, sys, shutil, stat
@@ -29,6 +31,18 @@ API_KEY = os.environ.get('API_KEY','')
 WG_CONF_PATH = os.environ.get('WIREGUARD_CONF_PATH','/etc/wireguard')
 
 app = Flask(__name__)
+
+
+@app.after_request
+def private_node_response(response):
+    response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers.add('Vary', 'Authorization, X-API-KEY')
+    return response
 
 def require_api_key(f):
     @wraps(f)
@@ -443,6 +457,72 @@ def node_healthz():
     return jsonify(ok=True, wireguard=bool(shutil.which('wg'))), 200 if shutil.which('wg') else 503
 
 
+@app.get('/api/system/protocols')
+@require_api_key
+def node_protocol_status():
+    if str(_node_root()) not in sys.path:
+        sys.path.insert(0,str(_node_root()))
+    from agent.protocols import web_status
+    return jsonify(ok=True, **web_status()), 200, {'Cache-Control':'no-store'}
+
+
+@app.post('/api/system/protocols/prepare')
+@require_api_key
+def node_protocol_prepare():
+    if str(_node_root()) not in sys.path:
+        sys.path.insert(0,str(_node_root()))
+    from agent.protocols import enqueue, RELEASES
+    data = request.get_json(silent=True)
+    if (not isinstance(data,dict) or data.get('generation') not in tuple(RELEASES)
+            or data.get('action','prepare') not in ('prepare','verify','remove') or data.get('confirmed') is not True):
+        return jsonify(ok=False,message='Select a supported generation and confirm the operation.'),400
+    try:
+        result = enqueue(data['generation'],node=True,verify=data.get('action')=='verify',remove=data.get('action')=='remove')
+    except (RuntimeError,ValueError,OSError) as exc:
+        return jsonify(ok=False,message=str(exc) if isinstance(exc,(RuntimeError,ValueError)) else 'Node operation unavailable. Check the Node journal.'),409
+    return jsonify(ok=True,**result),202
+
+
+@app.route('/api/system/awg-interfaces', methods=['GET','POST'])
+@require_api_key
+def node_awg_interfaces():
+    if str(_node_root()) not in sys.path:
+        sys.path.insert(0,str(_node_root()))
+    from agent.awg_interfaces import status, mutate, service_journal
+    try:
+        if request.method == 'GET':
+            name = request.args.get('journal')
+            result = service_journal(name) if name is not None else status()
+        else:
+            data = request.get_json(silent=True)
+            if not isinstance(data,dict) or data.get('confirmed') is not True:
+                return jsonify(ok=False,message='Confirm the interface operation.'),400
+            result = mutate(data,node=True)
+        return jsonify(dict(result,ok=True)),200,{'Cache-Control':'no-store'}
+    except ValueError as exc:
+        return jsonify(ok=False,message=str(exc)),400
+    except (RuntimeError,OSError,subprocess.SubprocessError) as exc:
+        return jsonify(ok=False,message=str(exc) if isinstance(exc,RuntimeError) else 'Interface operation unavailable. Check the Node journal.'),409
+
+
+@app.route('/api/system/awg-customers', methods=['GET','POST'])
+@require_api_key
+def node_awg_customers():
+    if str(_node_root()) not in sys.path:
+        sys.path.insert(0,str(_node_root()))
+    from agent import awg_customers as lifecycle
+    if request.method == 'GET':
+        return jsonify(ok=True, capability=lifecycle.CAPABILITY, pilot_enabled=lifecycle.enabled(), customer_catalog=False, controller_capability="awg-controller-bridge-v1", mutation_receipts="awg-mutation-receipt-v1", quota_reservations="awg-fixed-reservations-v1"),200,{'Cache-Control':'no-store'}
+    try:
+        return jsonify(lifecycle.dispatch(request.get_json(silent=True), _node_ops_locked)),200,{'Cache-Control':'no-store'}
+    except LookupError:
+        return jsonify(ok=False,error='peer_not_found'),404
+    except ValueError as exc:
+        return jsonify(ok=False,error='invalid_awg_request',detail=str(exc)),400
+    except (OSError,RuntimeError,subprocess.SubprocessError) as exc:
+        return jsonify(ok=False,error='awg_state_unavailable',detail=str(exc) if isinstance(exc,RuntimeError) else 'AWG state unavailable. Check node journal.'),409
+
+
 @app.route('/api/health')
 @require_api_key
 def health():
@@ -523,6 +603,7 @@ def health():
         version=NODE_AGENT_VERSION,
         capabilities={"peer_update": True, "peer_enable": True, "peer_pause": True,
                       "usage_snapshot": True, "reseller_policy": "central-panel"},
+        protocols=protocol_capabilities(),
         interfaces=interface_states,
     )
 
@@ -1430,6 +1511,18 @@ def node_backup_wg():
             except Exception:
                 has_env = False
 
+        # AWG files are collected under the same node maintenance lock as lifecycle mutations.
+        if str(_node_root()) not in sys.path:
+            sys.path.insert(0, str(_node_root()))
+        from scripts.deployment import deployment_lock
+        from agent import protocols
+        from panel_core import node_awg_backup
+        try:
+            with deployment_lock(protocols.PANEL_ROOT), _node_ops_locked():
+                node_awg_backup.collect(z)
+        except (OSError, ValueError, RuntimeError, TimeoutError):
+            return jsonify(ok=False, error='node_awg_backup_unavailable'), 409
+
         z.writestr('meta/node.json', json.dumps({
             'ok': True,
             'host': socket.gethostname(),
@@ -1439,6 +1532,9 @@ def node_backup_wg():
             'env_file': bool(has_env),
         }, indent=2))
 
+    from panel_core.backup_integrity import add_integrity
+    with zipfile.ZipFile(mem, 'a', zipfile.ZIP_DEFLATED) as z:
+        add_integrity(z)
     mem.seek(0)
 
     ts = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
@@ -2443,6 +2539,10 @@ def _write_interface_conf(
 @_creation_lock
 def create_interface():
     j = request.get_json(silent=True) or {}
+    if not isinstance(j, dict):
+        return jsonify(ok=False, error='invalid_payload'), 400
+    if not managed_protocol(j.get('protocol')):
+        return jsonify(ok=False, error='protocol_not_available', detail='This release manages WireGuard only.'), 409
 
     try:
         name = _safe_iface_name(
@@ -2854,6 +2954,9 @@ def peers():
         os.environ.get('WG_ONLINE_PROBE_FIRST', '1')
     ).lower() not in ('0', 'false', 'no', 'off')
 
+    if request.args.get('accounting') == '1':
+        probe_first = False
+
     handshake_fallback = str(
         os.environ.get('WG_ONLINE_HANDSHAKE_FALLBACK', '0')
     ).lower() in ('1', 'true', 'yes', 'on')
@@ -2932,6 +3035,8 @@ def peers():
                 'endpoint': endpoint,
                 'endpoint_host': endpoint_host,
 
+                'rx_bytes': rx_bytes,
+                'tx_bytes': tx_bytes,
                 'rx_mib': round(rx_bytes / 1048576.0, 2),
                 'tx_mib': round(tx_bytes / 1048576.0, 2),
                 'latest_handshake': hs,
@@ -3117,99 +3222,11 @@ def _node_update_source() -> dict:
 
 
 def _node_latest_version():
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "WG-Panel-Node",
-        "Cache-Control": "no-cache",
-    }
-
-    commit_sha = ""
-    commit_url = ""
-    commit_date = ""
-    remote_version = None
-
-    try:
-        response = requests.get(
-            (
-                f"https://api.github.com/repos/"
-                f"{NODE_REPO}/commits/main"
-            ),
-            headers=headers,
-            timeout=8,
-        )
-
-        response.raise_for_status()
-
-        payload = response.json() or {}
-
-        commit_sha = str(
-            payload.get("sha")
-            or ""
-        ).strip()
-
-        commit_url = str(
-            payload.get("html_url")
-            or f"https://github.com/{NODE_REPO}"
-        ).strip()
-
-        commit = payload.get("commit") or {}
-        author = commit.get("author") or {}
-
-        commit_date = str(
-            author.get("date")
-            or ""
-        ).strip()
-
-    except Exception as exc:
-        app.logger.warning(
-            "Could not read GitHub main commit: %s",
-            exc,
-        )
-
-    try:
-        response = requests.get(
-            (
-                f"https://raw.githubusercontent.com/"
-                f"{NODE_REPO}/main/VERSION"
-            ),
-            headers=headers,
-            timeout=6,
-        )
-
-        if response.ok:
-            candidate = (
-                response.text
-                .strip()
-                .lstrip("vV")
-            )
-
-            if re.fullmatch(
-                r"\d+(?:\.\d+){0,3}"
-                r"(?:[-+][0-9A-Za-z.-]+)?",
-                candidate,
-            ):
-                remote_version = candidate
-
-    except Exception:
-        pass
-
-    return {
-        "version": remote_version,
-        "target": "main",
-        "source": "main",
-
-        "revision": commit_sha,
-        "revision_short": (
-            commit_sha[:8]
-        ),
-
-        "url": (
-            commit_url
-            or f"https://github.com/{NODE_REPO}"
-        ),
-
-        "commit_date": commit_date,
-    }
+    root = _node_root()
+    if str(root) not in sys.path:
+        sys.path.insert(0,str(root))
+    from scripts.signed_release import latest_metadata
+    return latest_metadata(root, NODE_REPO)
 
 
 @app.get("/api/system/version")
@@ -3293,9 +3310,11 @@ def node_system_version():
 
         repo=NODE_REPO,
 
-        target="main",
-        source="main",
-        update_source="main",
+        target=remote.get("target") or "latest",
+        source="signed-release",
+        update_source="signed-release",
+        release_verified=remote.get("release_verified") is True,
+        detail=remote.get("detail"),
 
         current_revision=(
             installed_revision
@@ -3350,9 +3369,18 @@ def node_system_update_start():
     if str(os.getenv('DOCKER_MODE','')).lower() in ('1','true','yes','on') or not shutil.which('systemd-run'):
         return jsonify(ok=False,error='manual_deployment_required',detail='Rebuild containers or use independent systemd maintenance.'),409
 
-    target = "main"
-
     root = _node_root()
+    if str(root) not in sys.path:
+        sys.path.insert(0,str(root))
+    from scripts.signed_release import load_trust_key
+    try:
+        load_trust_key()
+    except (OSError, RuntimeError):
+        return jsonify(ok=False,error='release_trust_unavailable',detail='Install the verified release public key on this node.'),409
+    data = request.get_json(silent=True) or {}
+    target = data.get('target','latest') if isinstance(data,dict) else None
+    if not isinstance(target,str) or not re.fullmatch(r'latest|v\d{1,9}\.\d{1,9}\.\d{1,9}',target):
+        return jsonify(ok=False,error='invalid_signed_release_target'),400
 
     helper = (
         root
@@ -5299,9 +5327,24 @@ def agent_iface_logs(name):
     else:
         since_flag = '--since "2 days ago"'
 
+    try:
+        name = _safe_iface_name(name)
+    except ValueError:
+        return jsonify(ok=False,error='invalid_iface'),400
     unit = f'wg-quick@{name}.service'
-    text = _run(f'journalctl -u {unit} -n 300 --no-pager {since_flag}')
-    if not text.strip():
+    if re.fullmatch(r'awg[a-z0-9_-]{1,11}',name):
+        if str(_node_root()) not in sys.path:
+            sys.path.insert(0,str(_node_root()))
+        from agent import protocols, awg_interfaces
+        if (protocols.ROOT/'interfaces'/name/'config.json').is_file():
+            try:
+                record=awg_interfaces.read_record(name)
+                awg_interfaces.service_owned(record)
+                unit=awg_interfaces.unit(name)
+            except (OSError,RuntimeError,ValueError,subprocess.SubprocessError):
+                return jsonify(ok=False,error='awg_service_unavailable'),409
+    text = _run(f'journalctl -u {unit} -n 300 --no-pager --output=short-iso {since_flag}')
+    if not text.strip() and not unit.startswith('wgpanel-awg-'):
         text = _run(f'journalctl -k -n 300 --no-pager {since_flag}')
         text = '\n'.join(
             ln for ln in text.splitlines()
@@ -5313,10 +5356,9 @@ def agent_iface_logs(name):
         s = ln.strip()
         if not s:
             continue
-        try:
-            ts = datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z'
-        except Exception:
-            ts = ''
+        ts = ''
+        if len(s)>20 and s[4:5]=='-' and s[10:11]=='T':
+            ts, _, s = s.partition(' ')
         logs.append({'ts': ts, 'level': 'info', 'text': s})
 
     return jsonify({'logs': logs})

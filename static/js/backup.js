@@ -40,6 +40,38 @@
     error: (m) => window.toastError ? window.toastError(m) : fallbackToast(m, "error"),
   };
 
+  const encryptionForm = $("#backup-encryption-form");
+  encryptionForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const save = $("#backup-encryption-save");
+    const result = $("#backup-encryption-result");
+    if (save.disabled) return;
+    const password = $("#backup-encryption-password").value;
+    const confirmation = $("#backup-encryption-confirm").value;
+    const current = $("#backup-encryption-current").value;
+    if (password !== confirmation) { result.textContent = "Backup passwords do not match."; return; }
+    if (location.protocol !== "https:") { result.textContent = "Use HTTPS to configure backup encryption."; return; }
+    save.disabled = true;
+    result.textContent = "Saving encryption settings…";
+    try {
+      const headers = csrfHeaders(true);
+      delete headers.Authorization;
+      delete headers["X-API-KEY"];
+      const response = await fetch("/api/backup/encryption/setup", {method:"POST", headers, body:JSON.stringify({password, confirmation, current}), cache:"no-store", credentials:"same-origin"});
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.message || "Could not enable encryption.");
+      $("#backup-encryption-message").textContent = "Encrypted exports enabled (AES-256-GCM). Keep the backup password separately. Older archives may be unencrypted.";
+      $(".backup-shell").dataset.backupEncryption = "enabled";
+      $("#backup-encryption-setup").hidden = true;
+      toast.success("Backup encryption enabled.");
+    } catch (error) {
+      result.textContent = error.message || "Could not enable encryption. Try again.";
+    } finally {
+      encryptionForm.reset();
+      save.disabled = false;
+    }
+  });
+
   const pillStatus = $("#status-pill");
   const pillNext = $("#next-run-pill") || $("#next-pill");
   const pillFull = $("#full-last");
@@ -114,6 +146,8 @@
 
   let lastSchedule = null;
   let lastInspect = null;
+  let telegramRestoreFile = null;
+  let importingTelegram = false;
   let cachedInstallCommand = "";
   const autoInspectCache = new Map();
   let activeAutoInspectFilename = "";
@@ -297,12 +331,15 @@
     const hasNodeEnv = !!(j.has_node_env || contains.remote_node_env || counts.node_env_files);
     const nodeEnvNodes = counts.node_env_nodes || Object.keys(j.node_env_nodes || {}).length || 0;
     const html = [
+      ...(j.backup_encryption ? [card("Encryption", j.backup_encryption === "aes-256-gcm" ? "Authenticated" : "Unencrypted", j.backup_encryption === "aes-256-gcm" ? "AES-256-GCM · password verified" : "Store this legacy archive securely", j.backup_encryption === "aes-256-gcm" ? "ok" : "warn", "fa-lock")] : []),
       card("Archive integrity", j.integrity === "sha256-checked" ? "SHA-256 checked" : j.integrity === "legacy-crc-checked" ? "Legacy ZIP checked" : "Not verified", "Checksums detect corruption, not authenticity", j.integrity ? "ok" : "warn", "fa-shield-halved"),
       card("Backup type", (j.kind || "unknown").toUpperCase(), j.created ? `Created ${j.created}` : "Detected from ZIP", j.kind === "unknown" ? "warn" : "ok", "fa-file-zipper"),
       card("Database", j.has_db || contains.database ? "Included" : "Missing", `${counts.db_files || 0} DB file(s)`, j.has_db || contains.database ? "ok" : "bad", "fa-database"),
       card("Settings", j.has_settings || contains.settings ? "Included" : "Missing", `${counts.instance_files || 0} setting file(s)`, j.has_settings || contains.settings ? "ok" : "warn", "fa-sliders"),
       card("Panel .env", hasPanelEnv ? "Included" : "Missing", hasPanelEnv ? "Panel secrets/migration key included" : "FERNET/API secrets not detected", hasPanelEnv ? "ok" : "warn", "fa-key"),
       card("WireGuard", hasLocal ? "Local configs" : "No local configs", `${counts.local_wg_files || 0} local file(s)`, hasLocal ? "ok" : "warn", "fa-network-wired"),
+      card("AmneziaWG", j.has_awg ? "Local configs" : "No local configs", `${(j.awg_interfaces || []).length} managed interface(s)`, j.has_awg ? "ok" : "warn", "fa-shield-halved"),
+      card("Node AWG", j.has_node_awg ? "Included" : "Not detected", `${(j.node_awg_interfaces || []).reduce((n,r)=>n+r.managed.length+r.test.length,0)} interface(s) · offline review only`, j.has_node_awg ? "warn" : "muted", "fa-shield-halved"),
       card("Node configs", hasNode ? "Node configs" : "No node configs", `${counts.node_wg_files || 0} file(s) · ${counts.node_wg_nodes || 0} node(s)`, hasNode ? "ok" : "warn", "fa-server"),
       card("Node .env", hasNodeEnv ? "Included" : "Missing", `${counts.node_env_files || 0} env file(s) · ${nodeEnvNodes} node(s)`, hasNodeEnv ? "ok" : "warn", "fa-shield-halved"),
       card("Short links", contains.short_links ? "Included" : "Not detected", "Public user links/settings", contains.short_links ? "ok" : "warn", "fa-link"),
@@ -573,7 +610,12 @@
         }
       }
       downloadBlob(blob, filename);
-      toast.success(`${kind === "full" ? "Full" : kind === "db" ? "Database" : "Settings"} backup downloaded.`);
+      const telegramResult = resp.headers.get("X-Backup-Telegram-Sent");
+      if (kind === "full" && optTG?.checked && telegramResult !== "1") {
+        toast.warn("Backup downloaded, but Telegram delivery was not confirmed.");
+      } else {
+        toast.success(`${kind === "full" ? "Full" : kind === "db" ? "Database" : "Settings"} backup downloaded.`);
+      }
       setTimeout(loadAll, 1200);
     } catch (e) {
       console.error(e);
@@ -815,6 +857,8 @@
           hasLocal ? "ok" : "warn",
           "fa-network-wired"
         ),
+        card("Node AWG", result?.has_node_awg ? "Included" : "Not detected", `${(result?.node_awg_interfaces || []).reduce((n,r)=>n+r.managed.length+r.test.length,0)} interface(s) · offline review only`, result?.has_node_awg ? "warn" : "muted", "fa-shield-halved"),
+        card("Local AWG", result?.has_awg ? "Included" : "Missing", `${(result?.awg_interfaces || []).length} interface(s)`, result?.has_awg ? "ok" : "warn", "fa-shield-halved"),
         card(
           "Node WG",
           hasNode ? "Included" : "Missing",
@@ -1300,7 +1344,7 @@
     if (useLoader) {
       updateRunLoader(
         "Creating complete backup",
-        "Collecting database, panel settings, local WireGuard configs, and reachable node configs."
+        "Collecting database, panel settings, local WG/AWG configs, and reachable node configs."
       );
     }
 
@@ -1495,7 +1539,7 @@
       <div class="bk-result-card ${j.ok ? "ok" : "bad"}">
         <strong>${safe(j.message || (j.ok ? "Restore completed." : "Restore failed."))}</strong>
         <div class="bk-small bk-muted" style="margin-top:6px">
-          DB: ${r.db ? "yes" : "no"} · Settings: ${r.settings ? "yes" : "no"} · Local WG: ${r.wg ? "yes" : "no"} · Node WG: ${r.node_wg ? "yes" : "no"}
+          DB: ${r.db ? "yes" : "no"} · Settings: ${r.settings ? "yes" : "no"} · Local network: ${r.wg ? "yes" : "no"} · AWG: ${r.awg ? "yes" : "no"} · Node WG: ${r.node_wg ? "yes" : "no"}
         </div>
         ${warnings.length ? `<div class="bk-small" style="margin-top:8px;color:#92400e">${warnings.map(safe).join("<br>")}</div>` : ""}
       </div>`;
@@ -1513,22 +1557,22 @@
   function updateRestoreScope(kind = effectiveRestoreKind(), inspected = lastInspect) {
     const managed = postgresBackend && kind !== "settings";
     const dbOnly = kind === "db";
-    const localRecovery = kind === "full" && !!(inspected?.has_wg || inspected?.contains?.local_wireguard_conf) && !(inspected?.has_node_wg || inspected?.contains?.remote_node_wireguard_conf);
+    const localRecovery = kind === "full" && !!(inspected?.has_wg || inspected?.has_awg || inspected?.contains?.local_wireguard_conf) && !(inspected?.has_node_wg || inspected?.has_node_awg || inspected?.contains?.remote_node_wireguard_conf);
     if (managed) {
       const keep = serverModeInputs.find(input => input.value === "keep");
       if (keep) keep.checked = true;
     }
     serverModeInputs.forEach(input => { input.disabled = managed && input.value !== "keep"; });
     if (restoreWGBox) {
-      restoreWGBox.disabled = dbOnly || (managed && !localRecovery);
+      restoreWGBox.disabled = dbOnly || !!inspected?.has_node_awg || (managed && !localRecovery);
       if (restoreWGBox.disabled) restoreWGBox.checked = false;
     }
     const title = $("#restore-scope-title");
     const text = $("#restore-scope-text");
     const help = $("#restore-wg-help");
     if (title) title.textContent = managed ? "Managed database restore" : kind === "settings" ? "Settings restore" : "Database restore scope";
-    if (text) text.textContent = managed ? "Replaces all database records, including reseller accounts and purchases. Current server settings are kept. Full restore can recover compatible local WireGuard configs after PostgreSQL. Recovery copies are automatic." : kind === "settings" ? "Restores panel files without replacing database records. Network files are optional and can affect active access." : "Database restores replace all customer and reseller records, not individual accounts. Review the archive and keep a recovery copy.";
-    if (help) help.textContent = managed ? (dbOnly ? "Database-only restore keeps network files unchanged." : localRecovery ? "Optional: restore local WireGuard files after PostgreSQL verification, before services restart." : "Select a Full backup containing local WireGuard configs and no remote node configs.") : dbOnly ? "Database-only restore does not replace WireGuard files." : "Optional. Use matching trusted configs and review active interfaces before applying changes.";
+    if (text) text.textContent = managed ? "Replaces all database records, including reseller accounts and purchases. Current server settings are kept. Full restore can recover compatible local WG/AWG configs after PostgreSQL. Stop AWG interfaces first; keep their records and matching runtime. Recovery copies are automatic." : kind === "settings" ? "Restores panel files without replacing database records. Network files are optional and can affect active access." : "Database restores replace all customer and reseller records, not individual accounts. Review the archive and keep a recovery copy.";
+    if (help) help.textContent = managed ? (dbOnly ? "Database-only restore keeps network files unchanged." : localRecovery ? "Optional: recover compatible local WG/AWG files after PostgreSQL verification. Stop AWG interfaces first; they stay stopped." : "Select a Full backup containing local WG/AWG configs and no remote node configs.") : dbOnly ? "Database-only restore does not replace WireGuard files." : "Optional. Use matching trusted configs and review active interfaces before applying changes.";
     updateServerModeUI();
   }
   let maintenanceReference = "";
@@ -1544,7 +1588,7 @@
   const progressLogin = $("#bk-restore-progress-login");
   const progressRetry = $("#bk-restore-progress-retry");
   const terminalRestoreStates = new Set(["completed", "failed", "review"]);
-  const restoreStageNames = {uploading:"Submitting backup",queued:"Queued",validating:"Validating backup",staging:"Staging PostgreSQL",aligning:"Aligning database schema",stopping:"Stopping services",backup:"Creating recovery backup",wireguard:"Restoring WireGuard",cutover:"Activating database",restarting:"Restarting services",completed:"Completed",failed:"Restore stopped",review:"Review required",reconnecting:"Reconnecting",signin:"Sign-in required",unavailable:"Status unavailable"};
+  const restoreStageNames = {uploading:"Submitting backup",queued:"Queued",validating:"Validating backup",staging:"Staging PostgreSQL",aligning:"Aligning database schema",stopping:"Stopping services",backup:"Creating recovery backup",wireguard:"Restoring network configs",cutover:"Activating database",restarting:"Restarting services",completed:"Completed",failed:"Restore stopped",review:"Review required",reconnecting:"Reconnecting",signin:"Sign-in required",unavailable:"Status unavailable"};
 
   function openRestoreProgress() {
     if (progressDialog && !progressDialog.open) progressDialog.showModal();
@@ -1690,6 +1734,19 @@
   function displayMaintenance(message, reference, state = "reconnecting", open = false) {
     updateRestoreProgress(message, reference, state, open);
     if (!maintenanceBox) return;
+    const historyResult = $("#bk-history-result"), historyEmpty = $("#bk-history-empty");
+    if (terminalRestoreStates.has(state) && historyResult) {
+      historyResult.hidden = false;
+      if (historyEmpty) historyEmpty.hidden = true;
+      historyResult.innerHTML = `<div class="bk-result-card ${state === "completed" ? "ok" : "bad"}"><div class="bk-maintenance-summary"><div><strong>${safe(restoreStageNames[state] || state)}</strong><div class="bk-small bk-muted">${safe(message)}</div></div><button type="button" class="bk-btn" data-history-details>View operation log</button></div></div>`;
+      historyResult.querySelector('[data-history-details]')?.addEventListener('click',async()=>{if(maintenanceReference)return;try{const r=await fetch('/api/backup/status?restore='+encodeURIComponent(reference),{credentials:'same-origin',cache:'no-store'});const detail=await r.json();if(!r.ok||!detail.ok||detail.reference!==reference)throw Error('History unavailable');rememberOperation(detail);updateRestoreProgress(detail.message,reference,detail.state,true);showActivity(true);}catch(_){toast.warn('Could not load restore history.');}});
+    }
+    if (state === "completed") {
+      maintenanceBox.hidden = true;
+      maintenanceBox.classList.remove("show");
+      maintenanceBox.replaceChildren();
+      return;
+    }
     maintenanceBox.hidden = false;
     maintenanceBox.classList.add("show");
     const recovery = state === "review" || state === "failed";
@@ -1755,6 +1812,9 @@
 
   function trackMaintenance(result) {
     maintenanceReference = result.reference;
+    const historyResult = $("#bk-history-result"), historyEmpty = $("#bk-history-empty");
+    if(historyResult) historyResult.hidden = true;
+    if(historyEmpty) {historyEmpty.hidden = false;historyEmpty.textContent = "Restore in progress. The result will appear here.";}
     disconnectedSince = 0;
     try { localStorage.setItem(restoreStorageKey, result.reference); localStorage.setItem('wg_backup_tab', 'restore'); } catch (_) {}
     rememberOperation(result);
@@ -1791,7 +1851,7 @@
                 <li>Current data is retained in a recovery database and dump.</li>
                 <li>Administrator and reseller sessions will expire after restart.</li>
                 <li>Supported profiles, templates and endpoint settings are included in Full restore.</li>
-                ${withWireguard ? "<li>After PostgreSQL verification, saved local WireGuard configurations and peer keys are recovered before services restart. Customers present in the backup keep their saved connection details if the server identity and configuration remain compatible.</li>" : ""}
+                ${withWireguard ? "<li>After PostgreSQL verification, compatible local WG/AWG configurations and peer keys are recovered (AWG interfaces must be stopped) before services restart. Customers present in the backup keep their saved connection details if the server identity and configuration remain compatible.</li>" : ""}
               </ul>
             </div>
             <div class="bk-restore-info-card warn">
@@ -1914,10 +1974,10 @@
       const url = firstNodeId ? `/api/backup/node-agent/install-command?node_id=${encodeURIComponent(firstNodeId)}` : "/api/backup/node-agent/install-command";
       const r = await fetch(url, { headers: csrfHeaders() });
       const j = await r.json().catch(() => ({}));
-      cachedInstallCommand = [j.command, j.next_command ? `\n# Then open the node menu:\n${j.next_command}` : ""].filter(Boolean).join("\n");
+      if (r.ok && j.ok === true && j.command === "sudo bash ./agent/node.sh --archive ./wgpanel-release.zip") cachedInstallCommand = j.command;
     } catch {}
     if (!cachedInstallCommand) {
-      cachedInstallCommand = `sudo bash -c 'command -v curl >/dev/null 2>&1 || (apt-get update -y && apt-get install -y curl ca-certificates); bash -c "$(curl -fsSL https://raw.githubusercontent.com/Azumi67/WG_Panel/refs/heads/main/agent/node.sh)"'\n\n# Then open the node menu:\nnode`;
+      cachedInstallCommand = "sudo bash ./agent/node.sh --archive ./wgpanel-release.zip";
     }
     return cachedInstallCommand;
   }
@@ -1968,8 +2028,57 @@
     }
   });
 
+  async function importTelegramArchive() {
+    const field = $("#telegram-restore-reference");
+    const button = $("#telegram-restore-load");
+    const reference = field?.value.trim() || "";
+    if (!/^[a-f0-9]{48}$/.test(reference)) return toast.error("Enter the one-time reference from Telegram.");
+    if (importingTelegram || maintenanceReference || restoreBtn?.disabled) return;
+    importingTelegram = true;
+    setBusy(button, true, "Loading backup");
+    if (restoreFile) restoreFile.disabled = true;
+    if (restoreTrigger) restoreTrigger.disabled = true;
+    if (restoreBtn) restoreBtn.disabled = true;
+    try {
+      const response = await fetch("/api/backup/telegram-archive", {
+        method: "POST", headers: csrfHeaders(true), credentials: "same-origin", cache: "no-store",
+        body: JSON.stringify({reference})
+      });
+      if (response.redirected || response.status === 401 || response.status === 403) throw new Error("Sign in as the panel administrator and open the reference again.");
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.message || "Could not open Telegram backup.");
+      }
+      const blob = await response.blob();
+      if (!blob.size || !response.headers.get("content-type")?.includes("application/zip")) throw new Error("The server did not return a backup ZIP.");
+      telegramRestoreFile = new File([blob], "telegram-backup.zip", {type:"application/zip"});
+      if (restoreFile) restoreFile.value = "";
+      if (field) field.value = "";
+      lastInspect = null;
+      updateRestoreScope();
+      if (restoreName) restoreName.textContent = telegramRestoreFile.name;
+      if (restoreHint) restoreHint.textContent = "Inspecting Telegram backup…";
+      await inspectSelectedBackup(telegramRestoreFile);
+      if (lastInspect?.ok && restoreHint) restoreHint.textContent = "Backup inspected. Review the summary, then restore.";
+      if (lastInspect?.ok) {
+        const panel = $("#telegram-restore-import");
+        if (panel) panel.open = false;
+      }
+    } catch (error) {
+      toast.error(error.message || "Could not open Telegram backup.");
+    } finally {
+      importingTelegram = false;
+      setBusy(button, false);
+      if (restoreFile) restoreFile.disabled = false;
+      if (restoreTrigger) restoreTrigger.disabled = false;
+      if (restoreBtn) restoreBtn.disabled = Boolean(maintenanceReference);
+    }
+  }
+
+  $("#telegram-restore-load")?.addEventListener("click", importTelegramArchive);
   restoreTrigger?.addEventListener("click", () => restoreFile?.click());
   restoreFile?.addEventListener("change", async () => {
+    telegramRestoreFile = null;
     const file = restoreFile.files && restoreFile.files[0];
     if (!file) {
       if (restoreName) restoreName.textContent = "No file chosen";
@@ -1987,7 +2096,8 @@
   });
 
   restoreBtn?.addEventListener("click", async () => {
-    const file = restoreFile?.files && restoreFile.files[0];
+    if (importingTelegram) return;
+    const file = telegramRestoreFile || (restoreFile?.files && restoreFile.files[0]);
     if (!file) return toast.error("Choose a backup .zip file first.");
     if(!lastInspect?.ok) return toast.error("Inspect a valid backup before restoring.");
     const kind = effectiveRestoreKind();
@@ -2065,6 +2175,19 @@
   syncPanelTimezone().finally(loadAll);
 
 
+  let historyReadSequence = 0;
+  async function loadRestoreHistory(){
+    const list = $("#bk-history-list"); if(!list || !postgresBackend)return;
+    const seq=++historyReadSequence;
+    try {const response=await fetch('/api/backup/status?restore=history',{credentials:'same-origin',cache:'no-store'});const result=await response.json();if(seq!==historyReadSequence)return;
+      if(!response.ok||!result.ok||!Array.isArray(result.history))return;
+      list.replaceChildren();
+      if(result.history.length){const latest=$("#bk-history-result"),empty=$("#bk-history-empty");if(latest)latest.hidden=true;if(empty)empty.hidden=true;}
+      for(const item of result.history){if(!/^[0-9a-f]{32}$/.test(item.reference||''))continue;
+        const row=document.createElement('div');row.className='bk-history-row';const content=document.createElement('div');const heading=document.createElement('strong');heading.textContent=restoreStageNames[item.state]||item.state||'Restore';const message=document.createElement('div');message.className='bk-muted bk-small';message.textContent=(item.updated_at?fmtEpoch(item.updated_at)+' · ':'')+(item.message||'');content.append(heading,message);
+        const button=document.createElement('button');button.type='button';button.className='bk-btn';button.textContent='View log';button.addEventListener('click',async()=>{if(maintenanceReference||progressDialog?.dataset.state==='uploading'){toast.warn('Wait until the active restore is resolved.');return;}const read=++historyReadSequence;button.disabled=true;try{const r=await fetch('/api/backup/status?restore='+encodeURIComponent(item.reference),{credentials:'same-origin',cache:'no-store'});const detail=await r.json();if(read!==historyReadSequence||maintenanceReference)return;if(!r.ok||!detail.ok||detail.reference!==item.reference)throw Error('Restore history unavailable');rememberOperation(detail);updateRestoreProgress(detail.message,detail.reference,detail.state,true);showActivity(true);}catch(_){toast.warn('Could not load restore history.');}finally{button.disabled=false;}});row.append(content,button);list.append(row);}
+    }catch(_){}
+  }
   function initBackupTabs(){
     const tabs = Array.from(document.querySelectorAll('[data-bk-tab]'));
     const panels = Array.from(document.querySelectorAll('[data-bk-panel]'));
@@ -2073,6 +2196,7 @@
       tabs.forEach(t => t.classList.toggle('active', t.dataset.bkTab === name));
       panels.forEach(p => p.classList.toggle('active', p.dataset.bkPanel === name));
       try { localStorage.setItem('wg_backup_tab', name); } catch(_) {}
+      if(name==='history')loadRestoreHistory();
     }
     tabs.forEach(t => t.addEventListener('click', () => activate(t.dataset.bkTab)));
     let saved = 'backup';
@@ -2081,6 +2205,16 @@
     activate(saved);
   }
   initBackupTabs();
+  const telegramLink = location.hash.match(/^#telegram-restore=([a-f0-9]{48})$/);
+  if (telegramLink) {
+    history.replaceState(null, "", location.pathname + location.search);
+    $('[data-bk-tab="restore"]')?.click();
+    const field = $("#telegram-restore-reference");
+    const panel = $("#telegram-restore-import");
+    if (field) field.value = telegramLink[1];
+    if (panel) panel.open = true;
+  }
+
   if (postgresBackend) {
     try {
       const reference = localStorage.getItem(restoreStorageKey) || "";

@@ -14,7 +14,7 @@
         <span class="nodes-kicker">FLEET / NODE MANAGEMENT</span>
         <h1>Infrastructure</h1>
         <p>
-          Manage remote WireGuard agents, availability, peer load, and interface
+          Manage remote WireGuard and AmneziaWG agents, availability, peer load, and interface
           state from one workspace.
         </p>
       </div>
@@ -31,6 +31,7 @@
       >
         <i class="fas fa-rotate-right"></i><span>Refresh</span>
       </button>
+      <button type="button" class="nodes-btn nodes-btn--quiet" data-open-updates><i class="fas fa-rotate"></i><span>Updates</span></button>
       <button
         id="open-node-modal"
         class="nodes-btn nodes-btn--primary"
@@ -349,5 +350,5 @@
     };
   })();
 </script>
-<script defer src="{{ url_for('static', filename='js/nodes.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/nodes.js', ui='protocolinventory1') }}"></script>
 {% endblock %}

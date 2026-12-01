@@ -88,8 +88,11 @@ def handle(update):
     def summary(spec):
         price = escape(str(spec['price']) + ' ' + str(spec['currency']))
         days, traffic, peers, subs = (int(spec[k]) for k in ('days', 'traffic_gib', 'peers', 'subscriptions'))
+        from panel_core.awg_telegram import plan_protocols
+        protocols = plan_protocols(spec)
+        protocol_line = ('\n'+tr('Protocols: ', 'پروتکل‌ها: ')+' / '.join(protocols)) if protocols else ''
         return tr(f'<b>{price}</b>   ·   {days} days\n{traffic:,} GiB   ·   {peers:,} peers   ·   {subs:,} subscriptions',
-                  f'مبلغ: <b>{escape(persian_price(spec["price"],spec["currency"]))}</b>\nاعتبار: {number(days)} روز  ·  حجم: {number(traffic)} گیگابایت\nظرفیت: {number(peers)} کاربر و {number(subs)} اشتراک')
+                  f'مبلغ: <b>{escape(persian_price(spec["price"],spec["currency"]))}</b>\nاعتبار: {number(days)} روز  ·  حجم: {number(traffic)} گیگابایت\nظرفیت: {number(peers)} کاربر و {number(subs)} اشتراک') + protocol_line
     def order_status(order):
         if order.state == 'pending':
             return tr('Under review', 'در انتظار بررسی') if order.payment_ref else tr('Awaiting payment', 'در انتظار پرداخت')
@@ -164,7 +167,12 @@ def handle(update):
             plans = catalog.order_by(Plan.id.desc()).offset(page*8).limit(8).all()
             body=tr('Choose a plan\nTap a plan to view its limits and price.','انتخاب پلن\nبرای مشاهده قیمت و محدودیت‌ها، پلن را انتخاب کنید.')
             if not plans:body=tr('No plans are ready for purchase yet.','در حال حاضر پلنی برای خرید آماده نیست.')
-            rows=[[button(p.name,p.name,'plan',str(p.id))] for p in plans]
+            from panel_core.awg_telegram import plan_protocols
+            rows=[]
+            for p in plans:
+                protocols = plan_protocols(p.spec)
+                suffix = ' · AWG' if protocols == ['AmneziaWG'] else ' · WG/AWG' if 'AmneziaWG' in protocols else ''
+                rows.append([button(p.name+suffix,p.name+suffix,'plan',str(p.id))])
             navrow=[]
             if page:navrow.append(button('Previous','قبلی','plans',str(page-1)))
             if page+1<total:navrow.append(button('Next','بعدی','plans',str(page+1)))

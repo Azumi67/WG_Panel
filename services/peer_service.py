@@ -2,6 +2,7 @@ import ipaddress
 import re
 import os
 import subprocess
+from panel_core.awg_runtime import tool, is_awg_iface
 
 
 def _first_cidr(address_field: str | None) -> str | None:
@@ -34,7 +35,7 @@ def _wg_allowed_ips(iface):
     used = set()
     try:
         out = subprocess.check_output(
-            ['wg', 'show', iface.name, 'allowed-ips'],
+            [tool(iface.name), 'show', iface.name, 'allowed-ips'],
             stderr=subprocess.DEVNULL, timeout=2.0
         ).decode()
         for line in out.splitlines():
@@ -494,6 +495,7 @@ def bind_services(*,
 
     def ensure_node_mirror_iface(node, iface_name, remote_iface=None, *, mtu=None, dns=None,
                                  listen_port=None, server_cidr=None):
+        from panel_core.remote_awg import set_mirror, is_remote, enabled
         remote_iface = remote_iface or {}
         db_iface_name = f'n{node.id}:{iface_name}'
         iface = InterfaceConfig.query.filter_by(name=db_iface_name).first()
@@ -505,10 +507,14 @@ def bind_services(*,
         except Exception:
             port = 51820
 
+        if remote_iface.get('protocol') == 'amneziawg' and not enabled(node):
+            raise ValueError('Remote AWG controller access is disabled.')
         if not iface:
+            if remote_iface.get('protocol') == 'amneziawg' and remote_iface.get('peer_count') != 0:
+                raise ValueError('New remote AWG mirrors require an empty node peer inventory.')
             iface = InterfaceConfig(
                 name=db_iface_name,
-                path=f'/etc/wireguard/{iface_name}.conf',
+                path=f'remote-awg:{iface_name}' if remote_iface.get('protocol') == 'amneziawg' else f'/etc/wireguard/{iface_name}.conf',
                 address=address or '10.0.0.1/24',
                 listen_port=port,
                 private_key='(remote)',
@@ -516,12 +522,18 @@ def bind_services(*,
                 dns=remote_iface.get('dns') or dns,
                 node_id=node.id,
             )
+            set_mirror(iface, remote_iface)
             _assign_iface_public_key(iface, remote_iface.get('public_key'))
             db.session.add(iface)
             db.session.flush()
             return iface
 
+        if remote_iface.get('protocol') == 'amneziawg' and not is_remote(iface) and (remote_iface.get('peer_count') != 0 or Peer.query.filter_by(iface_id=iface.id).first() is not None):
+            raise ValueError('An existing WireGuard mirror has peers; do not convert it to AWG.')
+        set_mirror(iface, remote_iface)
         changed = False
+        if is_remote(iface):
+            iface.path=f'remote-awg:{iface_name}'
         if address and iface.address != address:
             iface.address = address
             changed = True
@@ -726,7 +738,7 @@ def bind_services(*,
     def _rollback_local_created_peer(peer: Peer):
         errors = []
         dev = iface_devname(peer.iface) if getattr(peer, 'iface', None) else ''
-        if dev and _iface_up(dev):
+        if dev and (is_awg_iface(peer.iface) or _iface_up(dev)):
             try:
                 _wg_disable(peer)
                 if peer.public_key in _wg_peer_keys(dev):
@@ -794,7 +806,7 @@ def bind_services(*,
     def _remove_local_peer_runtime_and_config(peer: Peer):
         dev = iface_devname(peer.iface) if getattr(peer, 'iface', None) else ''
 
-        if dev and _iface_up(dev):
+        if dev and (is_awg_iface(peer.iface) or _iface_up(dev)):
             try:
                 _wg_disable(peer)
             except Exception as e:

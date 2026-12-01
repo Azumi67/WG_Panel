@@ -121,6 +121,13 @@ def atomic_write(dest, source):
 
 
 def validate_restore_files(archive):
+    from panel_core.awg_backup import inspect as inspect_awg
+    try:
+        inspect_awg(archive)
+        from panel_core.node_awg_backup import inspect_panel
+        inspect_panel(archive)
+    except (RuntimeError, TypeError, KeyError, UnicodeError) as exc:
+        raise ValueError('Invalid AWG backup configuration.') from exc
     for info in _members(archive):
         if info.filename.startswith('instance/'):
             name = info.filename

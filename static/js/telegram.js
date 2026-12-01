@@ -147,7 +147,7 @@ async function api(path, opts = {}) {
       language: ($('#lang').value || 'en')
     };
     await api('/api/telegram/settings', { method: 'POST', body: payload });
-    alert('Saved');
+    window.toast?.('Saved', 'success');
   }
 
   const modal = $('#admin-modal');
@@ -175,11 +175,11 @@ async function api(path, opts = {}) {
     const username = ($('#m-username').value || '').trim().replace(/^@/, '');
     const note = ($('#m-note').value || '').trim();
 
-    if (!/^\d+$/.test(tg_id)) { alert('Telegram ID must be numeric'); return; }
+    if (!/^\d+$/.test(tg_id)) { await window.wgConfirm({title:'Telegram settings',body:'Telegram ID must be numeric',okText:'OK',cancelText:'Close'}); return; }
 
     const already = Array.from($('#admins-table tbody')?.querySelectorAll('tr td:first-child') || [])
       .some(td => td.textContent === tg_id);
-    if (already) { alert('This Telegram ID is already in the admin list.'); return; }
+    if (already) { await window.wgConfirm({title:'Telegram settings',body:'This Telegram ID is already in the admin list.',okText:'OK',cancelText:'Close'}); return; }
 
     btnSave.disabled = true;
     const old = btnSave.innerHTML;
@@ -191,9 +191,9 @@ async function api(path, opts = {}) {
       await loadAdmins(); 
     } catch (e) {
       if (e.status === 409) {
-        alert(e.message || 'Admin already exists (409).');
+        await window.wgConfirm({title:'Telegram settings',body:e.message || 'Admin already exists (409).',okText:'OK',cancelText:'Close'});
       } else {
-        alert(e.message || 'Failed to save admin.');
+        await window.wgConfirm({title:'Telegram settings',body:e.message || 'Failed to save admin.',okText:'OK',cancelText:'Close'});
       }
     } finally {
       btnSave.disabled = false;
@@ -206,9 +206,12 @@ async function api(path, opts = {}) {
     const btn = e.target.closest('.admin-del');
     if (!btn) return;
     const tg_id = btn.dataset.id;
-    if (!confirm(`Delete admin ${tg_id}?`)) return;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { if (!await window.wgConfirm({title:"Delete Telegram admin?",body:`Delete admin ${tg_id}?`,okText:"Delete"})) return;
     await api('/api/telegram/admins', { method: 'DELETE', body: { tg_id } });
     await loadAdmins();
+    } catch (error) { window.toast?.(error.message || 'Delete failed', 'error'); } finally { btn.disabled = false; }
   });
 
   bindAddButton();

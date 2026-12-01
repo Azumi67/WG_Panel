@@ -1,83 +1,362 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
+role=node
+if [[ ! -x /usr/bin/python3 || ! -x /usr/bin/openssl ]]; then
+  printf '%s\n' 'Install python3, openssl and ca-certificates from your trusted OS repository first.' >&2
+  exit 1
+fi
+exec /usr/bin/python3 -I - "$role" "$@" <<'WG_BOOTSTRAP_PY'
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import stat
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.parse import urlsplit
 
-NODE_URL="${WG_NODE_PY_URL:-https://raw.githubusercontent.com/Azumi67/WG_Panel/main/agent/node.py}"
-BOOTSTRAP_DIR="${WG_NODE_BOOTSTRAP_DIR:-/usr/local/lib/wg-panel-node-bootstrap}"
-NODE_PY="$BOOTSTRAP_DIR/node.py"
+TRUST_KEY = Path('/etc/wgpanel/update-public-key.pem')
+MANIFEST = 'wgpanel-release.json'
+SIGNATURE = 'wgpanel-release.sig'
+ARCHIVE = 'wgpanel-release.zip'
+MAX_ARCHIVE = 500 * 1024 * 1024
+OPENSSL = '/usr/bin/openssl'
 
-log()  { printf '\033[96m[INFO]\033[0m %s\n' "$*"; }
-ok()   { printf '\033[92m[ OK ]\033[0m %s\n' "$*"; }
-warn() { printf '\033[93m[WARN]\033[0m %s\n' "$*" >&2; }
-die()  { printf '\033[91m[FAIL]\033[0m %s\n' "$*" >&2; exit 1; }
 
-require_root() {
-  [ "$(id -u)" -eq 0 ] || die "Run this installer as root (or with sudo)."
-}
+def read_trusted(path, limit, missing=False, owner=0):
+    path = Path(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        if missing:
+            return None
+        raise RuntimeError('Install the independently verified release public key first.') from None
+    with os.fdopen(fd, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022:
+            raise RuntimeError('Unsafe ownership or permissions on release trust state.')
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise RuntimeError('Release trust state exceeds its limit.')
+    return data
 
-install_bootstrap_dependencies() {
-  local need=0
 
-  command -v python3 >/dev/null 2>&1 || need=1
-  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
-    need=1
-  fi
+def load_trust_key(key_path=TRUST_KEY):
+    key_path = Path(key_path)
+    for directory in key_path.parents:
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise RuntimeError('Unsafe release public key directory.')
+    return read_trusted(key_path, 4096)
 
-  [ "$need" -eq 1 ] || return 0
 
-  command -v apt-get >/dev/null 2>&1 || \
-    die "python3 and curl/wget are required, and apt-get is not available."
+def verify_signature(raw, signature, key_path=TRUST_KEY):
+    if len(raw) > 16384 or len(signature) != 64:
+        raise RuntimeError('Invalid release manifest or signature size.')
+    key = load_trust_key(key_path)
+    with tempfile.TemporaryDirectory(prefix='wg-release-verify-') as name:
+        work = Path(name)
+        (work/'key').write_bytes(key)
+        (work/'manifest').write_bytes(raw)
+        (work/'signature').write_bytes(signature)
+        der = subprocess.run([OPENSSL, 'pkey', '-pubin', '-in', str(work/'key'), '-outform', 'DER'], capture_output=True, timeout=10)
+        if der.returncode or len(der.stdout) != 44 or not der.stdout.startswith(bytes.fromhex('302a300506032b6570032100')):
+            raise RuntimeError('Release trust key must be an Ed25519 public key.')
+        result = subprocess.run([OPENSSL, 'pkeyutl', '-verify', '-pubin', '-inkey', str(work/'key'), '-rawin', '-in', str(work/'manifest'), '-sigfile', str(work/'signature')], capture_output=True, timeout=10)
+        if result.returncode:
+            raise RuntimeError('Release signature verification failed.')
 
-  log "Installing bootstrap dependencies..."
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update
-  apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    wget \
-    python3
 
-  command -v python3 >/dev/null 2>&1 || die "python3 installation failed."
-  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
-    die "curl/wget installation failed."
-  fi
+def unique_object(items):
+    result = {}
+    for k, v in items:
+        if k in result:
+            raise ValueError('Duplicate manifest field.')
+        result[k] = v
+    return result
 
-  ok "Bootstrap dependencies are ready."
-}
 
-download_node_py() {
-  mkdir -p "$BOOTSTRAP_DIR"
+def version_tuple(value):
+    if not isinstance(value, str) or not re.fullmatch(r'(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}', value):
+        raise ValueError('Expected a stable three-component release version.')
+    return tuple(map(int, value.split('.')))
 
-  local tmp
-  tmp="$(mktemp /tmp/wg-node-py.XXXXXX)"
-  trap 'rm -f -- "$tmp"' EXIT
 
-  log "Downloading WG Panel node.py..."
+def validate_manifest(raw, repo, target='latest'):
+    data = json.loads(raw, object_pairs_hook=unique_object)
+    fields = {'schema', 'repo', 'tag', 'version', 'revision', 'sequence', 'archive', 'size', 'sha256'}
+    if not isinstance(data, dict) or set(data) != fields or type(data['schema']) is not int or data['schema'] != 1:
+        raise ValueError('Unsupported release manifest.')
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo) or data['repo'] != repo:
+        raise ValueError('Release repository mismatch.')
+    version_tuple(data['version'])
+    if data['tag'] != 'v' + data['version'] or (target not in ('main', 'latest') and target != data['tag']):
+        raise ValueError('Release tag mismatch.')
+    if not isinstance(data['revision'], str) or not re.fullmatch(r'[a-f0-9]{40}', data['revision']):
+        raise ValueError('Invalid release revision.')
+    if type(data['sequence']) is not int or not 1 <= data['sequence'] <= 2**63-1:
+        raise ValueError('Invalid release sequence.')
+    if data['archive'] != ARCHIVE or type(data['size']) is not int or not 1 <= data['size'] <= MAX_ARCHIVE:
+        raise ValueError('Invalid release archive metadata.')
+    if not isinstance(data['sha256'], str) or not re.fullmatch(r'[a-f0-9]{64}', data['sha256']):
+        raise ValueError('Invalid release digest.')
+    return data
 
-  if command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --connect-timeout 15 --max-time 120 \
-      "$NODE_URL" -o "$tmp"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q --timeout=120 --tries=3 -O "$tmp" "$NODE_URL"
-  else
-    die "Neither curl nor wget is available."
-  fi
 
-  [ -s "$tmp" ] || die "Downloaded node.py is empty."
+def floor_path(root):
+    return Path(root)/'instance'/'signed_release_floor.json'
 
-  log "Validating downloaded node.py..."
-  python3 -m py_compile "$tmp" || die "Downloaded node.py failed Python syntax validation."
 
-  install -m 0755 "$tmp" "$NODE_PY"
-  ok "node.py saved to: $NODE_PY"
-}
+def check_floor(root, data):
+    installed = (Path(root)/'VERSION').read_text().strip().lstrip('vV')
+    if version_tuple(data['version']) < version_tuple(installed):
+        raise RuntimeError('Release downgrade refused. Use reviewed local disaster recovery.')
+    directory = floor_path(root).parent
+    if directory.exists() or directory.is_symlink():
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            raise RuntimeError('Unsafe release state directory.')
+    raw = read_trusted(floor_path(root), 4096, missing=True, owner=os.geteuid())
+    if raw is not None:
+        previous = json.loads(raw, object_pairs_hook=unique_object)
+        if set(previous) != {'sequence','version','sha256','manifest_sha256'} or type(previous['sequence']) is not int or previous['sequence'] < 1:
+            raise RuntimeError('Invalid persisted release floor.')
+        if data['sequence'] < previous['sequence'] or version_tuple(data['version']) < version_tuple(previous['version']):
+            raise RuntimeError('Previously observed release is newer.')
+        if data['sequence'] == previous['sequence'] and any(data[k] != previous[k] for k in ('version','sha256','manifest_sha256')):
+            raise RuntimeError('Release sequence was reused for different content.')
 
-main() {
-  require_root
-  install_bootstrap_dependencies
-  download_node_py
 
-  log "Starting WG Node Installer..."
-  exec python3 "$NODE_PY" "$@"
-}
+def record_floor(root, data):
+    check_floor(root, data)
+    path = floor_path(root)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix='.release-floor-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            json.dump({k:data[k] for k in ('sequence','version','sha256','manifest_sha256')}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+        directory = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        Path(name).unlink(missing_ok=True)
 
-main "$@"
+
+class ReleaseRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        url = urlsplit(newurl)
+        if url.scheme != 'https' or url.hostname not in ('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com') or url.username or url.password or url.port not in (None,443):
+            raise RuntimeError('Unsafe release download redirect.')
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+
+def get_asset(repo, target, filename, limit, output=None):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo) or (target not in ('main','latest') and not re.fullmatch(r'v\d{1,9}\.\d{1,9}\.\d{1,9}', target)):
+        raise ValueError('Invalid release channel.')
+    channel = 'latest/download' if target in ('main','latest') else 'download/' + target
+    url = f'https://github.com/{repo}/releases/{channel}/{filename}'
+    req = Request(url, headers={'User-Agent':'WGPanel-Signed-Updater','Accept':'application/octet-stream','Cache-Control':'no-cache'})
+    deadline = time.monotonic() + (180 if output else 15)
+    with build_opener(ReleaseRedirect()).open(req, timeout=15 if output else 8) as response:
+        if output is None:
+            data = response.read(limit+1)
+            if len(data)>limit:
+                raise RuntimeError('Release asset exceeds its limit.')
+            return data
+        with Path(output).open('xb') as stream:
+            size = 0
+            while True:
+                chunk = response.read(1024*1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > limit or time.monotonic() > deadline:
+                    raise RuntimeError('Release archive exceeds download limit.')
+                stream.write(chunk)
+
+
+def authenticated_manifest(root, repo, target='latest', *, key_path=TRUST_KEY, raw=None, signature=None):
+    if raw is None:
+        load_trust_key(key_path)
+        raw = get_asset(repo,target,MANIFEST,16384)
+        signature = get_asset(repo,target,SIGNATURE,64)
+    verify_signature(raw,signature,key_path)
+    data = validate_manifest(raw,repo,target)
+    data['manifest_sha256'] = hashlib.sha256(raw).hexdigest()
+    check_floor(root,data)
+    return data
+
+
+def verify_archive(path, data):
+    digest = hashlib.sha256()
+    size = 0
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda:stream.read(1024*1024),b''):
+            size += len(chunk)
+            if size > data['size']:
+                raise RuntimeError('Release archive size mismatch.')
+            digest.update(chunk)
+    if size != data['size'] or digest.hexdigest() != data['sha256']:
+        raise RuntimeError('Release archive digest or size mismatch.')
+
+
+def stage_archive(root, repo, target, destination, local=None, *, key_path=TRUST_KEY):
+    destination = Path(destination)
+    if local is None:
+        data = authenticated_manifest(root,repo,target,key_path=key_path)
+        get_asset(repo,data['tag'],ARCHIVE,data['size'],destination)
+    else:
+        local = Path(local)
+        def bounded(path, limit):
+            with path.open('rb') as stream:
+                raw = stream.read(limit+1)
+            if len(raw)>limit:raise RuntimeError('Release sidecar exceeds its limit.')
+            return raw
+        data = authenticated_manifest(root,repo,target,key_path=key_path,raw=bounded(local.parent/MANIFEST,16384),signature=bounded(local.parent/SIGNATURE,64))
+        with local.open('rb') as source, destination.open('xb') as output:
+            size=0
+            for chunk in iter(lambda:source.read(1024*1024),b''):
+                size+=len(chunk)
+                if size>data['size']:raise RuntimeError('Release archive size mismatch.')
+                output.write(chunk)
+    verify_archive(destination,data)
+    return data
+
+
+
+import argparse
+import fcntl
+import shutil
+import sys
+
+REPO = 'Azumi67/WG_Panel'
+
+PROTECTED = {'.git', '.env', 'instance', 'venv', '.venv', 'backups', 'restore_snapshots', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.panel-update-backups', 'update_backups', 'db'}
+PROTECTED_SUFFIXES = ('.pyc', '.pyo', '.db', '.sqlite', '.sqlite3', '.db-wal', '.db-shm', '.sqlite-wal', '.sqlite-shm', '.sqlite3-wal', '.sqlite3-shm', '.log', '.pem', '.key', '.p12', '.zip', '.tar', '.tar.gz', '.bak')
+
+def protected(name):
+    return (name in PROTECTED or name.startswith('.env.') and name not in ('.env.example','.env.sample')
+            or name.lower().endswith(PROTECTED_SUFFIXES+('.env',)))
+
+def extract_zip(archive, destination):
+    import zipfile
+    destination = Path(destination)
+    destination.mkdir(parents=True,exist_ok=True)
+    if destination.is_symlink() or any(destination.iterdir()):
+        raise ValueError('Release extraction requires an empty, non-symlink staging directory.')
+    with zipfile.ZipFile(archive) as z:
+        members=z.infolist();seen=set();total=0
+        if not members or len(members)>30000:raise ValueError('Invalid ZIP entry count.')
+        for item in members:
+            rel=Path(item.filename)
+            mode=(item.external_attr>>16)&0xffff
+            if not rel.parts or rel.is_absolute() or '..' in rel.parts or '\\' in item.filename or rel.as_posix() in seen or stat.S_IFMT(mode) not in (0,stat.S_IFDIR,stat.S_IFREG) or mode&0o6000:
+                raise ValueError('Unsafe ZIP entry.')
+            seen.add(rel.as_posix());total+=item.file_size
+            if total>800*1024*1024:raise ValueError('ZIP exceeds extraction limits.')
+        for item in members:
+            path=destination/item.filename
+            if item.is_dir():path.mkdir(parents=True,exist_ok=True)
+            else:
+                path.parent.mkdir(parents=True,exist_ok=True)
+                with z.open(item) as src,path.open('xb') as dst:shutil.copyfileobj(src,dst,1024*1024)
+                path.chmod(0o755 if (item.external_attr>>16)&0o111 else 0o644)
+    return destination
+
+
+def require_trusted_parent(parent):
+    import stat
+    for directory in (parent, *parent.parents):
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise RuntimeError('Choose an existing, root-owned installation parent without writable or symbolic-link ancestors.')
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Install authenticated WGPanel source and open its server installer.')
+    parser.add_argument('--role', choices=('panel','node'), default=sys.argv[1])
+    parser.add_argument('--destination', type=Path)
+    parser.add_argument('--archive', type=Path, help='Local release ZIP; signed sidecars must be adjacent')
+    parser.add_argument('--target', default='latest', help='Signed release tag or latest')
+    parser.add_argument('--sha256', help='Explicit independently obtained SHA-256 for a reviewed local archive only')
+    parser.add_argument('--source-only', action='store_true', help='Install verified source without starting the setup menu')
+    args = parser.parse_args(sys.argv[2:])
+    if os.geteuid() != 0:
+        parser.error('Run the independently reviewed bootstrap as root.')
+    if args.sha256 and (not args.archive or not re.fullmatch(r'[a-fA-F0-9]{64}',args.sha256) or args.target != 'latest'):
+        parser.error('--sha256 requires a local archive and cannot be combined with a release tag.')
+    destination = Path(os.path.abspath(str(args.destination or ('/usr/local/bin/WG_Panel' if args.role == 'panel' else '/usr/local/bin/wg_panel'))))
+    if not re.fullmatch(r'/[A-Za-z0-9_./-]+',str(destination)):
+        parser.error('Use an absolute installation path without spaces or special characters.')
+    require_trusted_parent(destination.parent)
+    lock = destination.parent / ('.'+destination.name+'.install.lock')
+    fd = os.open(lock, os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd,'r+') as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+            raise RuntimeError('Unsafe installer lock.')
+        fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError('Destination already exists. Resume setup from the installed source; never overwrite runtime state.')
+        with tempfile.TemporaryDirectory(prefix='.wg-install-',dir=destination.parent) as directory:
+            work = Path(directory)
+            (work/'VERSION').write_text('0.0.0')
+            archive = work/'release.zip'
+            if args.sha256:
+                with args.archive.open('rb') as src, archive.open('xb') as dst:
+                    size=0
+                    for chunk in iter(lambda:src.read(1024*1024),b''):
+                        size+=len(chunk)
+                        if size>MAX_ARCHIVE: raise RuntimeError('Archive exceeds size limit.')
+                        dst.write(chunk)
+                verify_archive(archive,{'size':size,'sha256':args.sha256.lower()})
+                data=None
+            else:
+                data=stage_archive(work,REPO,args.target,archive,args.archive)
+            source=extract_zip(archive,work/'source')
+            if not (source/'VERSION').is_file():
+                roots=list(source.iterdir())
+                if len(roots)!=1 or not roots[0].is_dir(): raise RuntimeError('Invalid release layout.')
+                source=roots[0]
+            required=('VERSION','wg.py','app.py','requirements.txt','scripts/install_node_source.py','scripts/signed_release.py','scripts/deployment.py','agent/node.py','agent/node_agent.py','agent/protocols.py','agent/requirements.txt')
+            if any(not (source/name).is_file() for name in required): raise RuntimeError('Incomplete release archive.')
+            if any(protected(path.name) for path in source.rglob('*')): raise RuntimeError('Release contains protected runtime state.')
+            version=(source/'VERSION').read_text().strip().lstrip('vV')
+            version_tuple(version)
+            if data:
+                if version != data['version']: raise RuntimeError('Release version mismatch.')
+                record_floor(source,data)
+            for path in source.rglob('*.py'):
+                compile(path.read_bytes(),str(path),'exec')
+            source.chmod(0o700)
+            if destination.exists() or destination.is_symlink(): raise FileExistsError('Destination appeared during installation.')
+            source.rename(destination)
+            parent_fd=os.open(destination.parent,os.O_RDONLY|os.O_DIRECTORY)
+            try: os.fsync(parent_fd)
+            finally: os.close(parent_fd)
+    print('Verified source installed at '+str(destination),flush=True)
+    if not args.source_only:
+        script=destination/('wg.py' if args.role=='panel' else 'agent/node.py')
+        print('If setup is interrupted, resume with: sudo python3 '+str(script),flush=True)
+        os.chdir(destination)
+        tty = os.open('/dev/tty', os.O_RDONLY)
+        os.dup2(tty, 0)
+        os.close(tty)
+        os.execv('/usr/bin/python3',['python3',str(script)])
+
+try:
+    main()
+except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+    sys.exit('Installation refused: '+str(exc))
+WG_BOOTSTRAP_PY

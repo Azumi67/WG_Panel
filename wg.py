@@ -307,6 +307,9 @@ def get_project() -> Path:
     cwd = Path.cwd()
     if (cwd / "app.py").exists() and (cwd / "requirements.txt").exists():
         return cwd
+    script_root = Path(__file__).resolve().parent
+    if (script_root / "app.py").is_file() and (script_root / "requirements.txt").is_file() and not ROOT_MARKER.exists():
+        return script_root
     if ROOT_MARKER.exists():
         try:
             d = json.loads(ROOT_MARKER.read_text(encoding="utf-8"))
@@ -639,174 +642,44 @@ def _only_empty_instance(target: Path) -> bool:
 
 
 def clone_repo() -> bool:
-    if not _cmd("git"):
-        err("git not installed. Run system requirements first.")
-        pause()
-        return False
-
-    default_target = f"/usr/local/bin/{REPO_DIRNAME_DEFAULT}"
-
-    clear()
-    header("Git Clone / Reuse", REPO_URL)
-    print(box("Tips", [
-        c("Choose the FULL target folder path.", BR_WHT),
-        c("Existing WG Panel installations are reused, not overwritten.", BR_GRN),
-        c("Old launcher-only venv/.cache folders can be moved aside safely.", BR_YEL),
-        "",
-        c("Recommended:", BR_YEL) + " " + c(_paths(default_target), BR_CYN),
-    ], border_color=BR_YEL))
-
-    target_in = ask("Install path (full)", default=default_target, show_default=True).strip()
-    if not target_in:
-        warn("Canceled.")
-        pause()
-        return False
-
-    target = Path(target_in).expanduser()
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        err(f"Cannot create parent directory: {exc}")
-        pause()
-        return False
-
-    if target.is_dir() and (target / "app.py").is_file() and (target / "requirements.txt").is_file():
-        info(f"Existing WG Panel installation: {_paths(str(target))}")
+    default = get_project()
+    target = Path(os.path.abspath(os.path.expanduser(ask("Installation directory", str(default), True).strip())))
+    if target.exists() or target.is_symlink():
+        if target.is_symlink() or not target.is_dir() or not all((target / f).is_file() for f in ('app.py','wg.py','requirements.txt')):
+            err("Existing directory is incomplete or unsafe; preserve it and choose a new directory.")
+            pause()
+            return False
+        if not confirm("Use this independently reviewed existing installation?", False):
+            return False
         set_project(target)
-        ok("Existing installation selected; no application data was changed.")
-        if (target / ".git").is_dir():
-            info("Use the Update menu for coordinated deployment; direct git pull is not offered on a running installation.")
-            pause()
-            return True
-        info("This installation has no .git directory. The Update menu supports it.")
-        if confirm("Run the backed-up Update workflow now?", default_yes=False):
-            update_project(target)
-            return True
-        pause()
+        _wgpanel_command(target)
         return True
-
-    old_bootstrap = None
-    empty_instance = False
-    if target.exists():
-        if target.is_symlink() or not target.is_dir():
-            err("Target is a file or symlink, not an installable directory.")
-            pause()
-            return False
-        try:
-            nonempty = any(target.iterdir())
-        except OSError:
-            err("Cannot access target directory.")
-            pause()
-            return False
-        if nonempty and _only_empty_instance(target):
-            info("Found only an empty instance/ directory from a previous setup.")
-            info("It will be removed using rmdir (which refuses non-empty directories).")
-            empty_instance = True
-        elif nonempty and _bootstrap_only_directory(target):
-            warn("Found only launcher files or a cached public IP; no panel files detected.")
-            if not confirm("Move this bootstrap-only directory aside and clone here?", default_yes=True):
-                warn("Canceled. No files changed.")
-                pause()
-                return False
-            old_bootstrap = target.with_name(
-                target.name + ".bootstrap-backup-"
-                + datetime.now().strftime("%Y%m%d-%H%M%S")
-                + "-" + secrets.token_hex(4)
-            )
-            try:
-                target.rename(old_bootstrap)
-            except OSError as exc:
-                err(f"Could not move old bootstrap files: {exc}")
-                pause()
-                return False
-            ok(f"Old bootstrap files preserved at: {_paths(str(old_bootstrap))}")
-        elif nonempty:
-            try:
-                entries = sorted(entry.name for entry in target.iterdir())
-            except OSError:
-                err("Cannot inspect the existing installation directory.")
-                pause()
-                return False
-            warn("The install directory contains files, but is not a complete WG Panel installation.")
-            info("Existing entries: " + ", ".join(entries[:12]) + (" ..." if len(entries) > 12 else ""))
-            warn("They may include configuration, databases, or private keys; nothing will be deleted.")
-            if not confirm("Move the ENTIRE directory to a timestamped backup and clone fresh?", default_yes=False):
-                warn("Canceled. Existing files were left untouched.")
-                pause()
-                return False
-            old_bootstrap = target.with_name(
-                target.name + ".preinstall-backup-"
-                + datetime.now().strftime("%Y%m%d-%H%M%S")
-                + "-" + secrets.token_hex(4)
-            )
-            try:
-                target.rename(old_bootstrap)
-            except OSError as exc:
-                err(f"Could not preserve the existing directory: {exc}")
-                pause()
-                return False
-            ok(f"Entire previous directory preserved at: {_paths(str(old_bootstrap))}")
-
-    if not confirm(f"Clone into {_paths(str(target))} ?", default_yes=True):
-        warn("Canceled.")
-        if old_bootstrap is not None:
-            try:
-                if not target.exists():
-                    old_bootstrap.rename(target)
-                    ok("Previous directory restored.")
-                else:
-                    warn(f"Previous directory remains backed up at: {_paths(str(old_bootstrap))}")
-            except OSError as exc:
-                warn(f"Could not automatically restore bootstrap directory: {exc}")
+    bootstrap = Path(__file__).resolve().parent
+    if not (bootstrap/'scripts/install_node_source.py').is_file():
+        err("Use the authenticated shell installer first.")
         pause()
         return False
-
-    if empty_instance:
-        if not _only_empty_instance(target):
-            err("The instance directory changed; refusing to remove any data.")
-            pause()
-            return False
-        try:
-            (target / "instance").rmdir()
-            target.rmdir()
-        except OSError as exc:
-            err(f"Cannot clear the empty instance directory: {exc}")
-            pause()
-            return False
-
-    rc = _live(["git", "clone", REPO_URL, str(target)], "git clone")
-    if rc == 0 and (target / "app.py").is_file() and (target / "requirements.txt").is_file():
-        set_project(target)
-        ok(f"Project root set: {_paths(str(target))}")
-        if old_bootstrap is not None:
-            info(f"Previous directory backup: {_paths(str(old_bootstrap))}")
+    local = ask("Signed release ZIP (blank for latest signed release)", "", True).strip()
+    command = [sys.executable, '-m', 'scripts.install_node_source', str(target), '--scope', 'panel']
+    if local:
+        command.extend(['--archive', str(Path(local).expanduser().absolute())])
+    if subprocess.run(command, cwd=bootstrap).returncode:
+        err("Verified source installation failed. Existing data was not overwritten.")
         pause()
-        return True
-
-    err("Clone failed or required panel files were not found.")
-    if old_bootstrap is not None:
-        try:
-            if target.is_dir() and not any(target.iterdir()):
-                target.rmdir()
-            if not target.exists():
-                old_bootstrap.rename(target)
-                ok("Previous directory restored after clone failure.")
-            else:
-                warn(f"Previous files are safe at: {_paths(str(old_bootstrap))}")
-                warn(f"Check incomplete clone at: {_paths(str(target))}")
-        except OSError as exc:
-            warn(f"Automatic directory restore failed: {exc}")
-            info(f"Preserved backup: {_paths(str(old_bootstrap))}")
+        return False
+    set_project(target)
+    _wgpanel_command(target)
+    ok("Verified controller source installed.")
     pause()
-    return False
+    return True
 
 
 def _venv_requirements(root: Path):
     req = root / "requirements.txt"
     if not req.exists():
-        err("requirements.txt not found. Clone repo first.")
+        err("requirements.txt not found. Install verified source first.")
         pause()
-        return
+        return False
 
     venv_dir = root / "venv"
 
@@ -819,12 +692,12 @@ def _venv_requirements(root: Path):
     if not confirm("Create venv + install requirements?", default_yes=True):
         warn("Canceled.")
         pause()
-        return
+        return False
 
     if not venv_dir.exists():
         if _live(["python3", "-m", "venv", str(venv_dir)], "Create virtual environment") != 0:
             pause()
-            return
+            return False
     else:
         info("venv already exists (skipping create).")
 
@@ -832,18 +705,19 @@ def _venv_requirements(root: Path):
     if not vpy.exists():
         err("venv is broken (python missing). Remove venv and re-run.")
         pause()
-        return
+        return False
 
-    _live([str(vpy), "-m", "pip", "install", "--upgrade", "pip", "setuptools", "wheel"], "Upgrade pip tooling")
-    primary_ok = _live([str(vpy), "-m", "pip", "install", "-r", str(req)], "pip install -r requirements.txt") == 0
+    primary_ok = _live([str(vpy), "-m", "pip", "install", "--require-hashes", "-r", str(req)], "pip install -r requirements.txt") == 0
     postgres_req = root / 'requirements-postgres.txt'
     driver_ok = (not postgres_req.exists() or _live([str(vpy), '-m', 'pip', 'install', '-r', str(postgres_req)],
               'Install PostgreSQL driver') == 0)
-    if primary_ok and driver_ok:
+    verified = primary_ok and driver_ok and _live([str(vpy), "-m", "pip", "check"], "Verify dependencies") == 0
+    if verified:
         ok("Python dependencies finished.")
     else:
         err("Dependency installation incomplete: correct the error before starting services.")
     pause()
+    return verified
 
 
 def _read_env(path: Path) -> Dict[str, str]:
@@ -2419,12 +2293,13 @@ def _quick_setup():
         return
 
     if not (root / "requirements.txt").exists():
-        warn("requirements.txt not found. Clone the repo first.")
+        warn("requirements.txt not found. Install verified source first.")
         pause()
         return
 
     if not (root / "venv" / "bin" / "python").exists():
-        _venv_requirements(root)
+        if not _venv_requirements(root):
+            return
         root = get_project()
 
     env_setup(root)
@@ -2454,10 +2329,11 @@ def telegram_setup():
 
 def install_everything():
     clear()
-    header("Install Everything", "guided flow")
+    header("Full installation", "guided setup")
     print(box("Tips", [
         c("This runs a complete setup in the correct order.", BR_WHT),
-        c("After clone, the chosen directory becomes your active project root.", BR_GRN),
+        c("The chosen directory becomes your active project root.", BR_GRN),
+        c("WireGuard interfaces and AmneziaWG runtime are optional.", BR_WHT),
         c("You can skip any step by answering n.", BR_YEL),
     ], border_color=BR_CYN))
 
@@ -2469,16 +2345,17 @@ def install_everything():
     if confirm("Step 1: Install system requirements (apt)?", True):
         install_requirements()
 
-    if confirm("Step 2: Git clone + set project directory?", True):
+    if confirm("Select verified project directory?", True):
         if not clone_repo():
-            warn("Project selection/clone did not finish. Guided installation stopped safely.")
+            warn("Project selection did not finish. Guided installation stopped safely.")
             pause()
             return
 
     root = get_project()  
 
     if confirm("Step 3: Create venv + pip install?", True):
-        _venv_requirements(root)
+        if not _venv_requirements(root):
+            return
         root = get_project()
 
     if confirm("Step 4: Create/Update .env?", True):
@@ -2503,11 +2380,14 @@ def install_everything():
 
     if _svc_active("wg-panel.service") == "active":
         if setup_background_services(root):
-            ok("Install Everything flow completed; verify service health before use.")
+            ok("Panel and background service setup completed; verify service health before use.")
         else:
-            warn("Background workers not confirmed active. Use Install & setup → Background workers (option 14) to finish setup.")
+            warn("Background workers not confirmed active. Use Install & setup → Background workers (option 15) to finish setup.")
+        if confirm("Optional: Install and verify AmneziaWG runtime now?", False):
+            protocol_preparation_menu(root)
     else:
         warn("Web panel is not active. Finish service setup before using the panel.")
+        info("AmneziaWG can be installed later from Install & setup → AmneziaWG runtime (option 8).")
     pause()
 
 
@@ -2755,8 +2635,6 @@ def preclone():
     notes = []
     if not isitroot():
         notes.append(c(f"{TAG_WARN} Not running as root. apt/services require sudo.", BR_YEL))
-    if not _cmd("git"):
-        notes.append(c(f"{TAG_WARN} git missing. Clone/update won’t work.", BR_YEL))
     if not _cmd("systemctl"):
         notes.append(c(f"{TAG_WARN} systemctl missing. Services menu won’t work.", BR_YEL))
 
@@ -2785,17 +2663,18 @@ def install_menu():
             c("  5) System dependencies", BR_CYN),
             c("  6) Python environment & pinned dependencies", BR_CYN),
             c("  7) WireGuard interfaces", BR_CYN),
+            c("  8) AmneziaWG runtime (install & verify)", BR_CYN),
             "",
             c("CONFIGURATION", BR_BLU),
-            c("  8) Environment settings", BR_BLU),
-            c("  9) Panel settings", BR_BLU),
-            c(" 10) Runtime & workers", BR_BLU),
-            c(" 11) Telegram settings", BR_BLU),
+            c("  9) Environment settings", BR_BLU),
+            c(" 10) Panel settings", BR_BLU),
+            c(" 11) Runtime & workers", BR_BLU),
+            c(" 12) Telegram settings", BR_BLU),
             "",
             c("SERVICES", BR_YEL),
-            c(" 12) Install / restart panel service", BR_YEL),
-            c(" 13) Install / restart Panel admin bot", BR_YEL),
-            c(" 14) Background workers (provisioning, monitor & bots)", BR_YEL),
+            c(" 13) Install / restart panel service", BR_YEL),
+            c(" 14) Install / restart Panel admin bot", BR_YEL),
+            c(" 15) Background workers (provisioning, monitor & bots)", BR_YEL),
             "",
             c("  0) Back", DIM),
         ]
@@ -2817,18 +2696,20 @@ def install_menu():
         elif ch == "7":
             wireguard_setup(root)
         elif ch == "8":
-            env_setup(root)
+            protocol_preparation_menu(root)
         elif ch == "9":
-            panel_settings(root)
+            env_setup(root)
         elif ch == "10":
-            runtime(root)
+            panel_settings(root)
         elif ch == "11":
-            telegram_settings(root)
+            runtime(root)
         elif ch == "12":
-            _service_option(root)
+            telegram_settings(root)
         elif ch == "13":
-            telegram_option(root)
+            _service_option(root)
         elif ch == "14":
+            telegram_option(root)
+        elif ch == "15":
             reseller_bot_option(root)
         elif ch == "0":
             return
@@ -3678,24 +3559,9 @@ def _download_file(url: str, target: Path) -> None:
         )
 
     if not zipfile.is_zipfile(target):
-        try:
-            preview = target.read_bytes()[:300].decode(
-                "utf-8",
-                "replace",
-            )
-        except Exception:
-            preview = ""
-
         target.unlink(missing_ok=True)
+        raise RuntimeError("GitHub response is not a valid ZIP archive.")
 
-        raise RuntimeError(
-            "GitHub response is not a valid ZIP archive."
-            + (
-                f" Response preview: {preview!r}"
-                if preview
-                else ""
-            )
-        )
 
 def _extract_release_zip(
     zip_path: Path,
@@ -3755,11 +3621,11 @@ def _extract_release_zip(
     )
 
 
-def _run_coordinated_update(root, archive=None, tag='main'):
+def _run_coordinated_update(root, archive=None, tag='latest'):
     root=Path(root).resolve()
     helper=root/'scripts'/'panel_update.py'
     if not helper.is_file():
-        err('Coordinated update helper is missing. Install Phase 7 manually first.')
+        err('Coordinated update helper is missing. Install the current coordinated-update package manually first.')
         return False
     python=root/'venv'/'bin'/'python'
     cmd=[str(python if python.is_file() else Path(sys.executable)),str(helper),'--root',str(root),
@@ -3773,7 +3639,7 @@ def _run_coordinated_update(root, archive=None, tag='main'):
 
 def update_project(root: Path):
     if not isitroot():err('Update requires sudo/root.');pause();return
-    if confirm('Install compatible main-branch code and restart previously active services?',default_yes=False):
+    if confirm('Install the latest authenticated release and restart previously active services?',default_yes=False):
         _run_coordinated_update(root)
     pause()
 
@@ -3826,7 +3692,7 @@ def downgrade_project(root: Path):
     )
 
     if not confirm(
-        f"Downgrade to {release['tag']} now?",
+        f"Install authenticated release {release['tag']} now?",
         default_yes=False,
     ):
         warn("Canceled.")
@@ -3834,10 +3700,7 @@ def downgrade_project(root: Path):
         return
 
     try:
-        with tempfile.TemporaryDirectory(prefix='wg-panel-release-') as tmp:
-            archive=Path(tmp)/'release.zip'
-            _download_file(release['zipball_url'],archive)
-            _run_coordinated_update(root,archive,release['tag'])
+        _run_coordinated_update(root,tag=release['tag'])
     except Exception as exc:
         err(f'Release deployment failed: {exc}')
 
@@ -4140,7 +4003,7 @@ def _wg_binary():
 
 def _wgpanel_command(root: Path):
     target = Path("/usr/local/bin/wgpanel")
-    script_path = Path(__file__).resolve()
+    script_path = (root / "wg.py").resolve() if (root / "wg.py").is_file() else Path(__file__).resolve()
 
     if _already_installed(target, script_path):
         return
@@ -4217,6 +4080,79 @@ def postgres_manager_menu():
     except OSError as exc:
         err(f'Could not launch PostgreSQL Manager: {type(exc).__name__}')
         pause()
+
+
+def protocol_preparation_menu(root):
+    script = root / 'agent' / 'protocols.py'
+    if not isitroot():
+        err('Run sudo wgpanel to install AmneziaWG.')
+        pause()
+        return
+    if not script.is_file():
+        err('Update the panel before using AmneziaWG runtime setup.')
+        pause()
+        return
+    clear()
+    header("AmneziaWG runtime", "Panel / Install & setup")
+    try:
+        status = subprocess.run([sys.executable, str(script), 'status', '--summary'], check=False, timeout=30, capture_output=True, text=True)
+        lines = []
+        if status.returncode == 0:
+            for line in (getattr(status, 'stdout', '') or '').splitlines():
+                line = line.strip()
+                if line == 'WireGuard: Tools detected':
+                    lines.append(c(line, BR_GRN))
+                elif line.startswith('AmneziaWG: AWG ') and line.endswith(' prepared'):
+                    lines.append(c(line, BR_CYN))
+                elif line in ('WireGuard: Tools not detected', 'AmneziaWG: Not prepared', 'AmneziaWG: External runtime detected'):
+                    lines.append(c(line, BR_YEL))
+                elif line:
+                    lines.append(c(line, BR_WHT))
+        if not lines:
+            lines.append(c('Runtime status unavailable.', BR_YEL))
+            if status.returncode:
+                lines.append(c(f'Status check exited with code {status.returncode}.', DIM))
+        lines.extend(['', c('Prepared does not mean verified.', DIM),
+                      c('No customer interface is created or started here.', DIM)])
+        print(box('Runtime status', lines, border_color=BR_CYN))
+        print()
+        print(box('Runtime actions', [
+            c('INSTALL & VERIFY', BR_GRN),
+            '1) Install & verify AWG 2.0',
+            '2) Install & verify AWG 3.1',
+            '',
+            c('ADVANCED / MANUAL BUILD', BR_CYN),
+            '3) Prepare AWG 2.0 (manual build)',
+            '4) Prepare AWG 3.1 (manual build)',
+            '',
+            '0) Back',
+        ], border_color=BR_CYN))
+        print()
+        choice = _menu_input()
+        if choice not in ('1', '2', '3', '4'):
+            return
+        managed = choice in ('1', '2')
+        python = root / 'venv' / 'bin' / 'python'
+        if managed and not python.is_file():
+            warn('Complete Python dependency setup before managed AWG installation.')
+            pause()
+            return
+        print(box('Before installing', [
+            c('A dedicated locked build account is created automatically.', BR_WHT),
+            c('Missing build dependencies may be installed.', BR_YEL),
+        ], border_color=BR_YEL))
+        if not confirm('Continue?', False):
+            return
+        result = subprocess.run([str(python) if managed else sys.executable, '-m', 'agent.protocols', 'prepare', '--generation', '2.0' if choice in ('1','3') else '3.1', '--managed-local' if managed else '--panel-lock'], cwd=str(root), check=False)
+        if result.returncode:
+            warn('AmneziaWG preparation could not finish. Review the error and retry from Install & setup.')
+        elif managed:
+            info('Runtime job submitted. Check AmneziaWG → Runtime / Diagnostics in the panel for the installation and verification result.')
+        else:
+            info('Manual preparation finished. Use Install & verify to verify the runtime before creating an interface.')
+    except (OSError, subprocess.SubprocessError) as exc:
+        err(f'AmneziaWG setup could not run: {type(exc).__name__}')
+    pause()
 
 
 def main_menu():

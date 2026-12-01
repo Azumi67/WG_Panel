@@ -28,6 +28,7 @@ FIELDS = {
     'peer_endpoint': ('Fixed client endpoint', 'آدرس و پورت ثابت کاربر'),
     'dns': ('DNS servers', 'سرورهای DNS'),
     'mtu': ('Client MTU (bytes)', 'MTU کاربر (بایت)'),
+    'awg_client_options': ('AWG client settings', 'تنظیمات کاربر AWG'),
     'persistent_keepalive': ('Keepalive', 'فاصلهٔ ارسال Keepalive'),
 }
 HINTS = {
@@ -46,6 +47,7 @@ HINTS = {
     'peer_endpoint': ('Enter the client’s fixed host and UDP port.', 'نام میزبان یا IP ثابت کاربر و پورت UDP را وارد کنید.'),
     'dns': ('Enter DNS server IPs separated by commas.', 'آدرس سرورهای DNS را با ویرگول جدا کنید.'),
     'mtu': ('Client MTU in BYTES, not a port or an IP. Example: 1420 is common, but not universal; some IPv6 paths need 1280. Use the value advised by your administrator, or Skip for the panel default (1420). Range: 576–9000.', 'MTU بر حسب بایت است، نه پورت یا IP. مقدار 1420 متداول است اما برای همه اتصال‌ها مناسب نیست؛ برخی مسیرهای IPv6 به 1280 نیاز دارند. مقدار تعیین‌شده توسط مدیر را وارد کنید یا برای مقدار پیش‌فرض پنل (1420) رد کنید. محدوده: 576 تا 9000.'),
+    'awg_client_options': ('Enter Jc Jmin Jmax as three integers, or inherit. Other parameters match the interface.', 'سه عدد Jc Jmin Jmax را با فاصله وارد کنید یا inherit را برای تنظیمات پیش‌فرض بنویسید.'),
     'persistent_keepalive': ('Enter the interval in seconds (0 to turn it off).', 'فاصله را به ثانیه وارد کنید. صفر یعنی خاموش.'),
 }
 KEYS = {'traffic':('data_limit_value','data_limit_unit','customer_unlimited'),
@@ -118,7 +120,7 @@ def export_peer(peer, host, *, qr=False, config=None):
     if config is None:
         config=host['_client_conf_txt'](peer)
     if not qr:
-        return {'document':config,'filename':f'peer-{peer.id}.conf'}
+        return {'document':config,'filename':f'peer-{peer.id}.conf','mime':'application/octet-stream'}
     import io
     import qrcode
     from panel_core.qr import PNGImage
@@ -172,6 +174,9 @@ def authorized_fields(account, iface, section, mode, host, *, editing=False):
     fields = ['count'] if mode == 'bulk' else []
     fields.extend(('name','traffic','days'))
     if mode == 'quick':
+        from panel_core.awg_runtime import is_customer_awg
+        if 'network_options' in permissions and is_customer_awg(iface):
+            fields.append('awg_client_options')
         return fields
     fields.extend(('start_on_first_use','phone_number','telegram_id'))
     if section == 'subscriptions':
@@ -190,6 +195,9 @@ def authorized_fields(account, iface, section, mode, host, *, editing=False):
         if not policy or policy.get('allow_fixed'):
             fields.append('peer_endpoint')
         fields.extend(('dns','mtu','persistent_keepalive'))
+        if not editing:
+            from panel_core.awg_runtime import is_customer_awg
+            if is_customer_awg(iface): fields.append('awg_client_options')
     return fields
 
 
@@ -221,6 +229,9 @@ def checked_operation(account, operation, host):
     if 'address' in opts:
         m.requested_address(iface,opts['address'])
     m.validate_options(account,opts)
+    if opts.get('awg_client_options'):
+        from panel_core.awg_runtime import interface_parameters, validate_client_options
+        validate_client_options(opts['awg_client_options'], interface_parameters(iface))
     if operation.get('profile'):
         own_profile(account, section, operation['profile'])
     return iface
@@ -317,6 +328,9 @@ class CustomerWizard:
 
     def value(self, field):
         values = self.values
+        if field == 'awg_client_options':
+            options = values.get(field) or {}
+            return ' '.join(str(options[k]) for k in ('Jc','Jmin','Jmax')) if options else self.tr('Interface defaults','پیش‌فرض رابط')
         if field == 'traffic':
             if values.get('customer_unlimited'):return self.tr('Remaining plan allowance','سهمیهٔ باقی‌ماندهٔ پلن')
             if 'data_limit_value' not in values:return ''
@@ -347,7 +361,11 @@ class CustomerWizard:
         title = self.tr('Create peer','ساخت کاربر') if self.section=='peers' else self.tr('Create subscription','ساخت اشتراک')
         if self.mode=='bulk':title=self.tr('Create peers in bulk','ساخت گروهی کاربران')
         if self.editing:title=self.tr('Edit customer','ویرایش مشتری')
-        lines=['<b>'+title+'</b>',escape(isolated(self.iface.name))]
+        from panel_core.awg_telegram import protocol_name
+        protocol = protocol_name(self.iface)
+        lines=['<b>'+title+'</b>',escape(isolated(self.iface.name))+' · '+protocol]
+        if protocol == 'AmneziaWG':
+            lines.append(self.tr('AWG defaults come from the administrator interface. Client junk settings are optional when permitted.', 'پیش‌فرض AWG از رابط مدیر است. تغییر تنظیمات کاربر در صورت داشتن مجوز اختیاری است.'))
         rows=[]
         nonce=self.draft['nonce']
         def choice(label, verb):
@@ -492,6 +510,10 @@ class CustomerWizard:
         if field in ('start_on_first_use','include_internal_network'):
             if raw not in ('yes','no'):raise ValueError()
             return {field:raw=='yes'}
+        if field=='awg_client_options':
+            from panel_core.awg_telegram import junk_options
+            from panel_core.awg_runtime import interface_parameters
+            return {field:junk_options(raw,interface_parameters(self.iface))}
         if field=='address':return {field:m.requested_address(self.iface,raw)}
         if field in ('phone_number','telegram_id'):
             entries=[v.strip() for v in re.split(r'[,،\n]',raw)] if self.mode=='bulk' else [raw]
@@ -572,7 +594,7 @@ class CustomerWizard:
             elif step=='name' and self.mode=='guided' and action=='quick' and not self.editing:
                 self.mode=self.draft['mode']='quick'
                 self.draft.pop('profile',None)
-                self.fields=['name','traffic','days']
+                self.fields=authorized_fields(self.account,self.iface,self.section,self.mode,self.host)
                 self.values={k:v for k,v in self.values.items() if k=='name'}
                 self.save('name')
             elif action=='profiles' and step=='name' and not self.editing and 'profiles' in grants(self.account):

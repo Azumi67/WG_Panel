@@ -2194,3 +2194,44 @@ html[data-motion="immersive"] .bg-wave{animation-duration:12s!important}
 html[data-motion="immersive"] .bg-orbits,html[data-motion="immersive"] .bg-lines{animation-duration:19s!important}
 @media (prefers-reduced-motion:reduce){html[data-motion="cinematic"] .bg-orb,html[data-motion="cinematic"] .bg-wave,html[data-motion="cinematic"] .portal-hero,html[data-motion="cinematic"] .portal-icon,html[data-motion="cinematic"] .quick-stats article,html[data-motion="cinematic"] .stat-card{animation:none!important;transform:none!important}
 }
+
+.protocol-client-links{display:flex;flex-wrap:wrap;gap:10px;align-items:start}.protocol-client-group{display:grid;gap:5px;min-width:0}.protocol-client-group>b{font-size:.8rem;color:var(--text)}.protocol-client-group>.client-links{justify-content:flex-start;width:auto}.protocol-loc-label{font-size:.72rem;color:var(--accent);font-weight:700;white-space:nowrap}
+
+.protocol-client-group .awg-app-link{width:auto;min-width:0;flex:0 1 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;gap:6px;font-size:.78rem;white-space:nowrap}.protocol-client-group .awg-app-link span{font-weight:600}.protocol-client-group{max-width:100%}.protocol-client-group .client-links{flex-wrap:wrap;max-width:100%}
+
+/* Mixed-protocol download cards: bound every group to the actual module width. */
+html[data-layout] .install-card:has(.awg-app-link) {
+  grid-template-columns: minmax(0,1fr)!important; align-content:start!important; gap:9px!important;
+}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-links {
+  display:grid!important; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+  width:100%; min-width:0; gap:9px; align-items:start!important; justify-content:stretch!important;
+}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group {width:100%; min-width:0; max-width:100%;}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group>.client-links {
+  display:grid!important; grid-template-columns:repeat(auto-fit,minmax(min(100%, max(154px, calc((100% - 5px) / 2))),1fr));
+  width:100%; min-width:0; gap:5px; justify-content:stretch!important;
+}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group:not(:has(.awg-app-link))>.client-links {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group .client-links a {
+  box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:38px; height:auto;
+}
+html[data-layout] .install-card .protocol-client-group .awg-app-link {
+  display:grid; grid-template-columns:14px minmax(0,1fr); justify-items:start; align-items:center;
+  padding:6px; gap:5px; font-size:.75rem; white-space:normal; border-radius:9px;
+}
+html[data-layout] .install-card .protocol-client-group .awg-app-link span {min-width:0; overflow-wrap:normal; word-break:normal; line-height:1.2;}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group {grid-template-columns:minmax(0,1fr);}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group>b {min-width:0; overflow-wrap:anywhere;}
+html[data-layout] .install-card:has(.awg-app-link) .protocol-client-group:not(:has(.awg-app-link))>.client-links {grid-template-columns:repeat(auto-fit,minmax(min(100%,32px),1fr));}
+/* Several legacy grid rules reset named areas to auto, leaving the module in
+   a single 12-column track. Restore its area for the stock desktop layouts. */
+@media (min-width:701px) {
+  html:is([data-layout="cards"],[data-layout="executive"],[data-layout="showcase"],[data-layout="profile"],[data-layout="split"],[data-layout="console"])[data-module-1="configs"][data-module-2="usage"][data-module-3="install"][data-module-4="support"][data-module-configs-size="auto"][data-module-usage-size="auto"][data-module-install-size="auto"][data-module-support-size="auto"] .portal-content>.install-card:has(.awg-app-link) {
+    grid-area:install!important;
+  }
+}
+
+html[data-layout] .install-card .protocol-client-group .awg-app-link:has(span[data-app-name="vpn"]) span {white-space:nowrap; font-size:clamp(.65rem, 3.2vw, .75rem);}

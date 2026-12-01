@@ -1,5 +1,6 @@
 def build_routes(*,
     InterfaceConfig,
+    _wg_runtime_snapshot,
     Peer,
     current_app,
     db,
@@ -98,62 +99,15 @@ def build_routes(*,
                 uptime_unit = 'h'
                 uptime_str = f'{hours}h'
 
-            active_within_seconds = 180
+            from panel_core.runtime_counters import handshake_window
+            active_within_seconds = handshake_window()
             now_epoch = int(
                 time.time()
             )
 
-            handshake_map = {}
-
-            try:
-                process = subprocess.run(
-                    [
-                        'wg',
-                        'show',
-                        'all',
-                        'latest-handshakes',
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=3,
-                    check=False,
-                )
-
-                if process.returncode == 0:
-                    for raw_line in (
-                        process.stdout
-                        or ''
-                    ).splitlines():
-
-                        parts = (
-                            raw_line.split()
-                        )
-
-                        if len(parts) < 3:
-                            continue
-
-                        iface_name = parts[0]
-                        public_key = parts[1]
-                        raw_timestamp = parts[2]
-
-                        try:
-                            timestamp = int(
-                                raw_timestamp
-                                or 0
-                            )
-
-                        except Exception:
-                            timestamp = 0
-
-                        handshake_map[
-                            (
-                                iface_name,
-                                public_key,
-                            )
-                        ] = timestamp
-
-            except Exception:
-                handshake_map = {}
+            local_names = [row.name for row in InterfaceConfig.query.all()
+                           if not row.node_id and ':' not in row.name]
+            _, handshake_map = _wg_runtime_snapshot(local_names)
 
             activity = {
                 'active': 0,

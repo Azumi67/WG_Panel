@@ -115,3 +115,6 @@ html[data-design][data-theme] body .rp-desk dialog.rp-manage-dialog .rp-manage-p
  html[data-design][data-theme] body .rp-desk dialog.rp-manage-dialog .rp-manage-content{flex:none;width:100%!important;min-width:0;max-width:100%;padding:0!important}
  html[data-design][data-theme] body .rp-desk dialog.rp-manage-dialog .rp-budget-fields{grid-template-columns:minmax(0,1fr)!important}
 }
+
+html[data-design][data-theme] body .rp-telegram-page .rp-fields .rp-field{min-width:0;max-width:100%}
+html[data-design][data-theme] body .rp-telegram-page .rp-fields input:is([name=token],[name=bot_token]){width:100%;min-width:0;max-width:100%;box-sizing:border-box;font-size:16px}

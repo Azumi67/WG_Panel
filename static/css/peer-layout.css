@@ -1602,3 +1602,195 @@ body.dark.peers-page .peer-network-block.peer-row-network{
   body.peers-page .peer-usage-block .peer-row-label,body.peers-page .peer-data,body.peers-page .peer-timer,body.peers-page .peer-usage-meter{grid-column:1!important;}
   body.peers-page .peer-timer{justify-self:start!important;max-width:100%!important;}
 }
+
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;min-width:0!important;box-sizing:border-box!important;overflow:visible!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.peer-profile-toggle{display:flex!important;position:relative!important;flex:0 0 auto!important;align-items:center!important;gap:10px!important;width:auto!important;min-width:max-content!important;max-width:100%!important;height:auto!important;min-height:40px!important;margin:0!important;padding:4px 2px!important;cursor:pointer;box-sizing:border-box!important;color:inherit!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-toggle input{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;margin:0!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-label{display:block!important;white-space:nowrap!important;font-size:13px!important;font-weight:700!important;line-height:1.4!important;color:inherit!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-track{position:relative!important;display:block!important;flex:0 0 42px!important;width:42px!important;height:24px!important;box-sizing:border-box!important;border-radius:999px;background:#68778a;border:1px solid #8997a8}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-track::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .16s ease}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-toggle input:checked+.peer-profile-track{background:var(--ws-accent,#7157db);border-color:var(--ws-accent,#7157db)}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-toggle input:checked+.peer-profile-track::after{transform:translateX(18px)}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-toggle input:focus-visible+.peer-profile-track{outline:2px solid var(--ws-accent,#7157db);outline-offset:3px}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-toggle input:disabled+.peer-profile-track{opacity:.5}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.profile-picker{flex:1 1 250px!important;width:auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;grid-template-columns:20px minmax(0,1fr) 34px 34px!important;gap:6px!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.profile-picker select{min-width:0!important;max-width:100%!important;width:100%!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.profile-picker>i{display:block!important;width:auto!important;min-width:0!important}
+html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.profile-picker .icon-btn{width:34px!important;min-width:34px!important;max-width:34px!important}
+@media(max-width:600px){html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.peer-profile-toggle{flex:1 0 100%!important}html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.profile-picker{flex:1 1 100%!important;width:100%!important;grid-template-columns:minmax(0,1fr) 34px 34px!important}html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-controls>.profile-picker>i{display:none!important}}
+@media(prefers-reduced-motion:reduce){html[data-design][data-theme] body #peer-modal #create-peer-form .peer-profile-track::after{transition:none}}
+
+/* Compact interface creation using the active workspace palette. */
+html[data-design][data-theme] body #iface-create-modal .interface-studio{box-sizing:border-box!important;width:min(660px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important;max-height:calc(100dvh - 32px)!important;overflow:auto!important;background:var(--ws-panel)!important;border:1px solid var(--ws-line)!important;border-radius:14px!important;color:var(--ws-text)!important}
+html[data-design][data-theme] body #iface-create-modal .interface-studio>h2{background:var(--ws-raised)!important;border-color:var(--ws-line)!important;color:var(--ws-text)!important;padding:12px 44px 12px 16px!important}
+html[data-design][data-theme] body #iface-create-modal .interface-studio>p.muted{color:var(--ws-muted)!important;padding:9px 16px!important}
+html[data-design][data-theme] body #iface-create-form .iface-create-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;padding:0!important}
+html[data-design][data-theme] body #iface-create-form .form-group{min-width:0!important;gap:4px!important}
+html[data-design][data-theme] body #iface-create-form .form-group.wide{grid-column:1/-1!important}
+html[data-design][data-theme] body #iface-create-form .input{box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:36px!important;background:var(--ws-raised)!important;border-color:var(--ws-line)!important;color:var(--ws-text)!important}
+html[data-design][data-theme] body #iface-create-form .small-text{color:var(--ws-muted)!important;font-size:11px!important}
+html[data-design][data-theme] body #iface-create-form .iface-create-actions{gap:8px!important;padding-top:10px!important;border-color:var(--ws-line)!important}
+@media(max-width:600px){html[data-design][data-theme] body #iface-create-form .iface-create-grid{grid-template-columns:minmax(0,1fr)!important}html[data-design][data-theme] body #iface-create-form .input{font-size:16px!important;min-height:40px!important}}
+
+html[data-design][data-theme] body.peers-page .peer-card .peer-usage-block.peer-row-usage{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:center!important}
+html[data-design][data-theme] body.peers-page .peer-card .peer-usage-block :is(.peer-data,.peer-timer){width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:32px!important;justify-self:stretch!important;white-space:normal!important;box-sizing:border-box!important;padding:5px 8px!important;overflow:hidden!important}
+html[data-design][data-theme] body.peers-page .peer-card .peer-usage-block :is(.data-summary,.timer-text){min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;text-overflow:clip!important;line-height:1.35!important}
+html[data-design][data-theme] body.peers-page .peer-card .peer-usage-block :is(.peer-data,.peer-timer)>i{flex-shrink:0!important}
+@media(max-width:560px){html[data-design][data-theme] body.peers-page .peer-card .peer-usage-block.peer-row-usage{grid-template-columns:minmax(0,1fr)!important}}
+
+html[data-design][data-theme] body #iface-create-modal .interface-studio{width:min(520px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important}
+#iface-create-form .iface-protocol-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border:0;padding:0;margin:0 0 10px;min-width:0;color:inherit}
+#iface-create-form .iface-protocol-picker legend{font-weight:600;margin-bottom:5px;font-size:12px}
+#iface-create-form .iface-protocol-picker label{display:flex;align-items:center;gap:6px;border:1px solid var(--ws-line,var(--line,#999));border-radius:9px;padding:8px;background:var(--ws-raised,var(--card-bg));font-size:13px;cursor:pointer}
+#iface-create-form .iface-protocol-picker label:has(input:checked){border-color:var(--ws-text,var(--text));font-weight:700}
+#iface-create-form .iface-protocol-picker label:has(input:disabled){opacity:.55;cursor:not-allowed}
+#iface-create-form #iface-protocol-status{grid-column:1/-1;color:var(--ws-muted,var(--muted));font-size:11px;line-height:1.4}
+#iface-create-form [data-wg-only][hidden]{display:none!important}
+html[data-design][data-theme] body #iface-create-form .iface-create-grid{gap:8px!important}
+html[data-design][data-theme] body #iface-create-form .form-group{margin:0!important}
+
+/* Interface creation: isolate native form controls from shared editor switches. */
+html[data-design][data-theme] body.peers-page #iface-create-modal .modal-content.interface-studio {
+  --ic-accent:var(--ws-accent); --ic-surface:var(--ws-panel); --ic-field:var(--ws-raised);
+  --ic-text:var(--ws-text); --ic-muted:var(--ws-muted); --ic-line:var(--ws-line);
+  width:min(560px,calc(100vw - 24px))!important; max-width:calc(100vw - 24px)!important;
+  max-height:calc(100dvh - 24px)!important; padding:0!important; overflow:auto!important;
+  background:var(--ic-surface)!important; color:var(--ic-text)!important;
+  border:1px solid var(--ic-line)!important; border-radius:16px!important;
+  box-sizing:border-box!important;
+}
+html[data-design=legacy][data-theme] body.peers-page #iface-create-modal .modal-content.interface-studio{border-radius:12px!important}
+html[data-design][data-theme] body.peers-page #iface-create-modal .interface-studio>h2 {
+  margin:0!important; padding:16px 54px 8px 18px!important; background:transparent!important;
+  color:var(--ic-text)!important; border:0!important; font-size:18px!important; line-height:1.3!important;
+}
+html[data-design][data-theme] body.peers-page #iface-create-modal .interface-studio>p.muted {
+  margin:0!important; padding:0 18px 12px!important; color:var(--ic-muted)!important;
+  font-size:12px!important; line-height:1.5!important; border-bottom:1px solid var(--ic-line)!important;
+}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-close {
+  top:12px!important; right:12px!important; width:30px!important; height:30px!important;
+  color:var(--ic-text)!important; background:var(--ic-field)!important; border:1px solid var(--ic-line)!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form {
+  display:block!important; width:100%!important; margin:0!important; padding:14px 18px 16px!important; box-sizing:border-box!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker {
+  display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:8px!important;
+  border:0!important; padding:0!important; margin:0 0 13px!important; min-width:0!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker legend {
+  padding:0!important; margin:0 0 6px!important; color:var(--ic-text)!important; font-size:12px!important; font-weight:600!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker label {
+  display:flex!important; flex-direction:row!important; align-items:center!important; justify-content:flex-start!important;
+  gap:8px!important; margin:0!important; padding:8px 10px!important; min-width:0!important; min-height:40px!important;
+  height:auto!important; box-sizing:border-box!important; border:1px solid var(--ic-line)!important;
+  border-radius:9px!important; background:var(--ic-field)!important; color:var(--ic-text)!important; cursor:pointer;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker label:has(input:checked) {
+  background:var(--ws-soft)!important; border-color:var(--ic-accent)!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker label:has(input:disabled){opacity:.55;cursor:not-allowed}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker label strong {
+  display:block!important; background:transparent!important; color:var(--ic-text)!important; box-shadow:none!important;
+  font-size:13px!important; font-weight:600!important; line-height:1.25!important; white-space:normal!important; overflow-wrap:anywhere;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker input[type=radio] {
+  appearance:none!important; -webkit-appearance:none!important; display:block!important; position:static!important;
+  opacity:1!important; flex:0 0 16px!important; width:16px!important; min-width:16px!important; max-width:16px!important;
+  height:16px!important; min-height:16px!important; max-height:16px!important; margin:0!important; padding:0!important;
+  border:1.5px solid var(--ic-muted)!important; border-radius:50%!important; background:transparent!important; box-shadow:none!important; cursor:inherit;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-protocol-picker input[type=radio]:checked {
+  border-color:var(--ic-accent)!important; background:radial-gradient(circle,var(--ic-accent) 0 4px,transparent 4.5px)!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form :is(.iface-protocol-picker label,.iface-start-option):has(input:focus-visible){outline:2px solid var(--ic-accent)!important;outline-offset:2px!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form #iface-protocol-status {
+  grid-column:1/-1!important; margin:0!important; padding:0!important; color:var(--ic-muted)!important; font-size:11px!important; line-height:1.45!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-create-grid {
+  display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:10px 12px!important; padding:0!important; margin:0!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .form-group {
+  display:flex!important; flex-direction:column!important; min-width:0!important; gap:5px!important; padding:0!important; margin:0!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form [data-wg-only][hidden]{display:none!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .form-group.wide,
+html[data-design][data-theme] body #iface-create-modal #iface-create-form:has(input[value=awg]:checked) .form-group:has(#iface-new-port){grid-column:1/-1!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .form-group>label:not(.iface-start-option){color:var(--ic-text)!important;font-size:12px!important;font-weight:600!important;line-height:1.35!important;margin:0!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .form-group label small{color:var(--ic-muted)!important;font-size:11px!important;font-weight:400!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .input {
+  box-sizing:border-box!important; width:100%!important; min-width:0!important; height:38px!important; min-height:38px!important;
+  padding:8px 10px!important; margin:0!important; background:var(--ic-field)!important; color:var(--ic-text)!important;
+  border:1px solid var(--ic-line)!important; border-radius:8px!important; font-size:13px!important; font-weight:500!important; box-shadow:none!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option {
+  display:flex!important; align-items:center!important; flex-direction:row!important; gap:10px!important;
+  margin:2px 0 0!important; padding:10px!important; min-height:44px!important; border:1px solid var(--ic-line)!important;
+  border-radius:9px!important; background:var(--ic-field)!important; color:var(--ic-text)!important; cursor:pointer;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option input[type=checkbox] {
+  appearance:none!important; -webkit-appearance:none!important; position:relative!important; display:block!important; opacity:1!important;
+  flex:0 0 34px!important; width:34px!important; min-width:34px!important; height:20px!important; min-height:20px!important;
+  padding:0!important; margin:0!important; border:1px solid var(--ic-muted)!important; border-radius:999px!important; background:var(--ic-line)!important; box-shadow:none!important; cursor:pointer;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option input[type=checkbox]::after {
+  content:""; position:absolute; left:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#fff;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option input:checked {background:var(--ic-accent)!important;border-color:var(--ic-accent)!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option input:checked::after{transform:translateX(14px)}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option div{min-width:0;display:grid;gap:2px}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-start-option strong{color:var(--ic-text)!important;font-size:12px!important;line-height:1.3!important}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-create-actions {
+  display:flex!important; flex-wrap:wrap!important; justify-content:flex-end!important; gap:8px!important;
+  position:static!important; margin:14px 0 0!important; padding:12px 0 0!important; background:transparent!important;
+  border:0!important; border-top:1px solid var(--ic-line)!important; box-shadow:none!important;
+}
+html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-create-actions .btn{min-height:36px!important;padding:8px 12px!important;font-size:12px!important;white-space:normal!important}
+@media(max-width:480px){
+  html[data-design][data-theme] body #iface-create-modal #iface-create-form{padding:12px!important}
+  html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-create-grid{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  html[data-design][data-theme] body #iface-create-modal #iface-create-form .input{font-size:16px!important;min-height:40px!important}
+  html[data-design][data-theme] body #iface-create-modal #iface-create-form .iface-create-actions .btn{flex:1 1 auto!important}
+}
+
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label > :is(strong,span),
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label > input:checked + :is(strong,span) {
+  display:block!important; position:static!important; background:none!important; border:0!important;
+  box-shadow:none!important; color:var(--ic-text,var(--ws-text))!important; padding:0!important; margin:0!important;
+  width:auto!important; height:auto!important; min-width:0!important; min-height:0!important;
+  border-radius:0!important; transform:none!important; font-size:13px!important; font-weight:600!important;
+  line-height:1.3!important; user-select:none; -webkit-user-select:none;
+}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label > :is(strong,span)::before,
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label > :is(strong,span)::after {content:none!important;display:none!important}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label{user-select:none;-webkit-user-select:none}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label:has(input:checked){outline:none!important;box-shadow:none!important}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-protocol-picker label:has(input:focus-visible){outline:2px solid var(--ic-accent)!important;outline-offset:2px!important}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .form-group:has(#iface-new-dns){grid-column:1/-1!important;order:4}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .form-group:has(#iface-new-auto-up){grid-column:1/-1!important;order:5}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .form-group:has(#iface-new-mtu){order:3}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .form-group:has(#iface-new-port){order:2}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .form-group:has(#iface-new-dns) > .small-text{margin:0!important;padding:0!important;font-size:11px!important;line-height:1.35!important}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-start-option small{color:var(--ic-muted)!important;font-size:11px!important;line-height:1.35!important;margin:0!important;padding:0!important}
+html[data-design][data-theme] body.peers-page #iface-create-modal #iface-create-form .iface-create-actions{margin-top:12px!important;padding-top:10px!important}
+html[data-design][data-theme=dark] body.peers-page [data-reseller-visibility] > select#reseller-visibility-mode.reseller-visibility-select {
+  color-scheme:dark!important; color:var(--ws-text,#e2edf3)!important;
+  background:var(--ws-raised,#14232b)!important; border:1px solid var(--ws-line,#405563)!important;
+  box-shadow:none!important; appearance:auto!important; -webkit-appearance:menulist!important;
+}
+html[data-design][data-theme=dark] body.peers-page [data-reseller-visibility] > select#reseller-visibility-mode.reseller-visibility-select option {
+  color:var(--ws-text,#e2edf3)!important; background:var(--ws-raised,#14232b)!important;
+}
+html[data-design][data-theme=light] body.peers-page [data-reseller-visibility] > select#reseller-visibility-mode.reseller-visibility-select {
+  color-scheme:light!important; color:var(--ws-text,#172434)!important;
+  background:var(--ws-raised,#fff)!important; border:1px solid var(--ws-line,#d5dde5)!important;
+  appearance:auto!important; -webkit-appearance:menulist!important;
+}
+html[data-design][data-theme=light] body.peers-page [data-reseller-visibility] > select#reseller-visibility-mode.reseller-visibility-select option {
+  color:var(--ws-text,#172434)!important; background:var(--ws-raised,#fff)!important;
+}
+html[data-design][data-theme] body.peers-page [data-reseller-visibility] > select#reseller-visibility-mode.reseller-visibility-select:focus-visible {
+  outline:2px solid var(--ws-accent)!important;outline-offset:2px!important;
+}

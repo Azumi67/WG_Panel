@@ -1,20 +1,18 @@
 [Unit]
-Description=WireGuard Panel – Telegram Bot
-After=network-online.target
+Description=WG Panel administrator Telegram bot
+After=network-online.target wg-panel.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=root
-Group=root
-
-WorkingDirectory=/root/wp2
-EnvironmentFile=-/root/wg/.env
-ExecStart=/root/wg/venv/bin/python /root/wp2/telegram_bot.py
-
+WorkingDirectory=/usr/local/bin/WG_Panel
+EnvironmentFile=/usr/local/bin/WG_Panel/.env
+ExecStart=/usr/local/bin/WG_Panel/venv/bin/python /usr/local/bin/WG_Panel/telegram_bot.py
 Restart=on-failure
 RestartSec=5
-
+TimeoutStopSec=60
+UMask=0077
 NoNewPrivileges=yes
 LimitNOFILE=65535
 

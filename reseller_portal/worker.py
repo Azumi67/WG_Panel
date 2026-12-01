@@ -270,8 +270,10 @@ def run_shop_delivery(app, stop):
                     chats = [chat for chat, in query.with_entities(Notice.telegram_id).group_by(Notice.telegram_id)
                              .order_by(func.min(Notice.id)).limit(4-len(pending))]
                     chats = list(dict.fromkeys([c for c in receipts if c not in pending]+chats))[:4-len(pending)]
+                    token = s.decrypt(encrypted) if chats else None
+                    db.session.rollback()
                     for chat in chats:
-                        future = replies.submit(send_chat, chat, s.decrypt(encrypted), encrypted, receipts.setdefault(chat,set()))
+                        future = replies.submit(send_chat, chat, token, encrypted, receipts.setdefault(chat,set()))
                         pending[chat] = future
                         pending_since[chat] = time.monotonic()
                         future.add_done_callback(lambda _: wake.set())
@@ -368,7 +370,7 @@ def run_telegram(app,stop):
     consecutive_transport_errors=0
     wake = shop_wakeup(app)
     from panel_core.telegram_commands import MenuPublisher
-    with workspace_telegram_clients() as connect, callback_answers(connect,'shop-buttons') as acknowledge, MenuPublisher(telegram) as publisher, app.app_context():
+    with workspace_telegram_clients() as connect, callback_answers(connect,'shop-buttons') as acknowledge, MenuPublisher(telegram, initializer=connect) as publisher, app.app_context():
         connect()
         bot_event('shop','INFO','poller_started')
         while not stop.is_set():
@@ -675,7 +677,7 @@ def main(argv=None):
                 for name in names:record(app.instance_path,name,'stopped')
                 return
             jobs.extend((run_lane, (app, HOST, stop), 'provision-lane-'+str(i)) for i in range(2))
-            jobs.append((run_notifications, (app, stop), 'provision-results'))
+            jobs.extend((run_notifications, (app, stop, i), name) for i, name in enumerate(('provision-results', 'provision-results-1')))
         if 'shop' in roles:
             jobs.extend(((run_telegram, (app, stop), 'plan-shop'),
                          (run_shop_delivery, (app, stop), 'plan-shop-delivery'),

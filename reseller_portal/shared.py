@@ -1,3 +1,4 @@
+from panel_core.config_download import attachment_headers
 from panel_core.qr import PNGImage
 
 from flask import request,g,abort,render_template,redirect,url_for,Response,session,current_app
@@ -172,7 +173,8 @@ def register(bp,member,host_get):
             endpoint=policy.get('endpoint') or endpoint
             networks=policy.get('internal_routes',[]) if policy.get('allow_internal') else []
         running = iface_running(i, host)
-        return dict(available_ips=list(ips or [])[:512],endpoint=endpoint,endpoint_default=endpoint,effective_endpoint=endpoint,endpoint_locked=bool(endpoint),scope_networks=networks,id=i.id,iface_id=i.id,name=i.name.split(':',1)[-1],iface=i.name.split(':',1)[-1],node_id=i.node_id,scope='node' if i.node_id else 'local',address=i.address,server_cidr=i.address,interface_address=i.address,dns=i.dns,mtu=i.mtu,listen_port=i.listen_port,label=i.name,location=i.name,online=running,is_up=running,status_source='live' if running is not None else 'unavailable')
+        from panel_core.awg_runtime import is_customer_awg, catalog_parameters
+        return dict(protocol='amneziawg' if is_customer_awg(i) else 'wireguard',awg_parameters=catalog_parameters(i),available_ips=list(ips or [])[:512],endpoint=endpoint,endpoint_default=endpoint,effective_endpoint=endpoint,endpoint_locked=bool(endpoint),scope_networks=networks,id=i.id,iface_id=i.id,name=i.name.split(':',1)[-1],iface=i.name.split(':',1)[-1],node_id=i.node_id,scope='node' if i.node_id else 'local',address=i.address,server_cidr=i.address,interface_address=i.address,dns=i.dns,mtu=i.mtu,listen_port=i.listen_port,label=i.name,location=i.name,online=running,is_up=running,status_source='live' if running is not None else 'unavailable')
     def owned_peers(node_scope=False,node=None,iface_id=None):
 
         ids=db.session.query(Ownership.peer_id).filter(
@@ -219,7 +221,8 @@ def register(bp,member,host_get):
         states=states or peer_states([p],host_get(),live=False,owner_account_id=g.reseller.id);state=states[p.id]
         resource=sub or p
         result={k:getattr(p,k,None) for k in m.FIELDS+m.NETWORK}
-        result.update(id=p.id,public_key=p.public_key,iface=p.iface.name.split(':',1)[-1],iface_id=p.iface_id,node_id=p.iface.node_id,scope='node' if p.iface.node_id else 'local',reseller_owner={'id':g.reseller.id,'username':g.reseller.username},address=p.address,endpoint=p.endpoint or '',endpoint_saved=p.endpoint or '',peer_endpoint=getattr(p,'peer_endpoint','') or '',status=p.status if access_ok else 'blocked',panel_status=p.status,conn_status=state['connection'],connection_status=state['connection'],data_limit=resource.data_limit_value,limit_unit=resource.data_limit_unit,used_bytes=m.usage(resource),unlimited=False,subscription_managed=bool(sub),subscription_id=row.subscription_id,subscription_name=sub.name if sub else '',rx=(state['rx'] or 0)/1048576,tx=(state['tx'] or 0)/1048576,display_timezone=zone_name())
+        from panel_core.awg_runtime import client_option_values, is_customer_awg
+        result.update(awg_client_options=client_option_values(p),protocol='amneziawg' if is_customer_awg(p.iface) else 'wireguard',id=p.id,public_key=p.public_key,iface=p.iface.name.split(':',1)[-1],iface_id=p.iface_id,node_id=p.iface.node_id,scope='node' if p.iface.node_id else 'local',reseller_owner={'id':g.reseller.id,'username':g.reseller.username},address=p.address,endpoint=p.endpoint or '',endpoint_saved=p.endpoint or '',peer_endpoint=getattr(p,'peer_endpoint','') or '',status=p.status if access_ok else 'blocked',panel_status=p.status,conn_status=state['connection'],connection_status=state['connection'],data_limit=resource.data_limit_value,limit_unit=resource.data_limit_unit,used_bytes=m.usage(resource),unlimited=False,subscription_managed=bool(sub),subscription_id=row.subscription_id,subscription_name=sub.name if sub else '',rx=(state['rx'] or 0)/1048576,tx=(state['tx'] or 0)/1048576,display_timezone=zone_name())
         for key in ('created_at','first_used_at','expires_at'):
             val=getattr(resource,key,None);result[key]=val.isoformat()+'Z' if val else None;result[key+'_ts']=val.replace(tzinfo=timezone.utc).timestamp() if val else None
         expiry=min(resource.expires_at,g.reseller.expires_at) if resource.expires_at else g.reseller.expires_at
@@ -252,6 +255,9 @@ def register(bp,member,host_get):
         return data
     def options(data):
         out=dict(data)
+        if 'awg_client_options' in out and isinstance(out['awg_client_options'],str):
+            import json
+            out['awg_client_options']=json.loads(out['awg_client_options']) if out['awg_client_options'] else {}
         out['data_limit_value']=data.get('data_limit_value',data.get('data_limit',0)) or 0
         out['data_limit_unit']=data.get('data_limit_unit',data.get('limit_unit','Gi')) or 'Gi'
         if m.checkbox_value(data.get('unlimited',False),'unlimited') or m.checkbox_value(data.get('customer_unlimited',False),'shared allowance'):
@@ -360,7 +366,7 @@ def register(bp,member,host_get):
                 allow(peer_section,'download');s.require_active(acc)
                 if action=='shortlink' and method in ('POST','GET'):return host['_shortlink_response_for_peer'](p)
                 if method=='GET':
-                    if action=='config':return Response(host['_client_conf_txt'](p),mimetype='text/plain',headers={'Content-Disposition':'attachment; filename="peer.conf"'})
+                    if action=='config':return Response(host['_client_conf_txt'](p),headers=attachment_headers(p.name, f"peer-{p.id}"))
                     import qrcode,io
                     buf=io.BytesIO();qrcode.make(host['_client_conf_txt'](p), image_factory=PNGImage).save(buf,format='PNG');return Response(buf.getvalue(),mimetype='image/png')
             change='delete' if method=='DELETE' and not action else 'edit' if method in ('PUT','PATCH') and not action else action
@@ -405,6 +411,8 @@ def register(bp,member,host_get):
                 return submit_web(acc,dict(section='subscriptions',action='attach',peer_ids=ids,options=opts),
                                   validate=lambda:[m.target(acc,'peers',rid) for rid in ids])
             ids=[own_iface(t.get('iface_id'),t.get('iface'),t.get('node_id')).id for t in targets]
+            if any('awg_client_options' in t for t in targets):
+                opts['awg_target_options']={str(i):t['awg_client_options'] for i,t in zip(ids,targets) if 'awg_client_options' in t}
             return submit_web(acc,dict(section='subscriptions',action='create',interfaces=ids,options=opts,count=1))
         if parts[0]=='subscriptions' and len(parts) in (3,4) and parts[1].isdigit() and parts[2]=='inbounds':
             return inbounds(int(parts[1]),int(parts[3]) if len(parts)==4 and parts[3].isdigit() else None)
@@ -498,6 +506,8 @@ def register(bp,member,host_get):
                 else:
                     ids=[own_iface(t.get('iface_id'),t.get('iface'),t.get('node_id')).id for t in targets]
                     opts=options(data);opts.pop('time_limit_hours',None);opts.pop('time_limit_minutes',None)
+                    if any('awg_client_options' in t for t in targets):
+                        opts['awg_target_options']={str(i):t['awg_client_options'] for i,t in zip(ids,targets) if 'awg_client_options' in t}
                     s.provision(acc,ids,sub.name,True,host,options=opts,existing_sub=sub)
             else:abort(405)
             db.session.flush();m.enforce_children(acc,host);s.audit('reseller:'+str(acc.id),'inbounds_changed',str(sid))

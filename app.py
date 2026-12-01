@@ -1667,6 +1667,7 @@ _route_views.update(_backup_routes.build_routes(
     Subscription=Subscription,
     SubscriptionPeer=SubscriptionPeer,
     ValidationError=ValidationError,
+    _admin_security_budget=_admin_security_budget,
     _backup_prefs_load=_backup_prefs_load,
     _backup_prefs_save=_backup_prefs_save,
     _backup_restore_impl=_backup_restore_impl,
@@ -1706,6 +1707,7 @@ _route_views.update(_backup_routes.build_routes(
 ))
 _route_views.update(_dashboard_routes.build_routes(
     InterfaceConfig=InterfaceConfig,
+    _wg_runtime_snapshot=_wg_runtime_snapshot,
     Peer=Peer,
     current_app=current_app,
     db=db,
@@ -1748,7 +1750,10 @@ _route_views.update(_settings_routes.build_routes(
     datetime=datetime,
     jsonify=jsonify,
     login_required=login_required,
+    logpanel_action=logpanel_action,
     now_ts=now_ts,
+    node_get=node_get,
+    node_post=node_post,
     os=os,
     render_template=render_template,
     request=request,
@@ -2179,9 +2184,11 @@ tg_admin_logs = _route_views['tg_admin_logs']
 tg_adminlogs_clear = _route_views['tg_adminlogs_clear']
 tg_adminlog = _route_views['tg_adminlog']
 backup_page = _route_views['backup_page']
+backup_encryption_setup = _route_views['backup_encryption_setup']
 backup_restore = _route_views['backup_restore']
 backup_restore_api = _route_views['backup_restore_api']
 backup_inspect = _route_views['backup_inspect']
+backup_telegram_archive = _route_views['backup_telegram_archive']
 backup_node_agent_install_command = _route_views['backup_node_agent_install_command']
 backups_autolist = _route_views['backups_autolist']
 backups_auto = _route_views['backups_auto']
@@ -2204,6 +2211,9 @@ runtime_get = _route_views['runtime_get']
 api_panel_restart = _route_views['api_panel_restart']
 runtime_post = _route_views['runtime_post']
 settings_page = _route_views['settings_page']
+amneziawg_page = _route_views['amneziawg_page']
+protocol_status = _route_views['protocol_status']
+protocol_prepare = _route_views['protocol_prepare']
 api_settings = _route_views['api_settings']
 api_timezone = _route_views['api_timezone']
 template_settings_get = _route_views['template_settings_get']

@@ -1,16 +1,21 @@
 {% extends "base.html" %}
 {% from "api_request.html" import request_example, workspace_example, developer_examples %}
 {% block head_extras %}
-<link href="{{ url_for('static', filename='css/api_docs.css') }}" rel="stylesheet"/>
+
 <script defer="" src="{{ url_for('static', filename='js/api_docs.js') }}"></script>
 
 {% endblock %}
+{% block final_styles %}<link href="{{ url_for('static', filename='css/api_docs.css', ui='compact-reference') }}" rel="stylesheet"/>{% endblock %}
 {% block content %}
 <div class="api-docs" id="top">
 <div class="api-orb o1"></div><div class="api-orb o2"></div>
 <header class="api-hero">
 <div class="api-hero-inner">
-<div><h1 class="hero-title"><span class="badge-logo"><i class="fa-solid fa-code"></i></span><span>API reference</span></h1><p class="hero-sub">Browse endpoint groups, authentication and runnable examples.</p></div><a class="tool-btn light api-download" href="{{url_for('static',filename='openapi/bot-apps.json')}}" download><i class="fa-solid fa-download"></i> Application OpenAPI JSON</a>
+<div><h1 class="hero-title"><span class="badge-logo"><i class="fa-solid fa-code"></i></span><span>API reference</span></h1><p class="hero-sub">Browse endpoint groups, authentication and runnable examples. Panel and node downloads are route references; application OpenAPI includes detailed schemas.</p></div><div class="api-spec-downloads" style="display:flex;flex-wrap:wrap;gap:6px;max-width:100%;min-width:0">
+{% for filename, label in [('bot-apps.json','Application API'),('native.json','Panel routes'),('node.json','Node routes'),('route-inventory.json','Route inventory')] %}
+<a class="tool-btn light api-download" href="{{url_for('static',filename='openapi/'+filename)}}" download><i class="fa-solid fa-download"></i> {{label}} JSON</a>
+{% endfor %}
+</div>
 
 </div>
 </header>
@@ -28,6 +33,7 @@
 <a data-section="System" href="#sec-System"><span class="api-nav-icon"><i class="fa-solid fa-gauge-high"></i></span><span class="api-nav-text">System</span><b>11</b></a>
 <a data-section="Auth &amp; Admin" href="#sec-Auth--Admin"><span class="api-nav-icon"><i class="fa-solid fa-user-shield"></i></span><span class="api-nav-text">Auth &amp; Admin</span><b>16</b></a>
 <a data-section="Settings &amp; Profiles" href="#sec-Settings--Profiles"><span class="api-nav-icon"><i class="fa-solid fa-sliders"></i></span><span class="api-nav-text">Settings &amp; Profiles</span><b>21</b></a>
+<a data-section="AmneziaWG" href="#sec-AmneziaWG"><span class="api-nav-icon"><i class="fa-solid fa-shield-halved"></i></span><span class="api-nav-text">AmneziaWG</span><b>10</b></a>
 <a data-section="HTTP Security" href="#sec-HTTP-Security"><span class="api-nav-icon"><i class="fa-solid fa-shield-halved"></i></span><span class="api-nav-text">HTTP Security</span><b>8</b></a>
 <a data-section="Traffic Control" href="#sec-Traffic-Control"><span class="api-nav-icon"><i class="fa-solid fa-route"></i></span><span class="api-nav-text">Traffic Control</span><b>6</b></a>
 <a data-section="Interfaces" href="#sec-Interfaces"><span class="api-nav-icon"><i class="fa-solid fa-network-wired"></i></span><span class="api-nav-text">Interfaces</span><b>15</b></a>
@@ -48,7 +54,7 @@
 <div class="section-head"><div><h2>Backup API</h2><p>Consistent database exports and offline database recovery. Deployment, migration and diagnostic commands are in POSTGRESQL-MIGRATION.md on the server.</p></div></div>
 <div class="route-list">
 <article class="route-row" data-text="PostgreSQL database backup GET /api/backup/db pg_dump custom archive"><button type="button" class="route-main" aria-expanded="false"><span class="method m-get">GET</span><code class="route-path">/api/backup/db</code><span class="route-desc">Download a consistent PostgreSQL dump</span><span class="auth-pill">Admin/API key</span></button><div class="route-detail"><div class="detail-card"><p>Response is a ZIP containing <code>db/wgpanel-postgresql.dump</code>, produced using <code>pg_dump --format=custom</code>. PostgreSQL backups are transactionally consistent without stopping the app. When using legacy SQLite, the endpoint continues to return a consistent SQLite snapshot instead.</p></div></div></article>
-<article class="route-row" data-text="PostgreSQL full backup GET /api/backup/full panel settings wireguard pg_dump"><button type="button" class="route-main" aria-expanded="false"><span class="method m-get">GET</span><code class="route-path">/api/backup/full</code><span class="route-desc">Database, settings and optional WG files</span><span class="auth-pill">Admin/API key</span></button><div class="route-detail"><div class="detail-card"><p>Includes the PostgreSQL custom-format dump plus applicable settings, encrypted credentials, WireGuard configurations and optional node backups. Protect exported files as secrets. <code>pg_dump</code> must be installed on the panel host and compatible with the PostgreSQL server version.</p></div></div></article>
+<article class="route-row" data-text="PostgreSQL full backup GET /api/backup/full panel settings wireguard pg_dump"><button type="button" class="route-main" aria-expanded="false"><span class="method m-get">GET</span><code class="route-path">/api/backup/full</code><span class="route-desc">Database, settings and optional WG files</span><span class="auth-pill">Admin/API key</span></button><div class="route-detail"><div class="detail-card"><p>Includes the PostgreSQL custom-format dump plus applicable settings, encrypted credentials, WireGuard configurations and optional node backups. Exports use authenticated encryption when the external backup password is configured. Protect exported files as secrets. <code>pg_dump</code> must be installed on the panel host and compatible with the PostgreSQL server version.</p></div></div></article>
 <article class="route-row" data-text="PostgreSQL restore POST /api/backup/restore offline 409"><button type="button" class="route-main" aria-expanded="false"><span class="method m-post">POST</span><code class="route-path">/api/backup/restore</code><span class="route-desc">PostgreSQL DB restore schedules offline maintenance</span><span class="auth-pill">Admin session + CSRF</span></button><div class="route-detail"><div class="detail-card"><p>For supported local PostgreSQL systemd installations, the administrator UI schedules a validated offline restore (<code>202</code>) after password confirmation and CSRF validation. The original database and recovery dump are preserved. Track the operation via <code>GET /api/backup/status?restore=REFERENCE</code> using an administrator session. API-key-only requests cannot initiate this operation. Keep current server settings and leave WireGuard restore off. Other installations require manual recovery.</p></div></div></article>
 </div></section>
 <section class="doc-section" data-section="Custom reseller bots" id="sec-custom-bot-api"><div class="section-head"><div><h2>Custom reseller bots</h2><p>Administrator-approved named or legacy keys. Your bot manages its own Telegram connection. The downloadable OpenAPI contract includes request and response schemas, scopes, and recovery rules.</p></div></div><div class="api-start-grid"><div><strong>Authentication</strong><p>HTTPS · Authorization: Bearer WORKSPACE_APP_KEY</p></div><div><strong>Permissions</strong><p>Application scopes intersect account and Telegram feature grants.</p></div><div><strong>Queued changes</strong><p>202 + operation ID; multiple requests may wait in an ordered account queue.</p></div></div><details class="wg-doc-detail api-status-guide"><summary>HTTP status and recovery</summary><div class="api-status-grid">{% for code,title,desc in [('200 / 202','Success / accepted','Read completed, or a queued operation was accepted. Check its status before treating it as completed.'),('401 / 403','Authentication / access','Invalid key, disabled access or insufficient scope.'),('400 / 404','Invalid request / resource','Check inputs, customer ownership and resource availability.'),('409','Conflict','Conflicting request ID, queue capacity reached or administrator review.'),('429 / 503','Rate limit / unavailable','Recover using the original request ID before retrying.')] %}<div class="api-status-row"><code>{{code}}</code><div><strong>{{title}}</strong><p>{{desc}}</p></div></div>{% endfor %}</div><div class="api-status-states"><strong>Operation states</strong><div class="api-state-list">{% for state in ['queued','running','completed','rejected','review','resolved'] %}<code>{{state}}</code>{% endfor %}</div><p>Review requires administrator reconciliation.</p></div></details>{{developer_examples(true)}}</section>
@@ -181,10 +187,10 @@
 {{ request_example("Download the selected snapshot", "admin", "GET", "/api/panel/update/snapshots/$SNAPSHOT", ["--output \"$SNAPSHOT\""], "200 gzip attachment. Set SNAPSHOT to a name from the snapshot list.") }}
 </div></article><article class="route-row" data-text="release recovery post /api/panel/update/snapshots create a code snapshot"><button class="route-main" type="button" aria-expanded="false"><span class="method m-post">POST</span><code class="route-path">/api/panel/update/snapshots</code><span class="route-desc">Create a code snapshot</span><span class="auth-pill">Session + permissions</span></button><div class="route-detail"><div class="detail-card"><p>Administrator and CSRF required. Returns 202 when queued, 409 if another operation is running. Poll /api/panel/update/status.</p></div>
 {{ request_example("Queue a code snapshot", "admin", "POST", "/api/panel/update/snapshots", ["--header 'Content-Type: application/json'", "--data '{}'"], "202 JSON with ok and queued. Follow progress at /api/panel/update/status.") }}
-</div></article><article class="route-row" data-text="release recovery post /api/panel/update/rollback-code revert application code"><button class="route-main" type="button" aria-expanded="false"><span class="method m-post">POST</span><code class="route-path">/api/panel/update/rollback-code</code><span class="route-desc">Revert application code</span><span class="auth-pill">Session + permissions</span></button><div class="route-detail"><div class="detail-card"><p>Administrator and CSRF required. JSON: snapshot and confirm=&quot;ROLLBACK_CODE_ONLY&quot;. Returns 202 when queued. Database and secrets are preserved; incompatible schemas block rollback.</p></div>
+</div></article><article class="route-row" data-text="release recovery post /api/panel/update/rollback-code revert application code"><button class="route-main" type="button" aria-expanded="false"><span class="method m-post">POST</span><code class="route-path">/api/panel/update/rollback-code</code><span class="route-desc">Revert application code</span><span class="auth-pill">Session + permissions</span></button><div class="route-detail"><div class="detail-card"><p>Administrator and CSRF required. JSON: snapshot and confirm=&quot;ROLLBACK_CODE_ONLY&quot;. Returns 202 when queued. Database and secrets are preserved; incompatible schemas and snapshots predating signed-update support block online rollback.</p></div>
 {{ request_example("Restore selected application code", "admin", "POST", "/api/panel/update/rollback-code", ["--header 'Content-Type: application/json'", "--data \"{\\\"snapshot\\\":\\\"${SNAPSHOT}\\\",\\\"confirm\\\":\\\"ROLLBACK_CODE_ONLY\\\"}\""], "202 when queued. Use an available, compatible snapshot. The panel restarts when rollback succeeds.") }}
 </div></article></div></section><details class="api-security-note api-guide"><summary>Workspace, profiles and refresh behavior</summary><p>Modern and Legacy are presentation choices; peer, node and subscription APIs are shared. Subscription lists poll every 15 seconds, pause in hidden tabs and while forms are open, and back off to 120 seconds after failures. Dashboard traffic samples remain session-local.</p><p><code>GET /api/account/profile</code> returns the signed-in account’s <code>{"preset":"orbit","image":""}</code>. <code>PUT /api/account/profile</code> accepts the same object and requires the login session and CSRF protection. Presets: orbit, mountain, wave, forest, sunrise, initials, astronaut, fox, robot, owl, cat, prism. Optional image: PNG data URI, at most 128 KiB decoded, dimensions at most 256 × 256. The image is private to the signed-in account.</p><p>Peer templates use <code>/api/template_settings</code>. Subscription portal designs use <code>/api/subscriptions/settings</code>; their design settings remain independent.</p><p>Peer appearance also accepts <code>font_family</code> (rounded/system/humanist), <code>text_size</code> (small/standard/large), <code>density</code> (compact/comfortable/airy), <code>corners</code> (square/rounded/pill), <code>page_width</code> (narrow/wide/full), <code>button_style</code> (solid/outline/soft), <code>background_pattern</code> (none/grid/dots), and boolean <code>show_endpoint</code>, <code>show_address</code>, <code>show_qr</code>. Peer appearance additionally accepts <code>primary_color</code> / <code>secondary_color</code> (#RRGGBB), <code>custom_colors</code> (boolean), <code>surface</code> (soft/solid/outline), <code>shadow</code> (none/subtle/deep), <code>hero_align</code> (left/center), <code>icon</code> (shield/bolt/globe/network/lock), <code>usage_style</code> (cards/compact), and <code>section_order</code> (usage_first/config_first). <code>welcome_text</code> and <code>notice_text</code> accept up to 300 plain-text characters; <code>notice_tone</code> is info/warning. Visibility booleans: <code>show_status</code>, <code>show_usage</code>, <code>show_download</code>, <code>show_copy</code>, <code>show_activation</code>, <code>show_theme_toggle</code>. All are fields inside <code>appearance</code>; invalid values return a validation error. Subscription portal settings also accept <code>font_family</code> and <code>background_pattern</code> with the same choices. Workspace lighting, motion and navigation spacing are browser-local preferences and do not alter server configuration.</p></details>
-<div class="quick-cards"><div class="quick-card"><div class="quick-icon"><i class="fa-solid fa-key"></i></div><h3>Access</h3><p>Use your panel session in the browser. For scripts, send <code>Authorization: Bearer &lt;PANEL_API_KEY&gt;</code>. Node-agent examples use <code>&lt;NODE_API_KEY&gt;</code>.</p></div><div class="quick-card"><div class="quick-icon"><i class="fa-solid fa-clock"></i></div><h3>Time fields</h3><p>Use <code>*_ts</code> or UTC ISO fields for calculations and <code>*_display</code> for text shown to people. <code>ttl_seconds</code> and other durations never receive a timezone offset.</p></div><div class="quick-card"><div class="quick-icon"><i class="fa-solid fa-flask"></i></div><h3>Testing</h3><p>Change Settings → Panel → Regional, then verify <code>/api/timezone</code>, peer logs, subscriptions, public links, app logs, and Telegram without restarting the panel.</p></div></div>
+<div class="quick-cards"><div class="quick-card"><div class="quick-icon"><i class="fa-solid fa-key"></i></div><h3>Access</h3><p>Use your panel session for administrator maintenance. Where API keys are permitted, scripts can send <code>Authorization: Bearer &lt;PANEL_API_KEY&gt;</code>. Node-agent examples use <code>&lt;NODE_API_KEY&gt;</code>. AWG interface journals use the existing inventory GET with <code>journal=awg0</code>.</p></div><div class="quick-card"><div class="quick-icon"><i class="fa-solid fa-clock"></i></div><h3>Time fields</h3><p>Use <code>*_ts</code> or UTC ISO fields for calculations and <code>*_display</code> for text shown to people. <code>ttl_seconds</code> and other durations never receive a timezone offset.</p></div><div class="quick-card"><div class="quick-icon"><i class="fa-solid fa-flask"></i></div><h3>Testing</h3><p>Change Settings → Panel → Regional, then verify <code>/api/timezone</code>, peer logs, subscriptions, public links, app logs, and Telegram without restarting the panel.</p></div></div>
 <details class="api-security-note api-guide" style="margin: 0 0 18px;">
 <summary>Regional time contract</summary><p>
   Settings → Panel → Regional is the single source of truth for every human-facing timestamp. Database values, epoch values, WireGuard handshakes, and canonical API ISO strings remain absolute UTC instants. Panel responses add the effective <code>display_timezone</code> and localized <code>*_display</code> fields where needed. Changing the saved IANA timezone changes display values immediately without rewriting stored data or restarting the service. Relative values such as <code>ttl_seconds</code>, “59m left,” and “2 hours ago” measure elapsed time and therefore do not change with the timezone.
@@ -288,16 +294,16 @@
 <button aria-expanded="false" class="route-main" type="button">
 <span class="method m-get">GET</span>
 <code class="route-path">/api/panel/version</code>
-<span class="route-desc">Compares both the local VERSION and installed Git revision with GitHub main.</span>
+<span class="route-desc">Compares the installed version and revision against an authenticated release manifest.</span>
 <span class="auth-pill">Login or API key</span>
 <span class="chev"><i class="fa-solid fa-chevron-down"></i></span>
 </button>
 <div class="route-detail"><div class="detail-grid">
 <div class="detail-card">
 <div class="detail-title">What it does</div>
-<p>Reads the installed <code>VERSION</code>, the revision recorded in <code>instance/update_source_panel.json</code>, GitHub's latest <code>VERSION</code>, and the current <code>main</code> revision. An update is available when either the semantic version is newer or the tracked revision differs.</p>
+<p>Reads the installed <code>VERSION</code> and revision marker, then verifies the signed release manifest against the independently configured Ed25519 public key. <code>release_verified</code> indicates that manifest verification succeeded; archive verification occurs again at deployment.</p>
 <div class="api-security-note"><code>update_reason</code> is one of <code>version</code>, <code>revision</code>, <code>version_and_revision</code>, or <code>current</code>. A missing installed revision marker does not by itself force an update forever.</div>
-<div class="api-security-note">Optional query parameter: <code>?fresh=1</code> bypasses the normal cache and performs the same VERSION + Git revision check immediately. It is not a separate Flask route.</div><div class="meta-line"><span>app.py</span><span>handler: <code>api_panel_version</code></span></div>
+<div class="api-security-note">Optional query parameter: <code>?fresh=1</code> bypasses the normal cache and performs the same signed release check immediately. It is not a separate Flask route.</div><div class="meta-line"><span>app.py</span><span>handler: <code>api_panel_version</code></span></div>
 </div>
 <div class="detail-card command-card">
 <div class="detail-title">Example command</div>
@@ -441,7 +447,7 @@
 <div class="detail-card command-card">
 <div class="detail-title">Example command</div>
 <pre><code>curl -X GET "https://panel.example.com/api/panel/update/status" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;"</code></pre>
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;"</code></pre>
 <div class="detail-title">Rollback response example</div>
 <pre><code>{
   "status": "rollback_completed",
@@ -451,7 +457,7 @@
   "restart_unit": "wg-panel-rollback-restart-panel-....service"
 }</code></pre>
 <button class="copy-btn" data-copy='curl -X GET "https://panel.example.com/api/panel/update/status" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;"' type="button"><i class="fa-regular fa-copy"></i> Copy</button>
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;"' type="button"><i class="fa-regular fa-copy"></i> Copy</button>
 </div>
 </div></div>
 </article>
@@ -466,21 +472,23 @@
 <div class="route-detail"><div class="detail-grid">
 <div class="detail-card">
 <div class="detail-title">What it does</div>
-<p>Writes the initial queued status before launching the updater, preventing the parent request from overwriting newer worker progress. The worker creates a backup, resolves the target revision, downloads the GitHub archive, installs dependencies, validates Python code, records the installed revision, and schedules a detached service restart.</p>
-<div class="api-security-note">Revision discovery prefers <code>git ls-remote</code>. GitHub REST metadata is optional, and API <code>403 rate limit exceeded</code> errors do not by themselves trigger rollback. Archive download failures, installation failures, dependency failures, and validation failures remain fatal.</div>
+<p>Requires an administrator session and CSRF. The worker verifies the release signature and ZIP digest, checks rollback protection, validates the staged code, creates a snapshot and restarts the previously active services. Changes to dependencies or migrations require manual deployment.</p>
+<div class="api-security-note">Only signed releases are supported. The trusted public key must be installed out of band. Missing or invalid signatures, hash mismatches and older release sequences fail closed.</div>
 <div class="meta-line"><span>app.py + scripts/panel_update.py</span><span>handler: <code>api_panel_update_start</code></span></div>
 </div>
 <div class="detail-card command-card">
 <div class="detail-title">Example command</div>
 <pre><code>curl -X POST "https://panel.example.com/api/panel/update" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;" \
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;" \
+  -H "X-CSRFToken: &lt;CSRF_TOKEN&gt;" \
   -H "Content-Type: application/json" \
   --data '{
   "target": "latest"
 }'</code></pre>
-<div class="api-security-note">Optional environment variables: <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code>. Public updates continue to work without a token.</div>
+<div class="api-security-note">Use <code>latest</code> or a verified release tag such as <code>v3.0.2</code>. No GitHub token is sent to release asset servers.</div>
 <button class="copy-btn" data-copy="curl -X POST &quot;https://panel.example.com/api/panel/update&quot; \
-  -H &quot;Authorization: Bearer &lt;PANEL_API_KEY&gt;&quot; \
+  -H &quot;Cookie: session=&lt;ADMIN_SESSION&gt;&quot; \
+  -H &quot;X-CSRFToken: &lt;CSRF_TOKEN&gt;&quot; \
   -H &quot;Content-Type: application/json&quot; \
   --data '{&quot;target&quot;:&quot;latest&quot;}'" type="button"><i class="fa-regular fa-copy"></i> Copy</button>
 </div>
@@ -497,8 +505,8 @@
 <div class="route-detail"><div class="detail-grid">
 <div class="detail-card"><div class="detail-title">What it does</div><p>Omit the query string for the combined report. Use inventory=1 to list nodes immediately, then use node_id to check a single agent. Disabled nodes report their configured status.</p><div class="meta-line"><span>app.py</span><span>handler: <code>api_panel_update_targets</code></span></div></div>
 <div class="detail-card command-card"><div class="detail-title">Example command</div><pre><code>curl -X GET "https://panel.example.com/api/panel/update/targets" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;"</code></pre><button class="copy-btn" data-copy='curl -X GET "https://panel.example.com/api/panel/update/targets" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;"' type="button"><i class="fa-regular fa-copy"></i> Copy</button></div>
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;"</code></pre><button class="copy-btn" data-copy='curl -X GET "https://panel.example.com/api/panel/update/targets" \
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;"' type="button"><i class="fa-regular fa-copy"></i> Copy</button></div>
 </div>
 {{ request_example("List nodes without waiting for agents", "admin", "GET", "/api/panel/update/targets?inventory=1", [], "200 JSON with nodes. Enabled nodes awaiting a probe have update.status set to checking.") }}
 {{ request_example("Check one registered agent", "admin", "GET", "/api/panel/update/targets?node_id=$NODE_ID", [], "200 JSON with one node and its version and update state. An unknown ID returns 404.") }}
@@ -874,6 +882,28 @@ https://panel.example.com/register/twofa_confirm" type="button"><i class="fa-reg
 </div>
 </article></div>
 </section>
+<section class="doc-section" data-section="AmneziaWG" id="sec-AmneziaWG">
+<div class="section-head"><div><h2>AmneziaWG</h2><p>Controller maintenance and authenticated node transport. Remote customer provisioning and quota guards remain staging-only.</p></div><a class="top-link" href="#top">Top</a></div>
+<div class="route-list">
+{% set awg_routes = [
+('GET','/api/settings/protocols','admin','Runtime inventory','200 returns runtime capabilities and maintenance status. Use node_id in the query to select a remote node.',none),
+('POST','/api/settings/protocols/prepare','admin','Verify installed runtime','202 accepts maintenance. Prepare automatically verifies; prepare, remove and local rollback require password confirmation. Poll status before further changes.','{"generation":"3.1","action":"verify","confirmed":true}'),
+('GET','/api/settings/awg-interfaces','admin','AWG interface inventory','200 returns interface status and managed metadata. Use node_id in the query for a remote node.',none),
+('POST','/api/settings/awg-interfaces','admin','Check AWG interface diagnostics','200 returns diagnostics. Other actions include creation, lifecycle and supported settings operations; deletion requires password confirmation.','{"action":"diagnostics","name":"awg0","confirmed":true}'),
+('GET','/api/system/protocols','node','Node runtime inventory','200 returns node runtime and maintenance status.',none),
+('POST','/api/system/protocols/prepare','node','Verify node runtime','202 accepts the maintenance request. Check the node status for completion.','{"generation":"3.1","action":"verify","confirmed":true}'),
+('GET','/api/system/awg-interfaces','node','Node AWG interface inventory','200 returns the node interface inventory.',none),
+('POST','/api/system/awg-interfaces','node','Check node interface diagnostics','200 returns diagnostic results. Remote settings and boot control remain restricted.','{"action":"diagnostics","name":"awg0","confirmed":true}'),
+('GET','/api/system/awg-customers','node','Node AWG customer capability','200 returns protocol capabilities and feature flags, not proof of production readiness.',none),
+('POST','/api/system/awg-customers','node','Read scoped AWG counters','200 returns exact RX/TX counters when available. An unavailable runtime is not zero usage. Mutations and grants are internal controller transport.','{"action":"counters","iface":"awg0"}')
+] %}
+{% for method,path,role,title,result,body in awg_routes %}
+<article class="route-row" data-text="AmneziaWG AWG {{method}} {{path}} {{title}} {{result}}">
+<button aria-expanded="false" class="route-main" type="button"><span class="method {{'m-get' if method=='GET' else 'm-post'}}">{{method}}</span><code class="route-path">{{path}}</code><span class="route-desc">{{title}}</span><span class="auth-pill">{{'Node API key' if role=='node' else 'Admin session'}}</span><span class="chev"><i class="fa-solid fa-chevron-down"></i></span></button>
+<div class="route-detail">{{request_example(title,role,method,path,["--header 'Content-Type: application/json'", "--data '" ~ body ~ "'"] if body else [],result)}}</div>
+</article>
+{% endfor %}
+</div></section>
 <section class="doc-section" data-section="Settings &amp; Profiles" id="sec-Settings--Profiles">
 <div class="section-head"><div><h2>Settings &amp; Profiles</h2><p>21 documented methods</p></div><a class="top-link" href="#top">Top</a></div>
 <div class="route-list">
@@ -3527,12 +3557,14 @@ https://panel.example.com/ui/nodes" type="button"><i class="fa-regular fa-copy">
 <div class="route-detail"><div class="detail-grid">
 <div class="detail-card"><div class="detail-title">What it does</div><p>Queues an authenticated detached update on one remote node. The node writes its queued status before launching the worker, preventing stale queued data from overwriting active progress.</p><div class="meta-line"><span>app.py</span><span>handler: <code>api_node_update_start</code></span></div></div>
 <div class="detail-card command-card"><div class="detail-title">Example command</div><pre><code>curl -X POST "https://panel.example.com/api/nodes/1/update" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;" \
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;" \
+  -H "X-CSRFToken: &lt;CSRF_TOKEN&gt;" \
   -H "Content-Type: application/json" \
   --data '{
   "target": "latest"
 }'</code></pre><button class="copy-btn" data-copy="curl -X POST &quot;https://panel.example.com/api/nodes/1/update&quot; \
-  -H &quot;Authorization: Bearer &lt;PANEL_API_KEY&gt;&quot; \
+  -H &quot;Cookie: session=&lt;ADMIN_SESSION&gt;&quot; \
+  -H &quot;X-CSRFToken: &lt;CSRF_TOKEN&gt;&quot; \
   -H &quot;Content-Type: application/json&quot; \
   --data '{
   &quot;target&quot;: &quot;latest&quot;
@@ -3550,8 +3582,8 @@ https://panel.example.com/ui/nodes" type="button"><i class="fa-regular fa-copy">
 <div class="route-detail"><div class="detail-grid">
 <div class="detail-card"><div class="detail-title">What it does</div><p>Returns the selected node update stage, percentage, log, launcher details, restart state, and terminal rollback outcome.</p><div class="meta-line"><span>app.py</span><span>handler: <code>api_node_update_status</code></span></div></div>
 <div class="detail-card command-card"><div class="detail-title">Example command</div><pre><code>curl -X GET "https://panel.example.com/api/nodes/1/update/status" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;"</code></pre><button class="copy-btn" data-copy='curl -X GET "https://panel.example.com/api/nodes/1/update/status" \
-  -H "Authorization: Bearer &lt;PANEL_API_KEY&gt;"' type="button"><i class="fa-regular fa-copy"></i> Copy</button></div>
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;"</code></pre><button class="copy-btn" data-copy='curl -X GET "https://panel.example.com/api/nodes/1/update/status" \
+  -H "Cookie: session=&lt;ADMIN_SESSION&gt;"' type="button"><i class="fa-regular fa-copy"></i> Copy</button></div>
 </div></div>
 </article>
 <article class="route-row" data-text="nodes put /api/nodes/&lt;int:nid&gt;/peer/&lt;path:pub&gt; api_edit_node_peer edits a peer on a specific remote node by public key, resolving the panel-side peer record and reusing the standard peer-edit logic.">
@@ -6409,7 +6441,7 @@ PORT=9898
 <button aria-expanded="false" class="route-main" type="button">
 <span class="method m-get">GET</span>
 <code class="route-path">/api/system/version</code>
-<span class="route-desc">Checks both the node VERSION and tracked Git revision against GitHub main.</span>
+<span class="route-desc">Checks the node VERSION and tracked revision against an authenticated release manifest.</span>
 <span class="auth-pill">Node API key</span>
 <span class="chev"><i class="fa-solid fa-chevron-down"></i></span>
 </button>
@@ -6438,7 +6470,7 @@ PORT=9898
 <div class="route-detail"><div class="detail-grid">
 <div class="detail-card">
 <div class="detail-title">What it does</div>
-<p>Initializes node update status before launching <code>systemd-run</code> or the subprocess fallback. Active rollback states are busy, while <code>rollback_completed</code> and <code>rollback_failed</code> are terminal.</p>
+<p>Requires the node trust key and starts a detached signed-release update through <code>systemd-run</code>. Active rollback states are busy, while <code>rollback_completed</code> and <code>rollback_failed</code> are terminal.</p>
 <div class="meta-line"><span>node_agent.py</span><span>handler: <code>node_system_update_start</code></span></div>
 </div>
 <div class="detail-card command-card">

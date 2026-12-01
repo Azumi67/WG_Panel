@@ -39,6 +39,12 @@ def bind_bootstrap(_panel_context):
                     continue
                 _panel_context._copy_local_iface_from_parsed(existing, parsed)
             _panel_context.db.session.commit()
+            from panel_core.awg_runtime import register_local
+            try:
+                register_local()
+            except Exception:
+                _panel_context.db.session.rollback()
+                _panel_context.app.logger.exception("AWG interface catalog reconciliation failed")
 
     return {
         'bootstrap': bootstrap,

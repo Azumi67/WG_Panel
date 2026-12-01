@@ -109,11 +109,19 @@ def deliver_one(nid, send):
         notice.retry_at = s.now() + timedelta(minutes=2)
     try:
         send(token, 'sendMessage', payload)
-    except RuntimeError:
+    except RuntimeError as exc:
+        from .worker import TelegramTransportError
         with settings_transaction():
             notice = db.session.get(Notice, nid)
-            notice.retry_at = s.now() + timedelta(seconds=min(3600, 30 * 2**min(7, notice.attempts)))
-            notice.error = 'Telegram delivery will retry.'
+            if not notice or notice.sent_at:
+                return
+            if isinstance(exc, TelegramTransportError) and not exc.retryable and exc.code != 401:
+                notice.telegram_id = None
+                notice.error = 'Telegram rejected delivery.'
+            else:
+                delay = max(getattr(exc, 'retry_after', 0), min(3600, 30 * 2**min(7, notice.attempts)))
+                notice.retry_at = s.now() + timedelta(seconds=delay)
+                notice.error = 'Telegram delivery will retry.'
     else:
         with settings_transaction():
             notice = db.session.get(Notice, nid)

@@ -11,6 +11,7 @@ def build_routes(*,
     Subscription,
     SubscriptionPeer,
     ValidationError,
+    _admin_security_budget,
     _backup_prefs_load,
     _backup_prefs_save,
     _backup_restore_impl,
@@ -50,10 +51,48 @@ def build_routes(*,
 ):
 
     @login_required
+    @admin_required
     def backup_page():
-        return render_template('backup.html', database_backend=db.engine.dialect.name)
+        from panel_core.backup_encryption import configured_password, BackupEncryptionError
+        try:
+            encryption = 'enabled' if configured_password() is not None else 'disabled'
+        except BackupEncryptionError:
+            encryption = 'error'
+        return render_template('backup.html', database_backend=db.engine.dialect.name, backup_encryption=encryption)
 
     @login_required
+    @admin_required
+    def backup_encryption_setup():
+        from panel_core.backup_encryption import initialize_password, BackupEncryptionError
+        from models import AdminAccount
+        headers = {'Cache-Control': 'no-store'}
+        if not request.is_secure:
+            return jsonify(ok=False, message='Open the panel over trusted HTTPS to configure backup encryption.'), 403, headers
+        try:
+            validate_csrf(request.headers.get('X-CSRFToken') or request.headers.get('X-CSRF-Token'))
+        except ValidationError:
+            return jsonify(ok=False, message='Refresh the page and try again.'), 400, headers
+        if not _admin_security_budget():
+            return jsonify(ok=False, message='Too many security requests. Try again later.'), 429, headers
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(ok=False, message='Invalid request.'), 400, headers
+        password, confirmation, current = (data.get(key) for key in ('password', 'confirmation', 'current'))
+        if not all(isinstance(value, str) and len(value) <= 1024 for value in (password, confirmation, current)) or password != confirmation:
+            return jsonify(ok=False, message='Enter matching backup passwords and your administrator password.'), 400, headers
+        account = AdminAccount.query.first()
+        if not account or not account.verify_pw(current):
+            return jsonify(ok=False, message='Administrator password is incorrect.'), 403, headers
+        try:
+            initialize_password(password.encode('utf-8'))
+        except (BackupEncryptionError, UnicodeError) as exc:
+            message = str(exc) if isinstance(exc, BackupEncryptionError) else 'Invalid password encoding.'
+            return jsonify(ok=False, message=message), 409, headers
+        current_app.logger.info('Backup encryption initialized by administrator.')
+        return jsonify(ok=True, encryption='enabled'), 200, headers
+
+    @login_required
+    @admin_required
     def backup_restore():
         return _backup_restore_impl()
 
@@ -62,6 +101,30 @@ def build_routes(*,
         return _backup_restore_impl()
 
     @login_required
+    @admin_required
+    def backup_telegram_archive():
+        from panel_core.telegram_restore import consume
+        if not getattr(current_user, 'is_admin', False):
+            return jsonify(ok=False, error='admin_session_required'), 403
+        try:
+            validate_csrf(request.headers.get('X-CSRFToken') or request.headers.get('X-CSRF-Token'))
+        except ValidationError:
+            return jsonify(ok=False, message='Refresh the page and try again.'), 400
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(ok=False, message='Invalid restore reference.'), 400
+        try:
+            data = consume(app.instance_path, payload.get('reference'))
+        except FileNotFoundError:
+            return jsonify(ok=False, message='Upload expired or already opened. Send the ZIP again in Telegram.'), 404
+        except (OSError, RuntimeError):
+            return jsonify(ok=False, message='Temporary archive is unavailable.'), 503
+        response = send_file(BytesIO(data), mimetype='application/zip', as_attachment=True, download_name='telegram-backup.zip')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @login_required
+    @admin_required
     def backup_inspect():
         import tempfile
         import zipfile
@@ -92,6 +155,14 @@ def build_routes(*,
             tmp.flush()
             tmp.close()
 
+            from panel_core.backup_encryption import unwrap_upload, BackupEncryptionError
+            try:
+                encrypted = unwrap_upload(tmp.name)
+            except BackupEncryptionError as exc:
+                return jsonify(ok=False, error='backup_encryption', message=str(exc)), 400
+            except zipfile.BadZipFile:
+                return jsonify(ok=False, error='invalid_zip', message='File is not a valid ZIP backup.'), 400
+
             try:
                 z = zipfile.ZipFile(tmp.name, 'r')
             except Exception:
@@ -105,7 +176,11 @@ def build_routes(*,
                 from panel_core.backup_integrity import verify_archive, validate_restore_files, destination, atomic_write
                 try:
                     integrity = verify_archive(z)
-                except (ValueError, TypeError, UnicodeError) as exc:
+                    from panel_core.awg_backup import inspect as inspect_awg
+                    awg_rows = inspect_awg(z)
+                    from panel_core.node_awg_backup import inspect_panel
+                    node_awg_rows = inspect_panel(z)
+                except (ValueError, RuntimeError, TypeError, UnicodeError) as exc:
                     return jsonify(ok=False, error='invalid_backup', message=str(exc)), 400
 
                 names = z.namelist()
@@ -219,6 +294,7 @@ def build_routes(*,
                     'database': bool(has_db),
                     'settings': bool(has_inst),
                     'local_wireguard_conf': bool(has_wg),
+                    'local_awg_conf': bool(awg_rows),
                     'remote_node_wireguard_conf': bool(has_node_wg),
                     'env_file': bool(has_env),
                     'remote_node_env': bool(has_node_env),
@@ -228,6 +304,7 @@ def build_routes(*,
 
                 counts = {
                     'local_wg_files': len(local_wg_files),
+                    'local_awg_interfaces': len(awg_rows),
                     'node_wg_files': len(node_wg_files),
                     'node_wg_nodes': len(node_wg_nodes),
                     'node_env_files': len(node_env_files),
@@ -245,6 +322,7 @@ def build_routes(*,
                 return jsonify(
                     ok=True,
                     integrity=integrity,
+                    backup_encryption="aes-256-gcm" if encrypted else "none",
                     kind=kind,
 
                     has_db=has_db,
@@ -256,6 +334,10 @@ def build_routes(*,
 
                     contains=contains,
                     counts=counts,
+                    has_awg=bool(awg_rows),
+                    awg_interfaces=awg_rows,
+                    node_awg_interfaces=node_awg_rows,
+                    has_node_awg=any(r['managed'] or r['test'] for r in node_awg_rows),
 
                     local_wg_files=local_wg_files,
                     node_wg_files=node_wg_files,
@@ -302,7 +384,7 @@ def build_routes(*,
                 api_key = ''
             base_url = getattr(node, 'base_url', '') or ''
 
-        command = """sudo bash -c 'command -v curl >/dev/null 2>&1 || (apt-get update -y && apt-get install -y curl ca-certificates); bash -c "$(curl -fsSL https://raw.githubusercontent.com/Azumi67/WG_Panel/refs/heads/main/agent/node.sh)"'"""
+        command = "sudo bash ./agent/node.sh --archive ./wgpanel-release.zip"
 
         return jsonify(
             ok=True,
@@ -311,16 +393,17 @@ def build_routes(*,
             base_url=base_url,
             has_api_key=bool(api_key),
             command=command,
-            next_command="node",
+            next_command="sudo wgnode",
             notes=[
-                "Run the install command on the node server as root.",
-                "After installation, open the node menu by running: node",
+                "Transfer the independently verified bootstrap, signed archive and sidecars to the node. Install the trusted release public key first.",
+                "After installation, reopen the setup menu using sudo wgnode.",
                 "Use the same API key and port as the node record in this panel.",
                 "Return to the panel, test the node, then restore node WireGuard configs."
             ],
         )
 
     @login_required
+    @admin_required
     def backups_autolist():
         root = Path(BACKUP_AUTO_DIR)
         root.mkdir(parents=True, exist_ok=True)
@@ -500,13 +583,16 @@ def build_routes(*,
             ), 404
 
         try:
-            with zipfile.ZipFile(
-                backup_path,
-                'r',
-            ) as archive:
+            from panel_core.backup_encryption import opened_backup, BackupEncryptionError
+            with opened_backup(backup_path) as plain, zipfile.ZipFile(plain, 'r') as archive:
                 from panel_core.backup_integrity import verify_archive
-                try:integrity=verify_archive(archive)
-                except ValueError as exc:return jsonify(ok=False,error='invalid_backup',message=str(exc)),400
+                try:
+                    integrity=verify_archive(archive)
+                    from panel_core.awg_backup import inspect as inspect_awg
+                    awg_rows=inspect_awg(archive)
+                    from panel_core.node_awg_backup import inspect_panel
+                    node_awg_rows=inspect_panel(archive)
+                except (ValueError, RuntimeError, TypeError, UnicodeError) as exc:return jsonify(ok=False,error='invalid_backup',message=str(exc)),400
                 names = archive.namelist()
 
                 def existing_files(prefix):
@@ -695,6 +781,7 @@ def build_routes(*,
                     'local_wireguard_conf': (
                         has_wg
                     ),
+                    'local_awg_conf': bool(awg_rows),
                     'remote_node_wireguard_conf': (
                         has_node_wg
                     ),
@@ -718,6 +805,7 @@ def build_routes(*,
                     'local_wg_files': len(
                         local_wg_files
                     ),
+                    'local_awg_interfaces': len(awg_rows),
                     'node_wg_files': len(
                         node_wg_files
                     ),
@@ -737,6 +825,7 @@ def build_routes(*,
                 return jsonify(
                     ok=True,
                     integrity=integrity,
+                    backup_encryption="aes-256-gcm" if plain != backup_path else "none",
                     filename=backup_path.name,
                     size=stat.st_size,
                     modified=int(
@@ -759,6 +848,10 @@ def build_routes(*,
 
                     contains=contains,
                     counts=counts,
+                    has_awg=bool(awg_rows),
+                    awg_interfaces=awg_rows,
+                    node_awg_interfaces=node_awg_rows,
+                    has_node_awg=any(r['managed'] or r['test'] for r in node_awg_rows),
 
                     local_wg_files=(
                         local_wg_files
@@ -787,6 +880,8 @@ def build_routes(*,
                     app_meta=app_meta,
                 )
 
+        except BackupEncryptionError as exc:
+            return jsonify(ok=False, error="backup_encryption", message=str(exc)), 400
         except zipfile.BadZipFile:
             return jsonify(
                 ok=False,
@@ -823,6 +918,13 @@ def build_routes(*,
 
     @require_api_key_or_login
     def backup_db():
+        from panel_core.backup_encryption import configured_password, protect_bytes, BackupEncryptionError
+        try:
+            password = configured_password()
+        except BackupEncryptionError as exc:
+            return jsonify(error='backup_encryption', message=str(exc)), 503
+        if request.headers.get('X-Backup-Require-Encryption') == '1' and password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before requesting an encrypted export.'), 409
         postgres = db.engine.dialect.name == 'postgresql'
         dbp = _db_path() if not postgres else None
         if not postgres and (not dbp or not os.path.isfile(dbp)):
@@ -847,6 +949,12 @@ def build_routes(*,
 
         ts = _panel_filename_stamp()
         fname = f'wgpanel_db_{ts}.zip'
+        try:
+            if password is not None:
+                mem = BytesIO(protect_bytes(mem.getvalue(), password))
+        except BackupEncryptionError as exc:
+            return jsonify(error='backup_encryption', message=str(exc)), 400
+
 
         try:
             _norm_adminlog({
@@ -864,6 +972,7 @@ def build_routes(*,
         resp.headers['Cache-Control'] = 'private, no-store'
         resp.headers['X-Content-Type-Options'] = 'nosniff'
         resp.headers['X-Backup-Integrity'] = 'sha256'
+        resp.headers['X-Backup-Encryption'] = 'aes-256-gcm' if password is not None else 'none'
         resp.headers['X-Backup-Kind'] = 'db'
         resp.headers['X-Backup-Timestamp'] = ts
         return resp
@@ -899,6 +1008,13 @@ def build_routes(*,
 
     @require_api_key_or_login
     def backup_settings():
+        from panel_core.backup_encryption import configured_password, protect_bytes, BackupEncryptionError
+        try:
+            password = configured_password()
+        except BackupEncryptionError as exc:
+            return jsonify(error='backup_encryption', message=str(exc)), 503
+        if request.headers.get('X-Backup-Require-Encryption') == '1' and password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before requesting an encrypted export.'), 409
         mem = BytesIO()
         with zipfile.ZipFile(mem, 'w', zipfile.ZIP_DEFLATED) as z:
             _jsonl_bundle(z)
@@ -910,6 +1026,12 @@ def build_routes(*,
 
         ts = _panel_filename_stamp()
         fname = f'wgpanel_settings_{ts}.zip'
+        try:
+            if password is not None:
+                mem = BytesIO(protect_bytes(mem.getvalue(), password))
+        except BackupEncryptionError as exc:
+            return jsonify(error='backup_encryption', message=str(exc)), 400
+
 
         try:
             _norm_adminlog({
@@ -927,12 +1049,20 @@ def build_routes(*,
         resp.headers['Cache-Control'] = 'private, no-store'
         resp.headers['X-Content-Type-Options'] = 'nosniff'
         resp.headers['X-Backup-Integrity'] = 'sha256'
+        resp.headers['X-Backup-Encryption'] = 'aes-256-gcm' if password is not None else 'none'
         resp.headers['X-Backup-Kind'] = 'settings'
         resp.headers['X-Backup-Timestamp'] = ts
         return resp
 
     @require_api_key_or_login
     def backup_full():
+        from panel_core.backup_encryption import configured_password, protect_bytes, BackupEncryptionError
+        try:
+            password = configured_password()
+        except BackupEncryptionError as exc:
+            return jsonify(error='backup_encryption', message=str(exc)), 503
+        if request.headers.get('X-Backup-Require-Encryption') == '1' and password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before requesting an encrypted export.'), 409
         prefs = _backup_prefs_load()
         database_backend = db.engine.dialect.name
         dbp = _db_path() if database_backend != 'postgresql' else None
@@ -952,12 +1082,15 @@ def build_routes(*,
 
         auto_flag = (request.args.get('auto') or '0') == '1'
         selected_chat_id = (request.args.get("chat_id")or "").strip()
+        if send_tg and password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before sending backups to Telegram.'), 409
         
         if current_user.is_authenticated and (send_tg or auto_flag):
             try:validate_csrf(request.headers.get('X-CSRFToken') or request.headers.get('X-CSRF-Token'))
             except ValidationError:return jsonify(error='A valid CSRF token is required for backup delivery or storage.'),400
 
         node_wg_results = []
+        awg_count = 0
         saved_auto_backup = None
 
         mem = BytesIO()
@@ -965,27 +1098,55 @@ def build_routes(*,
         with zipfile.ZipFile(mem, 'w', zipfile.ZIP_DEFLATED) as z:
 
 
+            from panel_core.awg_backup import collect as collect_awg, validate_database_snapshot
+            from sqlalchemy import text
+            def include_awg(execute):
+                if not include_wg:
+                    return 0
+                count=collect_awg(z,Path(app.instance_path)/'locks')
+                validate_database_snapshot(z,execute)
+                return count
+
             if database_backend == 'postgresql':
                 from panel_core.postgres_backup import postgres_dump
-                with postgres_dump(db.engine.url) as dump_path:
-                    z.write(dump_path, arcname='db/wgpanel-postgresql.dump')
+                if include_wg:
+                    # The exported PostgreSQL snapshot is the exact database view used
+                    # for AWG validation and pg_dump, not a later live query.
+                    with db.engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
+                        with conn.begin():
+                            conn.execute(text("SET LOCAL idle_in_transaction_session_timeout = '240s'"))
+                            snapshot_id = conn.execute(text('SELECT pg_export_snapshot()')).scalar_one()
+                            try:
+                                awg_count = include_awg(lambda sql: conn.execute(text(sql)))
+                            except (ValueError, RuntimeError, OSError, TimeoutError, TypeError):
+                                current_app.logger.warning('AWG backup could not obtain a valid database/file snapshot.')
+                                return jsonify(error='AWG backup files differ from the database snapshot or are busy. Retry after peer operations finish.'),409
+                            with postgres_dump(db.engine.url,snapshot=snapshot_id) as dump_path:
+                                z.write(dump_path,arcname='db/wgpanel-postgresql.dump')
+                else:
+                    with postgres_dump(db.engine.url) as dump_path:
+                        z.write(dump_path,arcname='db/wgpanel-postgresql.dump')
                 database_included = True
                 z.writestr('meta/database-engine.txt', 'postgresql (pg_dump custom format)\n')
             elif dbp and os.path.isfile(dbp):
                 from reseller_portal.database import snapshot
+                from contextlib import closing
+                import sqlite3
                 with snapshot(dbp) as snapshot_path:
+                    if include_wg:
+                        try:
+                            with closing(sqlite3.connect(Path(snapshot_path).resolve().as_uri()+'?mode=ro',uri=True)) as conn:
+                                awg_count=include_awg(conn.execute)
+                        except (ValueError, RuntimeError, OSError, TimeoutError, TypeError, sqlite3.Error):
+                            current_app.logger.warning('AWG backup could not obtain a valid database/file snapshot.')
+                            return jsonify(error='AWG backup files differ from the database snapshot or are busy. Retry after peer operations finish.'),409
                     z.write(snapshot_path, arcname=f'db/{os.path.basename(dbp)}')
                 database_included = True
 
-
             _jsonl_bundle(z)
-
-
             _env_bundle(z)
 
-
             if include_wg:
-
                 wgdir = app.config.get('WG_CONF_PATH') or '/etc/wireguard/'
 
                 try:
@@ -1096,12 +1257,14 @@ def build_routes(*,
                         'reseller_tables_in_db_snapshot': database_included,
                         'reseller_2fa_and_payment_records': database_included,
                         'local_wireguard_conf': bool(include_wg and local_wg_count > 0),
+                        'local_awg_conf': bool(awg_count),
                         'remote_node_wireguard_conf': bool(include_wg and node_wg_count > 0),
                     },
                     'counts': {
                         **manifest_counts,
                         **reseller_counts,
                         'local_wg_files': int(local_wg_count or 0),
+                        'local_awg_interfaces': awg_count,
                         'node_wg_files': int(node_wg_count or 0),
                         'node_env_files': int(node_env_count or 0),
                     },
@@ -1115,7 +1278,10 @@ def build_routes(*,
 
         ts = _panel_filename_stamp()
         fname = f'wgpanel_full_backup_{ts}.zip'
-        data = mem.getvalue()
+        try:
+            data = protect_bytes(mem.getvalue(), password)
+        except BackupEncryptionError as exc:
+            return jsonify(error='backup_encryption', message=str(exc)), 400
 
 
         if auto_flag:
@@ -1130,6 +1296,7 @@ def build_routes(*,
             except Exception as e:
                 saved_auto_backup = None
                 current_app.logger.error("Automatic backup storage failed: %s", type(e).__name__)
+                return jsonify(error="backup_storage_failed", message="Automatic backup could not be stored."), 503
 
 
         telegram_ok = None
@@ -1196,6 +1363,12 @@ def build_routes(*,
         resp.headers['Cache-Control'] = 'private, no-store'
         resp.headers['X-Content-Type-Options'] = 'nosniff'
         resp.headers['X-Backup-Integrity'] = 'sha256'
+        resp.headers['X-Backup-Encryption'] = 'aes-256-gcm' if password is not None else 'none'
+        resp.headers['X-Backup-AWG'] = str(awg_count)
+        if send_tg:
+            resp.headers['X-Backup-Telegram-Sent'] = '1' if telegram_ok is True else '0'
+            if telegram_ok is not True:
+                resp.headers['X-Backup-Telegram-Message'] = 'Delivery was not confirmed. Review Activity logs.'
         resp.headers['X-Backup-Kind'] = 'full'
         resp.headers['X-Backup-Timestamp'] = ts
         resp.headers['X-Backup-WG'] = (
@@ -1274,8 +1447,10 @@ def build_routes(*,
         if reference is not None:
             if not current_user.is_authenticated or not getattr(current_user, 'is_admin', False):
                 return jsonify(ok=False, error='admin_session_required'), 403
-            from scripts.postgres_restore import read_status
+            from scripts.postgres_restore import read_status, list_status
             try:
+                if reference == 'history':
+                    return jsonify(ok=True,history=list_status()),200,{'Cache-Control':'no-store'}
                 result = read_status(reference)
             except ValueError:
                 return jsonify(ok=False, error='restore_not_found'), 404
@@ -1303,9 +1478,11 @@ def build_routes(*,
 
     return {
         'backup_page': backup_page,
+        'backup_encryption_setup': backup_encryption_setup,
         'backup_restore': backup_restore,
         'backup_restore_api': backup_restore_api,
         'backup_inspect': backup_inspect,
+        'backup_telegram_archive': backup_telegram_archive,
         'backup_node_agent_install_command': backup_node_agent_install_command,
         'backups_autolist': backups_autolist,
         'backups_auto': backups_auto,
