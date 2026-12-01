@@ -53,7 +53,7 @@ def enqueue(account, op, key, *, bot=None, commit=False, validate=None):
         raise ValueError('Unsupported operation.')
     if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,96}',key):raise ValueError('Invalid request identifier.')
     if bot is None and 'options' in op:
-        allowed_options=set(m.FIELDS)|set(m.NETWORK)|{'note','time_limit_hours','time_limit_minutes','customer_unlimited','include_internal_network','sync_existing','address','start_index','phone_numbers','telegram_ids'}
+        allowed_options=set(m.FIELDS)|set(m.NETWORK)|{'note','time_limit_hours','time_limit_minutes','customer_unlimited','include_internal_network','sync_existing','address','start_index','phone_numbers','telegram_ids','awg_client_options','awg_target_options'}
         op={**op,'options':{k:v for k,v in op['options'].items() if k in allowed_options}}
     raw=canonical(op)
     signature=hashlib.sha256(raw.encode()).hexdigest()
@@ -220,6 +220,7 @@ def rejection_message(exc):
 def process(jid,host):
     started=False
     ever_started=False
+    attempt=None
     try:
         job=db.session.get(Job,jid)
         if not job or job.state!='running':return
@@ -240,6 +241,8 @@ def process(jid,host):
             lock=s.locked(aid,wait_seconds=1,additional_interfaces=[])
         with lock as usage:
             job=db.session.get(Job,jid);a=db.session.get(Account,aid)
+            if not job or job.state!='running' or job.attempts!=attempt:
+                raise Rejected('Operation attempt changed; execution paused.')
             b=require(a,job,op,host)
             if (s.now()-job.created_at).total_seconds()>=MAX_WAIT_SECONDS:raise Rejected('Request expired while waiting. Submit it again.')
             if op['action']=='create':
@@ -273,18 +276,20 @@ def process(jid,host):
                 started=False
             def record(current,result):
                 current_job=db.session.get(Job,jid)
+                if not current_job or current_job.state!='running' or current_job.attempts!=attempt:
+                    raise RuntimeError('Operation attempt changed before finalization.')
                 require(current,current_job,op,host)
-                finish(jid,'completed','Operation completed.',result)
+                finish(jid,'completed','Operation completed.',result,expected_attempt=attempt)
             if channel=='bot':
                 from .management_bot import execute
                 result=execute(a,b,op,host,usage_sample=usage,on_created=record,on_external_start=external_started,on_external_rollback=external_rolled_back)
             else:result=execute_web(a,op,host,usage,record,external_started,external_rolled_back)
-            finish(jid,'completed','Operation completed.',result)
+            finish(jid,'completed','Operation completed.',result,expected_attempt=attempt)
         current_app.logger.info('Provision operation account=%s id=%s state=completed',aid,jid)
     except Exception as exc:
         db.session.rollback()
         job=db.session.get(Job,jid,with_for_update=True)
-        if not job or job.state!='running':
+        if attempt is None or not job or job.state!='running' or job.attempts!=attempt:
             db.session.rollback();return
         if not ever_started and isinstance(exc,s.WorkspaceLockTimeout) and job.attempts<60 and (s.now()-job.created_at).total_seconds()<MAX_WAIT_SECONDS:
             job.state='queued';job.started_at=None;job.stage=None
@@ -292,9 +297,9 @@ def process(jid,host):
             job.available_at=s.now()+timedelta(seconds=min(10,job.attempts))
         elif not started:
             message=rejection_message(exc)
-            finish(jid,'rejected',message)
+            finish(jid,'rejected',message,expected_attempt=attempt)
         else:
-            finish(jid,'review','Completion could not be verified. Ask the administrator to reconcile before submitting again.')
+            finish(jid,'review','Completion could not be verified. Ask the administrator to reconcile before submitting again.',expected_attempt=attempt)
         log=current_app.logger.warning if job.state=='review' else current_app.logger.info
         log('Provision operation account=%s id=%s state=%s error=%s',job.account_id,jid,job.state,type(exc).__name__)
         db.session.commit()
@@ -306,21 +311,45 @@ def recover(jid=None,attempt=None):
     db.session.commit()
 
 
+def recovery_scope(*, shared, wait_seconds=1):
+    from contextlib import nullcontext
+    from .network_locks import _key, postgres_advisory_operation
+    if db.engine.dialect.name != 'postgresql':
+        return nullcontext()
+    return postgres_advisory_operation(db.engine, [(_key('provision-recovery-v1'), shared)], wait_seconds=wait_seconds)
+
+
 def run_lane(app,host,stop):
     from .worker_supervision import pulse
+    from .network_locks import NetworkLockTimeout
+    import time
     uncertain=None
+    next_recovery = time.monotonic() + 30
     while not stop.is_set():
         jid=None
         with app.app_context():
             try:
-                if uncertain:
-                    recover(uncertain[0],uncertain[1]);uncertain=None
-                claimed=claim()
-                if claimed:
-                    jid,attempt=claimed
-                    uncertain=claimed
-                    process(jid,host)
-                    uncertain=None
+                # An orphan on a different controller can otherwise remain in
+                # running until every provisioning service is restarted. Only
+                # recover globally while no updated lane is claiming/executing.
+                if time.monotonic() >= next_recovery:
+                    next_recovery = time.monotonic() + 30
+                    try:
+                        with recovery_scope(shared=False, wait_seconds=0):
+                            recover()
+                    except NetworkLockTimeout:
+                        pass
+                with recovery_scope(shared=True):
+                    if uncertain:
+                        recover(uncertain[0],uncertain[1]);uncertain=None
+                    claimed=claim()
+                    if claimed:
+                        jid,attempt=claimed
+                        uncertain=claimed
+                        process(jid,host)
+                        uncertain=None
+                pulse()
+            except NetworkLockTimeout:
                 pulse()
             except ClaimUncertain as exc:
                 uncertain=(exc.jid,exc.attempt)
@@ -367,12 +396,24 @@ def bot_status(account, bot, jid):
     return bot_result_payload(job,fa)
 
 
-def notify_one():
+def notify_one(shard=None, confirmed=None):
     from .management_bot import allowed, reserved_ids
     from .telegram_policy import effective
     from .worker import telegram, TelegramTransportError
-    job=Job.query.filter(Job.channel=='bot',Job.state.in_(FINAL),Job.notified_at.is_(None),
-                         Job.notify_after<=s.now(),Job.notify_attempts<6).order_by(Job.notify_after,Job.id).first()
+    if confirmed:
+        jid, delivered_at = next(iter(confirmed.items()))
+        job = db.session.get(Job, jid, with_for_update=True)
+        if job and job.notified_at is None:
+            job.notified_at = delivered_at
+            job.notify_after = None
+        db.session.commit()
+        confirmed.pop(jid, None)
+        return True
+    query=Job.query.filter(Job.channel=='bot',Job.state.in_(FINAL),Job.notified_at.is_(None),
+                         Job.notify_after<=s.now(),Job.notify_attempts<6)
+    if shard is not None:
+        query=query.filter(Job.account_id % 2 == shard)
+    job=query.order_by(Job.notify_after,Job.id).first()
     if not job:return False
     jid=job.id;aid=job.account_id;a=db.session.get(Account,aid);b=db.session.get(ManagementBot,aid)
     if (not allowed(a,b) or b.revision!=job.bot_revision or a.telegram_id!=job.recipient
@@ -387,7 +428,8 @@ def notify_one():
         return True
     recipient=job.recipient;token=s.decrypt(b.token_enc)
     payload=bot_result_payload(job,b.language=='fa')
-    db.session.rollback()
+    job.notify_after=s.now()+timedelta(seconds=120)
+    db.session.commit()
     try:telegram(token,'sendMessage',{'chat_id':recipient,**payload})
     except Exception as exc:
         job=db.session.get(Job,jid)
@@ -400,15 +442,23 @@ def notify_one():
         current_app.logger.warning('Provision result delivery %s account=%s id=%s attempt=%s error=%s code=%s',
             'retry' if retryable else 'stopped',aid,jid,job.notify_attempts,type(exc).__name__,getattr(exc,'code',None))
     else:
+        delivered_at=s.now()
+        if confirmed is not None:
+            confirmed[jid]=delivered_at
         job=db.session.get(Job,jid)
-        if not job:return True
-        job.notified_at=s.now();job.notify_after=None
+        if job:
+            job.notified_at=delivered_at;job.notify_after=None
+        db.session.commit()
+        if confirmed is not None:
+            confirmed.pop(jid,None)
         current_app.logger.info('Provision result delivered account=%s id=%s',aid,jid)
+        return True
     db.session.commit()
     return True
 
 
-def run_notifications(app,stop):
+def run_notifications(app,stop,shard=0):
+    confirmed={}
     from .worker_supervision import pulse
     from .worker import workspace_telegram_clients
     with workspace_telegram_clients() as connect:
@@ -417,9 +467,18 @@ def run_notifications(app,stop):
             processed=False
             with app.app_context():
                 try:
-                    processed=notify_one()
+                    from .network_locks import delivery_lock_keys, postgres_advisory_operation
+                    from contextlib import nullcontext
+                    scope = (postgres_advisory_operation(db.engine, delivery_lock_keys(shard), wait_seconds=0)
+                             if db.engine.dialect.name == 'postgresql' else nullcontext())
+                    with scope:
+                        processed=notify_one(shard,confirmed)
                     pulse()
-                except Exception as exc:app.logger.warning('Provision result delivery deferred: %s',type(exc).__name__)
+                except Exception as exc:
+                    if type(exc).__name__ == 'NetworkLockTimeout':
+                        pulse()
+                    else:
+                        app.logger.warning('Provision result delivery deferred: %s',type(exc).__name__)
                 finally:db.session.remove()
             stop.wait(.1 if processed else 1)
 
@@ -429,7 +488,8 @@ def prepare(app,host,stop):
     while not stop.is_set():
         with app.app_context():
             try:
-                recover()
+                with recovery_scope(shared=False):
+                    recover()
                 return True
             except Exception as exc:
                 app.logger.warning('Provision queue startup deferred: %s',type(exc).__name__)

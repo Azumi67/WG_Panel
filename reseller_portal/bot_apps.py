@@ -155,8 +155,9 @@ def admin_reviews():
 def shop_plans():
     from .billing import terms_key
     from .bot_ui import valid_payment
+    from panel_core.awg_telegram import plan_protocols
     plans=Plan.query.filter_by(active=True).filter(Plan.id>max(0,request.args.get('after',0,type=int))).order_by(Plan.id).limit(50)
-    return jsonify(items=[dict(id=p.id,name=p.name,terms=terms_key(p),**{k:p.spec.get(k) for k in ('price','currency','days','traffic_gib','peers','subscriptions','payment_instructions')}) for p in plans if valid_payment(p.spec)])
+    return jsonify(items=[dict(id=p.id,name=p.name,terms=terms_key(p),protocols=plan_protocols(p.spec),**{k:p.spec.get(k) for k in ('price','currency','days','traffic_gib','peers','subscriptions','payment_instructions')}) for p in plans if valid_payment(p.spec)])
 
 
 @api.route('/shop/orders',methods=['GET','POST'])
@@ -244,7 +245,8 @@ def workspace_interfaces():
     a=workspace_access(g.app_account_id)
     if not app_grants(a,getattr(g,'named_credential',None))&{'peers','subscriptions'}:abort(403)
     rows=InterfaceConfig.query.filter(InterfaceConfig.id.in_(a.spec['interfaces'])).order_by(InterfaceConfig.id).all()
-    return jsonify(items=[dict(id=i.id,name=i.name,remote=bool(i.node_id)) for i in rows])
+    from panel_core.awg_telegram import protocol_name
+    return jsonify(items=[dict(id=i.id,name=i.name,remote=bool(i.node_id),protocol='amneziawg' if protocol_name(i)=='AmneziaWG' else 'wireguard') for i in rows])
 
 
 @api.get('/workspace/customers/<any(peers,subscriptions):kind>/<int:rid>')
@@ -273,7 +275,7 @@ def workspace_peer_export(rid,format):
     peer,_=target(a,'peers',rid)
     result=export_peer(peer,HOST,qr=format=='qr')
     return Response(result['document'],mimetype=result.get('mime','text/plain'),headers={
-        'Content-Disposition':'attachment; filename="'+result['filename']+'"','X-Content-Type-Options':'nosniff'})
+        'Content-Disposition':'attachment; filename="'+result['filename']+'"','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store, max-age=0'})
 
 
 def app_submit(a,op,*,validate=None):

@@ -1,3 +1,4 @@
+from panel_core.config_download import attachment_headers
 
 from datetime import datetime, timedelta
 from functools import wraps
@@ -1222,7 +1223,7 @@ def config(pid):
     if section not in g.reseller.spec['permissions']:abort(403)
     s.require_active(g.reseller)
     text=HOST['_client_conf_txt'](peer)
-    return Response(text,mimetype='text/plain',headers={'Content-Disposition':f'attachment; filename="peer-{pid}.conf"'})
+    return Response(text,headers=attachment_headers(peer.name, f"peer-{pid}"))
 
 @bp.get('/r/subscriptions/<int:sid>/link')
 @member('download')

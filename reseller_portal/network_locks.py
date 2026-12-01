@@ -104,3 +104,10 @@ def postgres_network_operation(engine, interface_ids=None, wait_seconds=5):
         operations.extend((_key('reseller-interface:' + str(i)), False) for i in interfaces)
     with postgres_advisory_operation(engine, operations, wait_seconds):
         yield
+
+
+def delivery_lock_keys(shard):
+    if type(shard) is not int or shard not in (0, 1):
+        raise ValueError('Invalid delivery lane.')
+    return [(_key('provision-result-delivery-v1'), True),
+            (_key('provision-result-delivery-lane:' + str(shard)), False)]
