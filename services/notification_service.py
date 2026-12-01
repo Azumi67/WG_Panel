@@ -544,6 +544,12 @@ def bind_services(*,
         chat_id: str | None = None,
         caption: str | None = None,
     ) -> tuple[bool, str]:
+        from zipfile import BadZipFile
+        from panel_core.backup_encryption import authenticate_bytes, configured_password
+        try:
+            authenticate_bytes(data_bytes, configured_password())
+        except (ValueError, OSError, BadZipFile):
+            return False, "A verified encrypted backup is required for Telegram delivery."
         settings = _load_tg_settings()
 
         if not settings.get("enabled"):

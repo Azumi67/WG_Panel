@@ -4,12 +4,12 @@ from __future__ import annotations
 import re
 import argparse, datetime as dt, json, os, shutil, subprocess, sys, tarfile, tempfile, time
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 try:
-    from . import deployment as deploy
+    from . import deployment as deploy, signed_release
 except ImportError:
     import deployment as deploy
+    import signed_release
 
 EXCLUDES = {
     ".git", "venv", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache",
@@ -59,143 +59,6 @@ def run(cmd, cwd=None, timeout=1200, check=True):
         raise RuntimeError(f"{' '.join(map(str,cmd))} failed ({p.returncode}):\n{p.stdout[-4000:]}")
     return p
 
-def github_main_metadata(repo: str) -> dict:
-
-    revision = ""
-    commit_date = ""
-    url = f"https://github.com/{repo}/commits/main"
-
-    git = shutil.which("git")
-    if git:
-        try:
-            result = run(
-                [
-                    git,
-                    "ls-remote",
-                    f"https://github.com/{repo}.git",
-                    "refs/heads/main",
-                ],
-                timeout=45,
-                check=False,
-            )
-            if result.returncode == 0:
-                first = (result.stdout or "").strip().splitlines()
-                if first:
-                    candidate = first[0].split()[0].strip()
-                    if re.fullmatch(r"[0-9a-f]{40}", candidate):
-                        revision = candidate
-        except Exception:
-            pass
-
-    if not revision:
-        headers = {
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "WG-Panel-Updater",
-            "Cache-Control": "no-cache",
-        }
-        token = (
-            os.getenv("GITHUB_TOKEN")
-            or os.getenv("GH_TOKEN")
-            or ""
-        ).strip()
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-
-        try:
-            request = Request(
-                f"https://api.github.com/repos/{repo}/commits/main",
-                headers=headers,
-            )
-            with urlopen(request, timeout=30) as response:
-                payload = json.loads(
-                    response.read().decode("utf-8", "replace")
-                )
-            revision = str(payload.get("sha") or "").strip()
-            commit = payload.get("commit") or {}
-            author = commit.get("author") or {}
-            commit_date = str(author.get("date") or "").strip()
-            url = str(payload.get("html_url") or url).strip()
-        except Exception:
-            pass
-
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise RuntimeError("Could not resolve the GitHub main commit")
-    return {
-        "revision": revision,
-        "revision_short": revision[:8],
-        "commit_date": commit_date,
-        "url": url,
-    }
-
-
-def download_repo(repo: str, target: str, dest: Path) -> dict:
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
-        raise ValueError("Invalid GitHub repository")
-    if target != "main":
-        raise ValueError("Only the main update channel is supported")
-    metadata = github_main_metadata(repo)
-    revision = metadata["revision"]
-    urls = [
-        f"https://codeload.github.com/{repo}/tar.gz/{revision}",
-        f"https://github.com/{repo}/archive/{revision}.tar.gz",
-    ]
-
-    errors = []
-
-    for url in urls:
-        for attempt in range(1, 4):
-            try:
-                request = Request(
-                    url,
-                    headers={
-                        "User-Agent": "WG-Panel-Updater",
-                        "Accept": "application/octet-stream",
-                        "Cache-Control": "no-cache",
-                    },
-                )
-
-                with (
-                    urlopen(request, timeout=120) as response,
-                    open(dest, "wb") as output,
-                ):
-                    size = 0
-                    deadline = time.monotonic() + 180
-                    while True:
-                        chunk = response.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        size += len(chunk)
-                        if size > 500 * 1024 * 1024 or time.monotonic() > deadline:
-                            raise RuntimeError("Archive download exceeded its limit")
-                        output.write(chunk)
-
-                if dest.stat().st_size < 1024:
-                    raise RuntimeError(
-                        "Downloaded archive is unexpectedly small."
-                    )
-
-                with tarfile.open(dest, "r:gz") as archive:
-                    if next(iter(archive), None) is None:
-                        raise RuntimeError("Downloaded archive is empty.")
-
-                metadata["archive_url"] = url
-                return metadata
-
-            except Exception as exc:
-                errors.append(f"{url} attempt {attempt}: {exc}")
-                try:
-                    dest.unlink(missing_ok=True)
-                except Exception:
-                    pass
-                if attempt < 3:
-                    time.sleep(attempt * 2)
-
-    raise RuntimeError(
-        "Could not download the WG_Panel main branch. "
-        + " | ".join(errors[-6:])
-    )
-
-
 def write_update_source(
     root: Path,
     scope: str,
@@ -237,6 +100,8 @@ def write_update_source(
         "url": metadata.get("url"),
         "version": version,
         "installed_at": utc(),
+        "release_sequence": metadata.get("sequence"),
+        "release_sha256": metadata.get("sha256"),
     }
 
     atm_json(
@@ -935,7 +800,7 @@ def main():
     ap.add_argument('--status', required=True)
     ap.add_argument('--scope', choices=['panel','node'], required=True)
     ap.add_argument('--target', default='latest')
-    ap.add_argument('--archive', type=Path, help='Locally downloaded trusted release ZIP')
+    ap.add_argument('--archive', type=Path, help='Local signed release ZIP with manifest and signature sidecars')
     args = ap.parse_args()
     root = Path(args.root).resolve()
     if os.getenv('DOCKER_MODE','').lower() in ('1','true','yes','on'):
@@ -943,25 +808,24 @@ def main():
     with deploy.deployment_lock(root):
         status = Status(Path(args.status).resolve())
         try:
-            status.set(status='running', stage='download', percent=10, message='Downloading a pinned main revision.')
+            status.set(status='running', stage='download', percent=10, message='Authenticating signed release.')
             with tempfile.TemporaryDirectory(prefix='wg-panel-update-') as temporary:
                 tmp = Path(temporary)
-                if args.archive:
-                    if args.archive.stat().st_size>500*1024*1024:raise RuntimeError('Archive exceeds compressed size limit.')
-                    metadata={'repo':args.repo,'source':'release','target':args.target,'revision':None,'revision_short':None}
-                    status.set(stage='extract',percent=30,message='Validating local release ZIP.')
-                    deploy.extract_zip(args.archive,tmp/'source')
-                else:
-                    archive=tmp/'source.tar.gz'
-                    metadata=download_repo(args.repo,'main',archive)
-                    metadata['repo']=args.repo
-                    status.set(stage='extract',percent=30,revision=metadata['revision'],revision_short=metadata['revision_short'],message='Validating staged source.')
-                    safe_extract(archive,tmp/'source')
+                archive = tmp/'source.zip'
+                data = signed_release.stage_archive(root,args.repo,args.target,archive,args.archive)
+                metadata = dict(data, source='signed-release', target=data['tag'], revision_short=data['revision'][:8])
+                status.set(stage='extract',percent=30,revision=data['revision'],revision_short=data['revision'][:8],message='Signature and archive digest verified.')
+                deploy.extract_zip(archive,tmp/'source')
                 source=tmp/'source'
                 if not (source/'app.py').is_file() and not (source/'agent'/'node_agent.py').is_file():
                     roots=list(source.iterdir())
                     if len(roots)!=1 or not roots[0].is_dir():raise RuntimeError('Invalid repository archive layout.')
                     source=roots[0]
+                if (source/'VERSION').read_text().strip().lstrip('vV') != data['version']:
+                    raise RuntimeError('Staged VERSION does not match signed release.')
+                if not (source/'scripts/signed_release.py').is_file():
+                    raise RuntimeError('Signed archive lacks the update verifier.')
+                signed_release.record_floor(root,data)
                 stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d_%H%M%S')
                 backup = root/'instance'/'update_backups'/f'{args.scope}_{stamp}.tar.gz'
                 if not apply_staged(root,source,args.scope,status,backup,preferred=args.service,metadata=metadata):

@@ -19,7 +19,7 @@ WORKER_UNITS = ('wg-panel-bot.service', 'wg-monitor.service', 'wg-provision.serv
 WATCHDOG = 'wg-reseller-watchdog.timer'
 PROTECTED = {'.git', '.env', 'instance', 'venv', '.venv', 'backups', 'restore_snapshots', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.panel-update-backups', 'update_backups', 'db'}
 PROTECTED_SUFFIXES = ('.pyc', '.pyo', '.db', '.sqlite', '.sqlite3', '.db-wal', '.db-shm', '.sqlite-wal', '.sqlite-shm', '.sqlite3-wal', '.sqlite3-shm', '.log', '.pem', '.key', '.p12', '.zip', '.tar', '.tar.gz', '.bak')
-WORKER_PROGRESS = {'wg-reseller-worker.service': ('workspace-bots',), 'wg-provision.service': ('provision-lane-0','provision-lane-1','provision-results'), 'wg-monitor.service': ('quota-monitor','reseller-history-cleanup'), 'wg-plan-shop.service': ('plan-shop','plan-shop-delivery','plan-shop-notices','purchase-alerts')}
+WORKER_PROGRESS = {'wg-reseller-worker.service': ('workspace-bots',), 'wg-provision.service': ('provision-lane-0','provision-lane-1','provision-results','provision-results-1'), 'wg-monitor.service': ('quota-monitor','reseller-history-cleanup'), 'wg-plan-shop.service': ('plan-shop','plan-shop-delivery','plan-shop-notices','purchase-alerts')}
 
 
 def protected(name):
@@ -363,6 +363,8 @@ def extract_zip(archive, destination):
     import zipfile
     destination = Path(destination)
     destination.mkdir(parents=True,exist_ok=True)
+    if destination.is_symlink() or any(destination.iterdir()):
+        raise ValueError('Release extraction requires an empty, non-symlink staging directory.')
     with zipfile.ZipFile(archive) as z:
         members=z.infolist();seen=set();total=0
         if not members or len(members)>30000:raise ValueError('Invalid ZIP entry count.')

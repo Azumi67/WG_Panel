@@ -4,6 +4,7 @@ import os
 import re
 import socket
 import subprocess
+from panel_core.awg_runtime import tool, is_awg, persist_peer, service_action, locked_peer
 from panel_core.endpoint_values import _host_port, _norm_hostport
 
 
@@ -50,7 +51,7 @@ def _wg_handshake(peer):
     try:
         dev = iface_devname(peer.iface)
         out = subprocess.check_output(
-            ['wg', 'show', dev, 'latest-handshakes', peer.public_key],
+            [tool(dev), 'show', dev, 'latest-handshakes', peer.public_key],
             stderr=subprocess.DEVNULL, timeout=2.0
         ).decode().strip().split()[-1]
         return int(out) if out.isdigit() else 0
@@ -209,6 +210,7 @@ def _wireguard_runtime_endpoint(value: str) -> str:
         port,
     )
 
+@locked_peer
 def _wg_enable(peer):
     from reseller_portal.service import may_enable
     may_enable(peer)
@@ -223,7 +225,7 @@ def _wg_enable(peer):
         raise RuntimeError('Peer WireGuard address is missing.')
 
     cmd = [
-        'wg',
+        tool(dev),
         'set',
         dev,
         'peer',
@@ -269,8 +271,20 @@ def _wg_enable(peer):
             f'Could not enable peer on {dev}: {error_text}'
         )
 
+    if is_awg(dev):
+        block = ['[Peer]', f'PublicKey = {peer.public_key}', f'AllowedIPs = {host_cidr}']
+        if fixed_endpoint:
+            block.append(f'Endpoint = {cmd[cmd.index("endpoint")+1]}')
+        if peer.persistent_keepalive:
+            block.append(f'PersistentKeepalive = {int(peer.persistent_keepalive)}')
+        try:
+            persist_peer(dev, peer.public_key, block)
+        except Exception:
+            subprocess.run([tool(dev), 'set', dev, 'peer', peer.public_key, 'remove'], timeout=12, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            raise
     _unblackhole(host_cidr)
 
+@locked_peer
 def _wg_disable(peer):
     dev = iface_devname(peer.iface)
     host_cidr = _host_peer(peer)
@@ -285,9 +299,18 @@ def _wg_disable(peer):
             'Peer WireGuard address is missing.'
         )
 
+    if is_awg(dev):
+        persist_peer(dev, peer.public_key)
+        if not _iface_up(dev):
+            from agent.awg_interfaces import active
+            if active(dev) not in ('inactive','failed') or os.path.exists('/sys/class/net/'+dev):
+                raise RuntimeError('AWG interface state is uncertain; peer removal could not be confirmed.')
+            _blackhole(host_cidr)
+            return
+
     result = subprocess.run(
         [
-            'wg',
+            tool(dev),
             'set',
             dev,
             'peer',
@@ -325,7 +348,7 @@ def _unblackhole(host_cidr):
 def _iface_up(name: str) -> bool:
     try:
         subprocess.check_call(
-            ['wg', 'show', name],
+            [tool(name), 'show', name],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.5
         )
         return True
@@ -432,7 +455,7 @@ def _wg_peer_keys(dev: str) -> set:
     keys = set()
     try:
         out = subprocess.check_output(
-            ['wg', 'show', dev, 'allowed-ips'],
+            [tool(dev), 'show', dev, 'allowed-ips'],
             stderr=subprocess.DEVNULL, timeout=2.0
         ).decode()
     except Exception:
@@ -447,7 +470,7 @@ def _wg_peer_keys(dev: str) -> set:
 def _wg_rx_tx(peer):
     try:
         out = subprocess.check_output(
-            ['wg', 'show', peer.iface.name, 'transfer'],
+            [tool(peer.iface.name), 'show', peer.iface.name, 'transfer'],
             stderr=subprocess.DEVNULL, timeout=2.0
         ).decode().splitlines()
         for ln in out:
@@ -461,7 +484,7 @@ def _wg_rx_tx(peer):
 def _latest_handshake(peer):
     try:
         out = subprocess.check_output(
-            ['wg', 'show', peer.iface.name, 'latest-handshakes'],
+            [tool(peer.iface.name), 'show', peer.iface.name, 'latest-handshakes'],
             stderr=subprocess.DEVNULL, timeout=2.0
         ).decode().splitlines()
         for ln in out:
@@ -477,6 +500,9 @@ def _wg_transfer_bytes(peer):
     return rx + tx
 
 def _iface_down(name: str):
+    if is_awg(name):
+        service_action(name, 'stop')
+        return
     try:
         subprocess.check_call(
             ['wg-quick', 'down', name],

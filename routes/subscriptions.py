@@ -1,3 +1,6 @@
+from panel_core.config_download import config_filename
+from panel_core.awg_runtime import catalog_parameters, is_customer_awg, register_local
+
 def build_routes(*,
     AddressAllocationError,
     BytesIO,
@@ -246,6 +249,11 @@ def build_routes(*,
     @require_api_key_or_login
     def api_subscriptions_locations():
 
+        try:
+            register_local()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("AWG interface catalog reconciliation failed")
         local_locations = []
 
         for iface in InterfaceConfig.query.order_by(
@@ -281,7 +289,9 @@ def build_routes(*,
                 'scope': 'local',
                 'iface_id': iface.id,
                 'iface': iface_name,
-                'label': iface_name,
+                'label': iface_name + (' (AWG)' if is_customer_awg(iface) else ''),
+                'protocol': 'amneziawg' if is_customer_awg(iface) else 'wireguard',
+                'awg_parameters': catalog_parameters(iface),
                 'interface_address': interface_address,
                 'server_cidr': interface_address,
                 'endpoint': endpoint_value,
@@ -375,6 +385,11 @@ def build_routes(*,
                         .first()
                     )
 
+                    if item.get('protocol') == 'amneziawg':
+                        from panel_core.remote_awg import synchronize_mirror
+                        mirror = synchronize_mirror(node, item)
+                        db.session.commit()
+
                     interface_address = (
                         item.get('address')
                         or (
@@ -403,6 +418,8 @@ def build_routes(*,
                         ),
 
                         'iface': remote_name,
+                        'protocol': item.get('protocol', 'wireguard'),
+                        'awg_parameters': item.get('awg_parameters', {}),
 
                         'label': (
                             f'{node.name} · '
@@ -475,6 +492,8 @@ def build_routes(*,
                         'node_name': node.name,
                         'iface_id': iface.id,
                         'iface': remote_name,
+                        'protocol': 'amneziawg' if is_customer_awg(iface) else 'wireguard',
+                        'awg_parameters': catalog_parameters(iface),
 
                         'label': (
                             f'{node.name} · '
@@ -1203,8 +1222,17 @@ def build_routes(*,
             or sub.name
         )
 
+        from panel_core.portal_clients import subscription_protocols, protocol_title
+        protocols = subscription_protocols(sub)
+        if 'awg' in protocols:
+            cfg = dict(cfg)
+            if cfg.get('portal_label') == 'Secure WireGuard portal':
+                cfg['portal_label'] = 'Secure '+protocol_title(protocols)+' portal'
+            if cfg.get('portal_subtitle') == 'Your account is ready. Install WireGuard, then scan QR or import a config.':
+                cfg['portal_subtitle'] = 'Your account is ready. Install a compatible app, then scan QR or import a config.'
         return render_template(
             'subscription_public.html',
+            portal_protocols=protocols,
 
             sub=sub,
 
@@ -1489,7 +1517,7 @@ def build_routes(*,
             mem,
             mimetype='application/octet-stream',
             as_attachment=True,
-            download_name=f'{safe_name}.conf',
+            download_name=config_filename(safe_name),
             max_age=0,
         )
 

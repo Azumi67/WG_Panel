@@ -187,9 +187,11 @@ def build_routes(*,
                 or f"https://github.com/{PANEL_REPO}"
             ),
 
-            "source": "main",
-            "target": "main",
-            "update_source": "main",
+            "source": "signed-release",
+            "target": remote.get("target") or "latest",
+            "update_source": "signed-release",
+            "release_verified": remote.get("release_verified") is True,
+            "detail": remote.get("detail"),
 
             "current_revision": (
                 installed_revision
@@ -253,8 +255,10 @@ def build_routes(*,
 
         return jsonify(payload)
 
-    @require_api_key_or_login
+    @login_required
     def api_panel_update_status():
+        if not getattr(current_user, "is_admin", False):
+            abort(403)
         return jsonify(
             _norm_update_status(
                 BASE_DIR,
@@ -262,14 +266,22 @@ def build_routes(*,
             )
         )
 
-    @require_api_key_or_login
+    @login_required
     def api_panel_update_start():
-        if current_user.is_authenticated:
-            if not getattr(current_user, "is_admin", False):
-                abort(403)
-            csrf.protect()
+        if not getattr(current_user, "is_admin", False):
+            abort(403)
+        csrf.protect()
         data = request.get_json(silent=True) or {}
-        target = "main"
+        if not isinstance(data,dict):
+            return jsonify(ok=False,error='invalid_update_request'),400
+        target = data.get('target','latest')
+        if not isinstance(target,str) or not re.fullmatch(r'latest|v\d{1,9}\.\d{1,9}\.\d{1,9}',target):
+            return jsonify(ok=False,error='invalid_signed_release_target'),400
+        from scripts.signed_release import load_trust_key
+        try:
+            load_trust_key()
+        except (OSError, RuntimeError):
+            return jsonify(ok=False,error='release_trust_unavailable',detail='Install the independently verified release public key.'),409
 
         try:
             status = _queue_safe_update(
@@ -369,8 +381,10 @@ def build_routes(*,
             current_app.logger.exception('Could not launch code rollback')
             return jsonify(ok=False,error='Could not start code rollback'),503
 
-    @require_api_key_or_login
+    @login_required
     def api_panel_update_targets():
+        if not getattr(current_user, "is_admin", False):
+            abort(403)
         inventory = request.args.get('inventory') == '1'
         query = Node.query.order_by(Node.id.asc())
         node_id = request.args.get('node_id')
@@ -409,8 +423,9 @@ def build_routes(*,
                 "version": {
                     "current": None,
                     "latest": latest_version,
-                    "target": "main",
-                    "source": "main",
+                    "target": "latest",
+                    "source": "signed-release",
+                    "release_verified": False,
 
                     "latest_revision": (
                         latest_revision
@@ -446,7 +461,7 @@ def build_routes(*,
                     node_get(
                         node,
                         "/api/system/version",
-                        timeout=8,
+                        timeout=35,
                     )
                     or {}
                 )
@@ -461,6 +476,8 @@ def build_routes(*,
                 )
 
                 row["online"] = True
+                from scripts.signed_release import trusted_update_transport
+                transport_ok = trusted_update_transport(node.base_url)
 
                 row["version"] = {
                     "current": (
@@ -480,8 +497,10 @@ def build_routes(*,
                         or None
                     ),
 
-                    "target": "main",
-                    "source": "main",
+                    "target": version.get("target") or "latest",
+                    "source": version.get("source") or "legacy",
+                    "release_verified": transport_ok and version.get("release_verified") is True and version.get("source") == "signed-release",
+                    "detail": "Remote updates require trusted HTTPS." if not transport_ok else (version.get("detail") or (None if version.get("release_verified") is True else "Node does not report signed release support.")),
 
                     "current_revision": str(
                         version.get(
@@ -545,8 +564,8 @@ def build_routes(*,
         return jsonify(
             ok=True,
             latest=latest_version,
-            target="main",
-            update_source="main",
+            target="latest",
+            update_source="signed-release",
 
             latest_revision=latest_revision,
             latest_revision_short=(
@@ -556,20 +575,33 @@ def build_routes(*,
             nodes=rows,
         )
 
-    @require_api_key_or_login
+    @login_required
     def api_node_update_start(nid):
-        if current_user.is_authenticated:
-            if not getattr(current_user, "is_admin", False):
-                abort(403)
-            csrf.protect()
+        if not getattr(current_user, "is_admin", False):
+            abort(403)
+        csrf.protect()
         node = db.session.get(Node, nid) or abort(404)
+        if not node.enabled:
+            return jsonify(ok=False,error='node_disabled'),409
+        from scripts.signed_release import trusted_update_transport
+        if not trusted_update_transport(node.base_url):
+            return jsonify(ok=False,error='secure_node_transport_required',detail='Use a trusted HTTPS node URL for remote updates.'),409
         data = request.get_json(silent=True) or {}
-
+        if not isinstance(data,dict):
+            return jsonify(ok=False,error='invalid_update_request'),400
+        target = data.get('target','latest')
+        if not isinstance(target,str) or not re.fullmatch(r'latest|v\d{1,9}\.\d{1,9}\.\d{1,9}',target):
+            return jsonify(ok=False,error='invalid_signed_release_target'),400
         try:
+            version = node_get(node, '/api/system/version', timeout=35)
+            if not isinstance(version,dict) or version.get('release_verified') is not True or version.get('source') != 'signed-release':
+                return jsonify(ok=False,error='node_signed_update_unavailable',detail='Update the node manually and configure its verified release key first.'),409
+            if target != 'latest' and target != version.get('target'):
+                return jsonify(ok=False,error='release_changed',detail='Refresh Update Center before updating.'),409
             response = node_post(
                node,
                "/api/system/update",
-               {"target": "main"},
+               {"target": version.get("target")},
                timeout=12,
             )
             return jsonify(response if isinstance(response, dict) else {
@@ -590,8 +622,10 @@ def build_routes(*,
                 detail=str(exc),
             ), 502
 
-    @require_api_key_or_login
+    @login_required
     def api_node_update_status(nid):
+        if not getattr(current_user, "is_admin", False):
+            abort(403)
         node = db.session.get(Node, nid) or abort(404)
         try:
             data = node_get(node, "/api/system/update/status", timeout=8) or {}

@@ -149,6 +149,8 @@ def build_routes(*,
                 merged.append((last_stamp, rec))
         merged.sort(key=lambda item:item[0])
         out = [row for _, row in merged[-limit:]]
+        if request.args.get("order") == "newest":
+            out.reverse()
         for rec in out:
             if rec.get('ts'):
                 rec['time_display'] = _panel_display_datetime(rec['ts'],seconds=True)
@@ -202,7 +204,7 @@ def build_routes(*,
             out = [r for r in logs if matches(r)]
             visible = []
 
-            for rec in out[:limit]:
+            for rec in (out[-limit:][::-1] if channel == "web" or request.args.get("order") == "newest" else out[:limit]):
                 row = dict(rec)
                 normalized = _utc_timestamp_iso(
                     row.get('ts')

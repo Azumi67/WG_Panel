@@ -1,3 +1,4 @@
+from panel_core.awg_runtime import encode_client_options
 import re
 from panel_core.customer_timers import _effective_expiry_ts, now_ts
 
@@ -171,6 +172,10 @@ def _subscription_settings_default():
 
         'show_quick_stats': True,
         'show_install': True,
+        'show_wg_apps': True,
+        'show_awg_desktop': True,
+        'show_awg_mobile': True,
+        'show_amnezia_vpn': True,
         'show_support': True,
         'show_live_badge': True,
         'show_status_badge': True,
@@ -1162,6 +1167,10 @@ def _normalize_subscription_settings(
         'show_used_detail',
         'show_quick_stats',
         'show_install',
+        'show_wg_apps',
+        'show_awg_desktop',
+        'show_awg_mobile',
+        'show_amnezia_vpn',
         'show_support',
         'show_live_badge',
         'show_status_badge',
@@ -1956,21 +1965,23 @@ def bind_services(*,
                     cache
                 )
 
-            cache_key = int(
-                node.id
-            )
+            from panel_core.remote_awg import is_remote
+            remote_awg = is_remote(iface)
+            cache_key = (int(node.id), raw_iface_name) if remote_awg else int(node.id)
 
             if cache_key not in cache:
                 try:
                     payload = (
                         node_get(
                             node,
-                            '/api/peers',
-                            timeout=2,
+                            '/api/peers?iface=' + raw_iface_name.split(':',1)[-1] if remote_awg else '/api/peers',
+                            timeout=6 if remote_awg else 2,
                         )
                         or {}
                     )
 
+                    if remote_awg and payload.get('runtime_available') is not True:
+                        raise RuntimeError('Remote AWG counters unavailable.')
                     rows = (
                         payload.get(
                             'peers'
@@ -2129,27 +2140,11 @@ def bind_services(*,
                 <= handshake_window
             )
 
+            from panel_core.node_counters import transfer_bytes
             try:
-                rx_mib = float(
-                    row.get(
-                        'rx_mib'
-                    )
-                    or 0
-                )
-
-            except Exception:
-                rx_mib = 0.0
-
-            try:
-                tx_mib = float(
-                    row.get(
-                        'tx_mib'
-                    )
-                    or 0
-                )
-
-            except Exception:
-                tx_mib = 0.0
+                rx_bytes,tx_bytes=transfer_bytes(row)
+            except ValueError:
+                return result
 
             result.update({
                 'connected': connected,
@@ -2199,17 +2194,8 @@ def bind_services(*,
                     else None
                 ),
 
-                'rx_bytes': int(
-                    rx_mib
-                    * 1024
-                    * 1024
-                ),
-
-                'tx_bytes': int(
-                    tx_mib
-                    * 1024
-                    * 1024
-                ),
+                'rx_bytes': rx_bytes,
+                'tx_bytes': tx_bytes,
 
                 'node_reported_conn_status': (
                     row.get(
@@ -3377,20 +3363,23 @@ def bind_services(*,
                 if not iface or iface.node_id != nid or iface.name.split(':',1)[-1] != iface_name:
                     raise ValueError('The assigned node interface changed.')
             else:
-                iface = ensure_node_mirror_iface(
-                    node, iface_name,
-                    {
-                        'listen_port': _sub_int(target.get('listen_port'), 51820),
-                        'address': target.get('server_cidr') or target.get('interface_address'),
-                        'mtu': payload.get('mtu'),
-                        'dns': payload.get('dns'),
-                        'public_key': target.get('public_key'),
-                    },
+                from panel_core.remote_awg import enabled as remote_awg_enabled, is_remote
+                listing = None
+                if remote_awg_enabled(node):
+                    listing = node_get(node, '/api/interfaces?fast=1', timeout=12)
+                    remote = next((row for row in listing.get('interfaces', []) if row.get('name') == iface_name), None)
+                    if remote is None:
+                        raise ValueError('Selected node interface is unavailable.')
+                else:
+                    remote = {'listen_port': _sub_int(target.get('listen_port'), 51820),
+                              'address': target.get('server_cidr') or target.get('interface_address'),
+                              'mtu': payload.get('mtu'), 'dns': payload.get('dns'), 'public_key': target.get('public_key')}
+                iface = ensure_node_mirror_iface(node, iface_name, remote,
                     listen_port=_sub_int(target.get('listen_port'), 51820),
                     server_cidr=target.get('server_cidr') or target.get('interface_address'),
-                    mtu=payload.get('mtu'),
-                    dns=payload.get('dns'),
-                )
+                    mtu=payload.get('mtu'), dns=payload.get('dns'))
+
+            awg_options = encode_client_options(iface, target.get('awg_client_options'))
 
             if compensation is not None:
                 compensation.register_node(node, pub)
@@ -3407,6 +3396,7 @@ def bind_services(*,
             )
             peer = Peer(
                 iface_id=iface.id,
+                awg_client_options=awg_options,
 
                 public_key=pub,
                 private_key=priv,
@@ -3434,6 +3424,7 @@ def bind_services(*,
         if not iface:
             raise ValueError('iface_id is required for local target')
 
+        awg_options = encode_client_options(iface, target.get('awg_client_options'))
         with interface_allocation_lock(iface):
             requested = requested_peer_address_from_target(iface, target)
             addr = (allocate_peer_address(iface, requested=requested, extra_reserved=target.get('staged_addresses', ()))
@@ -3441,6 +3432,7 @@ def bind_services(*,
 
             peer = Peer(
                 iface_id=iface.id,
+                awg_client_options=awg_options,
 
                 public_key=pub,
                 private_key=priv,
@@ -3483,6 +3475,9 @@ def bind_services(*,
         else:
             payload = _peer_payload_subscription(sub, target, data, idx=idx, total=total)
             peer = _create_subscription_peer(target, payload, compensation=compensation)
+            from models import ShortLink
+            from panel_core.peer_links import add_new_peer_link
+            add_new_peer_link(db.session, peer, ShortLink)
             link = SubscriptionPeer(subscription_id=sub.id, peer_id=peer.id, owned=True)
             db.session.add(link)
             db.session.flush()
@@ -3576,6 +3571,8 @@ def bind_services(*,
                         tx_bytes = int(response.get('tx_bytes') or 0)
                         current_total = rx_bytes + tx_bytes
 
+                    from panel_core.awg_accounting import reset_epoch
+                    reset_epoch(peer,response)
                     peer.bytes_offset = max(0, int(current_total or 0))
 
                 else:
@@ -4059,6 +4056,7 @@ def bind_services(*,
             'subscription_public.html',
 
             preview_mode=True,
+            portal_protocols=['wg', 'awg'],
 
             sub=preview_sub,
             data=preview_data,

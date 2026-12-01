@@ -1,3 +1,5 @@
+from panel_core.awg_runtime import catalog_parameters, is_awg, is_awg_iface, service_action, register_local
+
 def build_routes(*,
     EndpointApplyError,
     EndpointValidationError,
@@ -118,9 +120,14 @@ def build_routes(*,
                 except Exception:
                     return ''
 
-            unit = f'wg-quick@{name}.service'
-            txt = _run(f'journalctl -u {unit} -n 300 --no-pager --since "2 days ago"')
-            if not txt.strip():
+            awg = is_awg_iface(iface)
+            if awg:
+                from agent.awg_interfaces import unit as awg_unit
+                unit = awg_unit(name)
+            else:
+                unit = f'wg-quick@{name}.service'
+            txt = _run(f'journalctl -u {shlex.quote(unit)} -n 300 --no-pager --output=short-iso --since "2 days ago"')
+            if not txt.strip() and not awg:
 
                 k = _run('journalctl -k -n 300 --no-pager')
                 txt = '\n'.join(
@@ -132,7 +139,9 @@ def build_routes(*,
         for line in txt.splitlines():
             s = line.strip()
             ts = ''; msg = s; lvl = 'info'
-            if s.startswith('[') and ']' in s:
+            if len(s)>20 and s[4:5]=='-' and s[10:11]=='T':
+                ts, _, msg = s.partition(' ')
+            elif s.startswith('[') and ']' in s:
                 br = s.find(']')
                 ts = s[1:br].strip()
                 msg = s[br+1:].strip()
@@ -186,6 +195,9 @@ def build_routes(*,
                     if k not in ('iface_id', 'iface', 'listen_port', 'scope')
                 },
             )
+
+        if is_awg_iface(iface):
+            return jsonify(ok=False, error='awg_managed', detail='Manage AWG runtime settings in the AmneziaWG section.'), 409
 
         data = request.get_json(silent=True)
 
@@ -670,6 +682,13 @@ def build_routes(*,
             iface
         )
 
+        if is_awg_iface(iface):
+            try:
+                service_action(dev, 'start' if action == 'up' else 'stop')
+                return jsonify(ok=True, action=action, name=dev, is_up=_iface_up(dev))
+            except Exception as exc:
+                return jsonify(ok=False, error='awg_action_failed', detail=str(exc)), 409
+
         try:
             if action == 'up':
 
@@ -911,6 +930,11 @@ def build_routes(*,
                 db.session.add(existing)
         db.session.commit()
 
+        try:
+            register_local()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("AWG interface catalog reconciliation failed")
         out = []
 
         scope_networks = _private_networks()
@@ -922,6 +946,8 @@ def build_routes(*,
             row = {
                 'id': i.id,
                 'name': i.name,
+                'protocol': 'amneziawg' if is_awg_iface(i) else 'wireguard',
+                'awg_parameters': catalog_parameters(i),
                 'address': i.address or '',
                 'server_cidr': i.address or '',
                 'scope_networks': scope_networks,
@@ -970,6 +996,10 @@ def build_routes(*,
                 error="invalid_payload",
                 detail="The request body must be a JSON object.",
             ), 400
+
+        from agent.protocols import managed_protocol
+        if not managed_protocol(data.get('protocol')):
+            return jsonify(ok=False, error='protocol_not_available', detail='This release manages WireGuard only. AmneziaWG preparation does not enable provisioning.'), 409
 
         name = str(
             data.get("name")
@@ -1452,6 +1482,9 @@ def build_routes(*,
                 error='node_interface_delete_not_supported_here',
                 detail='Delete node interfaces through the node interface API.'
             ), 400
+
+        if is_awg_iface(iface):
+            return jsonify(success=False, error='awg_managed', detail='Delete this AWG interface from AmneziaWG. One confirmation stops it and removes its peers; runtime uninstall is not required.'), 409
 
         data = request.get_json(silent=True) or {}
         delete_peers = _sub_bool(

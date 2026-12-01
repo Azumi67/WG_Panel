@@ -1,3 +1,5 @@
+from panel_core.awg_runtime import encode_client_options, client_option_values, is_customer_awg
+from panel_core.config_download import attachment_headers
 def build_routes(*,
     AddressAllocationError,
     BytesIO,
@@ -92,9 +94,7 @@ def build_routes(*,
 
         if request.args.get("download"):
             resp = make_response(text)
-            fname = f"{peer.name or 'peer'}-{peer.id}.conf".replace(" ", "_")
-            resp.headers["Content-Type"] = "text/plain; charset=utf-8"
-            resp.headers["Content-Disposition"] = f'attachment; filename="{fname}"'
+            resp.headers.update(attachment_headers(f"{peer.name or 'peer'}-{peer.id}"))
             return resp
 
         return current_app.response_class(
@@ -280,6 +280,7 @@ def build_routes(*,
                     'host': h.get('host') or '',
                     'public_ipv4': h.get('public_ipv4') or '',
                     'public_ipv6': h.get('public_ipv6') or '',
+                    'protocols': h.get('protocols') if isinstance(h.get('protocols'), dict) else {},
                 }
             except Exception:
                 online = False
@@ -349,6 +350,10 @@ def build_routes(*,
                     error='invalid_payload',
                     detail='The request body must be a JSON object.',
                 ), 400
+
+            from agent.protocols import managed_protocol
+            if not managed_protocol(payload.get('protocol')):
+                return jsonify(ok=False, error='protocol_not_available', detail='This release manages WireGuard only.'), 409
 
             requested_name = str(
                 payload.get('name')
@@ -856,6 +861,11 @@ def build_routes(*,
             })
 
             mirror = InterfaceConfig.query.filter_by(name=f'n{nid}:{name}').first()
+            if item.get('protocol') == 'amneziawg':
+                from panel_core.remote_awg import synchronize_mirror
+                mirror = synchronize_mirror(node,item)
+                db.session.commit()
+                item['iface_id'] = mirror.id
 
             if mirror is not None:
                 remote_pk = _valid_wg_key(item.get('public_key') or '')
@@ -1293,13 +1303,15 @@ def build_routes(*,
 
             try:
                 node_data = node_get(n, '/api/peers' + (f'?iface={iface}' if iface else '')) or {}
-                runtime = {p.get('public_key'): p for p in (node_data.get('peers') or [])}
+                from panel_core.node_counters import scoped_peer_rows
+                runtime = scoped_peer_rows(node_data.get('peers') or [], iface)
             except Exception as e:
                 current_app.logger.debug("node_get peers failed for node %s: %s", n.id, e)
                 runtime = {}
 
             try:
-                ifaces = node_get(n, '/api/interfaces') or []
+                ifaces = node_get(n, '/api/interfaces?fast=1') or []
+                if isinstance(ifaces,dict): ifaces = ifaces.get('interfaces',[])
                 port_by_name = {i.get('name'): i.get('listen_port') for i in ifaces}
             except Exception:
                 port_by_name = {}
@@ -1325,35 +1337,39 @@ def build_routes(*,
 
             out, dirty = [], False
             for p in q.all():
-                r = runtime.get(p.public_key)
+                from panel_core.remote_awg import is_remote
+                remote_awg = is_remote(p.iface)
+                interface_name = p.iface.name.split(':',1)[-1] if p.iface else ''
+                r = runtime.get((interface_name,p.public_key))
                 rs = ((r or {}).get('conn_status') or (r or {}).get('connection_status') or (r or {}).get('status') or '').strip()
 
                 if r:
-                    rx = r.get('rx_mib', 0) or 0
-                    tx = r.get('tx_mib', 0) or 0
-
+                    from panel_core.node_counters import transfer_bytes
                     try:
-                        rx_mib = float(rx)
-                    except Exception:
-                        rx_mib = 0.0
-
-                    try:
-                        tx_mib = float(tx)
-                    except Exception:
-                        tx_mib = 0.0
-
-                    live_total = int((rx_mib + tx_mib) * 1024 * 1024)
-                    used_total, _delta, usage_changed = _accumulate_peer_usage(p, live_total)
-                    if usage_changed:
-                        dirty = True
-                    used_live = used_total
+                        rx_bytes,tx_bytes=transfer_bytes(r)
+                    except ValueError:
+                        rx_mib=tx_mib=0.0
+                        live_total=int(getattr(p,'bytes_offset',0) or 0)
+                        used_live=int(getattr(p,'used_bytes_total',0) or 0)
+                    else:
+                        rx_mib,tx_mib=rx_bytes/1048576,tx_bytes/1048576
+                        live_total=rx_bytes+tx_bytes
+                        if remote_awg:
+                            from types import SimpleNamespace
+                            preview = SimpleNamespace(bytes_offset=p.bytes_offset,used_bytes_total=p.used_bytes_total,iface=p.iface)
+                            used_live = _accumulate_peer_usage(preview,live_total)[0]
+                        else:
+                            used_total, _delta, usage_changed = _accumulate_peer_usage(p, live_total)
+                            if usage_changed:
+                                dirty = True
+                            used_live = used_total
                 else:
                     rx_mib = 0.0
                     tx_mib = 0.0
                     live_total = int(getattr(p, 'bytes_offset', 0) or 0)
                     used_live = int(getattr(p, 'used_bytes_total', 0) or 0)
 
-                if not getattr(p, 'first_used_at', None):
+                if not remote_awg and not getattr(p, 'first_used_at', None):
 
                     try:
                         handshake_ts = int((r or {}).get('latest_handshake')or 0)
@@ -1436,12 +1452,14 @@ def build_routes(*,
                     'expires_at_ts': exp_ts,
                     'ttl_seconds': ttl_seconds,
                     'used_bytes': used_live,
-                    'used_bytes_db': used_live,
+                    'used_bytes_db': int(p.used_bytes_total or 0) if remote_awg else used_live,
                     'rx': str(rx_mib),
                     'tx': str(tx_mib),
                     'phone_number': getattr(p, 'phone_number', '') or '',
                     'telegram_id': getattr(p, 'telegram_id', '') or '',
                     'public_key': p.public_key,
+                    'protocol': 'amneziawg' if is_customer_awg(p.iface) else 'wireguard',
+                    'awg_client_options': client_option_values(p),
                 })
 
             if dirty:
@@ -1486,6 +1504,11 @@ def build_routes(*,
             mtu=data.get('mtu'),
             dns=data.get('dns'),
         )
+        try:
+            awg_options = encode_client_options(iface, data.get('awg_client_options'))
+        except ValueError as exc:
+            db.session.rollback()
+            return jsonify(error='invalid_awg_options', detail=str(exc)), 400
         peer_endpoint = (data.get('peer_endpoint') or '').strip()
         allowed_ips = (data.get('allowed_ips') or '0.0.0.0/0, ::/0').strip()
 
@@ -1518,6 +1541,7 @@ def build_routes(*,
         try:
             peer = Peer(
                 iface_id=iface.id,
+                awg_client_options=awg_options,
                 name=(data.get('name') or '').strip() or 'peer',
                 public_key=pub,
                 private_key=priv,
@@ -1815,7 +1839,10 @@ def build_routes(*,
         n = Node.query.get_or_404(nid)
         p = _node_peer_by_publickey(nid,pub,)
 
-        current = _node_peer_live_total_bytes(n, p)
+        try:
+            current = _node_peer_live_total_bytes(n, p)
+        except RuntimeError as exc:
+            return jsonify(error='node_counters_unavailable',detail=str(exc)), 409
 
         p.bytes_offset = int(current or 0)
         p.used_bytes_total = 0

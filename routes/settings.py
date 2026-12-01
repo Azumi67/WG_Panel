@@ -25,7 +25,10 @@ def build_routes(*,
     datetime,
     jsonify,
     login_required,
+    logpanel_action,
     now_ts,
+    node_get,
+    node_post,
     os,
     render_template,
     request,
@@ -190,7 +193,244 @@ def build_routes(*,
 
     @login_required
     def settings_page():
+        if request.args.get('tab') == 'amneziawg':
+            from flask import redirect, url_for
+            return redirect(url_for('amneziawg_page'))
         return render_template('settings.html')
+
+    @login_required
+    @admin_required
+    def amneziawg_page():
+        from agent.protocols import capabilities
+        from models import Node
+        nodes = Node.query.filter_by(enabled=True).order_by(Node.name).all()
+        return render_template('amneziawg.html', protocol_inventory=capabilities(), protocol_nodes=nodes)
+
+    def audit_awg(action, details):
+        try:
+            logpanel_action('awg_'+action, details)
+        except Exception:
+            current_app.logger.warning('Could not persist AWG audit event: %s', action)
+
+    def protocol_target(value):
+        from models import Node, db
+        if value is None or value == 'local':
+            return None
+        if isinstance(value,bool) or not str(value).isascii() or not str(value).isdigit() or len(str(value))>9:
+            raise ValueError('Select a valid server.')
+        node = db.session.get(Node,int(value))
+        if not node or not node.enabled:
+            raise ValueError('The selected Node is not enabled.')
+        return node
+
+    @login_required
+    @admin_required
+    def protocol_status():
+        from agent.protocols import web_status
+        import requests
+        try:
+            target = protocol_target(request.args.get('node_id'))
+            if target is None:
+                result = web_status()
+            else:
+                result = node_get(target,'/api/system/protocols',timeout=8)
+                if not isinstance(result,dict) or result.get('ok') is not True:
+                    raise RuntimeError('Node protocol inventory is unavailable.')
+        except ValueError as exc:
+            return jsonify(ok=False,message=str(exc)),400
+        except (requests.RequestException,RuntimeError,OSError):
+            return jsonify(ok=False,message='Node unavailable or running an older agent. Update the Node Agent and retry.'),502
+        return jsonify(dict(result,ok=True)), 200, {'Cache-Control':'no-store'}
+
+    @login_required
+    @admin_required
+    def protocol_prepare():
+        from agent.protocols import enqueue, RELEASES
+        from flask_wtf.csrf import validate_csrf
+        from wtforms.validators import ValidationError
+        from models import AdminAccount, db
+        from reseller_portal.request_guard import reserve
+        from hashlib import sha256
+        try:
+            validate_csrf(request.headers.get('X-CSRFToken') or request.headers.get('X-CSRF-Token'))
+        except ValidationError:
+            return jsonify(ok=False,message='Refresh the page and try again.'),400
+        data = request.get_json(silent=True)
+        if not isinstance(data,dict) or data.get('generation') not in tuple(RELEASES) or data.get('confirmed') is not True or data.get('action','prepare') not in ('prepare','verify','remove','rollback'):
+            return jsonify(ok=False,message='Select a generation and confirm preparation.'),400
+        actor = current_user.username
+        if data.get('action','prepare') in ('prepare','remove','rollback'):
+            password = data.get('password')
+            if not isinstance(password,str) or not password or len(password)>1024:
+                return jsonify(ok=False,message='Enter your administrator password.'),400
+            identity = sha256((request.remote_addr or '?').encode()).hexdigest()
+            db.session.rollback()
+            if not reserve([('admin-security-ip:'+identity,25,900)]):
+                return jsonify(ok=False,message='Too many security requests. Try again in 15 minutes.'),429
+            account = AdminAccount.query.filter_by(username=actor).first()
+            if not account or not account.verify_pw(password):
+                return jsonify(ok=False,message='Administrator password is incorrect.'),403
+        db.session.rollback()
+        import requests
+        try:
+            target = protocol_target(data.get('node_id'))
+            action = data.get('action','prepare')
+            if target is None:
+                result = enqueue(data['generation'],verify=action=='verify',remove=action=='remove',replace=False,rollback=action=='rollback')
+            else:
+                if action in ('replace','rollback'):
+                    return jsonify(ok=False,message='Runtime replacement is local only.'),400
+                result = node_post(target,'/api/system/protocols/prepare',{'generation':data['generation'],'action':action,'confirmed':True},timeout=35)
+                if not isinstance(result,dict) or result.get('ok') is not True:
+                    raise RuntimeError('Node did not accept the request.')
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else 502
+            return jsonify(ok=False,message='Node rejected the operation. Check its current status, version and journal.'),409 if status==409 else 502
+        except requests.RequestException:
+            return jsonify(ok=False,message='Node response unavailable. Refresh its status before trying again.'),502
+        except (RuntimeError, ValueError, OSError) as exc:
+            return jsonify(ok=False,message=str(exc) if isinstance(exc,(RuntimeError,ValueError)) else 'Preparation unavailable. Check the server logs.'),409
+        current_app.logger.info('Protocol operation requested by administrator %s: %s %s on %s',actor,action,data['generation'],data.get('node_id') or 'local')
+        audit_awg('runtime_'+action, 'server='+str(target.id if target else 'local')+'; generation='+data['generation']+'; state=accepted')
+        return jsonify(dict(result,ok=True)),202
+
+    @login_required
+    @admin_required
+    def awg_interfaces():
+        from agent.awg_interfaces import status, mutate, service_journal, name_of
+        from flask_wtf.csrf import validate_csrf
+        from wtforms.validators import ValidationError
+        from models import AdminAccount, db
+        from panel_core.remote_awg import enabled as remote_awg_enabled, CAPABILITY
+        from panel_core.awg_runtime import register_local, is_awg_iface
+        from reseller_portal.request_guard import reserve
+        from hashlib import sha256
+        import requests
+        try:
+            if request.method == 'GET':
+                target = protocol_target(request.args.get('node_id'))
+                journal = request.args.get('journal')
+                if journal is not None:
+                    name = name_of(journal)
+                    result = service_journal(name) if target is None else node_get(target,'/api/system/awg-interfaces?journal='+name,timeout=12)
+                    if not isinstance(result,dict) or result.get('name') != name or not isinstance(result.get('journal'),str):
+                        raise RuntimeError('Interface journal unavailable. Update the Node Agent if needed.')
+                    return jsonify(ok=True,name=name,journal=result['journal'][-32000:]),200,{'Cache-Control':'no-store'}
+                if target is None:
+                    register_local()
+                result = status() if target is None else node_get(target,'/api/system/awg-interfaces',timeout=12)
+                if target is None:
+                    from panel_core.awg_delete import annotate_inventory
+                    annotate_inventory(result)
+            else:
+                try:
+                    validate_csrf(request.headers.get('X-CSRFToken') or request.headers.get('X-CSRF-Token'))
+                except ValidationError:
+                    return jsonify(ok=False,message='Refresh the page and retry.'),400
+                data = request.get_json(silent=True)
+                if not isinstance(data,dict) or data.get('action') not in ('create','start','stop','restart','delete','adopt','peer_list','peer_add','peer_remove','boot_enable','boot_disable','edit_egress','edit_settings','diagnostics') or data.get('confirmed') is not True:
+                    return jsonify(ok=False,message='Confirm a valid interface operation.'),400
+                actor = current_user.username
+                if data['action'] == 'delete':
+                    password = data.get('password')
+                    if not isinstance(password,str) or not 0 < len(password) <= 1024:
+                        return jsonify(ok=False,message='Enter your administrator password to delete the interface.'),400
+                    identity = sha256((request.remote_addr or '?').encode()).hexdigest()
+                    db.session.rollback()
+                    if not reserve([('admin-security-ip:'+identity,25,900)]):
+                        return jsonify(ok=False,message='Too many security requests. Try again later.'),429
+                    account = AdminAccount.query.filter_by(username=actor).first()
+                    if not account or not account.verify_pw(password):
+                        return jsonify(ok=False,message='Administrator password is incorrect.'),403
+                db.session.rollback()
+                target = protocol_target(data.get('node_id'))
+                payload = {key:data[key] for key in ('action','name','address','port','confirmed','keys','key','egress','settings') if key in data}
+                if target is not None and payload['action'] in ('boot_enable','boot_disable','edit_egress','edit_settings'):
+                    return jsonify(ok=False,message='This setting is currently local only.'),400
+                if data.get('customer_interface') is True and payload['action'] == 'create' and target is not None and not remote_awg_enabled(target):
+                    raise RuntimeError('Remote AWG customer management is not enabled.')
+                if target is not None and payload['action'] in ('create','adopt'):
+                    if remote_awg_enabled(target):
+                        cap = node_get(target, '/api/system/awg-customers', timeout=8)
+                        if cap.get('controller_capability') != CAPABILITY or cap.get('pilot_enabled') is not True:
+                            raise RuntimeError('Update and enable the remote AWG node agent first.')
+                        if payload['action'] == 'create':
+                            payload['managed'] = True
+                    elif payload['action'] == 'adopt':
+                        raise RuntimeError('Remote AWG controller access is disabled.')
+                if target is not None and payload['action'] == 'delete':
+                    from models import InterfaceConfig
+                    if InterfaceConfig.query.filter_by(node_id=target.id, name=f'n{target.id}:'+str(payload.get('name'))).first() is not None:
+                        raise RuntimeError('Remove the remote interface mirror and its assignments through coordinated maintenance before deletion.')
+                if target is None:
+                    from models import InterfaceConfig, Peer
+                    from panel_core.interface_lock import interface_lock
+                    from agent.awg_interfaces import name_of
+                    name = name_of(payload.get('name'))
+                    from panel_core.awg_delete import deletion_guard
+                    from contextlib import nullcontext
+                    with (deletion_guard() if payload['action']=='delete' else nullcontext()), interface_lock(os.path.join(app.instance_path,'locks'),name,timeout=15):
+                        return _local_awg_operation(payload, actor, InterfaceConfig, Peer, db, mutate, register_local, is_awg_iface)
+                else:
+                    result = node_post(target,'/api/system/awg-interfaces',payload,timeout=50)
+                if payload['action'] != 'peer_list':
+                    current_app.logger.info('AWG interface operation by administrator %s: %s on %s',actor,payload['action'],data.get('node_id') or 'local')
+            if not isinstance(result,dict) or result.get('ok',True) is not True:
+                raise RuntimeError('Server did not accept the interface request.')
+            if request.method == 'POST' and payload['action'] not in ('peer_list','diagnostics'):
+                from agent.awg_interfaces import name_of
+                audit_awg('interface_'+payload['action'], 'server='+str(target.id)+'; interface='+name_of(payload.get('name'))+'; state=completed')
+            if target is not None:
+                result['controller_enabled'] = False
+                if remote_awg_enabled(target):
+                    try:
+                        cap = node_get(target, '/api/system/awg-customers', timeout=6)
+                        result['controller_enabled'] = cap.get('controller_capability') == CAPABILITY and cap.get('pilot_enabled') is True
+                    except Exception:
+                        pass
+            return jsonify(dict(result,ok=True)),200,{'Cache-Control':'no-store'}
+        except ValueError as exc:
+            return jsonify(ok=False,message=str(exc)),400
+        except requests.RequestException:
+            return jsonify(ok=False,message='Node unavailable or rejected the operation. Refresh status and inspect its journal before retrying.'),502
+        except (RuntimeError,OSError,subprocess.SubprocessError) as exc:
+            return jsonify(ok=False,message=str(exc) if isinstance(exc,RuntimeError) else 'Interface operation unavailable. Check the server journal.'),409
+
+    def _local_awg_operation(payload, actor, InterfaceConfig, Peer, db, mutate, register_local, is_awg_iface):
+        from panel_core.awg_runtime import catalog_lock, runtime_lock
+        name = payload['name']
+        with catalog_lock(), runtime_lock(name):
+            row = InterfaceConfig.query.filter_by(name=name).first()
+            if payload['action'] == 'create':
+                if row:
+                    raise RuntimeError('An interface with this name already exists in the panel.')
+                payload['managed'] = True
+            if payload['action'] == 'adopt' and row and not is_awg_iface(row):
+                raise RuntimeError('An existing database interface uses this name.')
+            if payload['action'] == 'delete' and row and not is_awg_iface(row):
+                raise RuntimeError('The database interface is not a managed AWG interface.')
+            if payload['action'] == 'edit_settings':
+                if not row or not is_awg_iface(row):
+                    raise RuntimeError('Managed interface not registered.')
+                if Peer.query.filter_by(iface_id=row.id).first():
+                    raise RuntimeError('Remove all panel peers and subscriptions before editing protocol parameters.')
+            if payload['action'] == 'delete' and row and is_awg_iface(row):
+                from panel_core.awg_delete import prepare_catalog_delete
+                finalize = prepare_catalog_delete(row)
+                result = mutate(payload, finalize=finalize)
+            else:
+                result = mutate(payload)
+            if payload['action'] in ('create','adopt'):
+                register_local()
+        if not isinstance(result,dict) or result.get('ok',True) is not True:
+            raise RuntimeError('Server did not accept the interface request.')
+        from panel_core.awg_delete import annotate_inventory
+        annotate_inventory(result)
+        if payload['action'] != 'peer_list':
+            current_app.logger.info('AWG interface operation by administrator %s: %s on local',actor,payload['action'])
+        if payload['action'] not in ('peer_list','diagnostics'):
+            audit_awg('interface_'+payload['action'], 'server=local; interface='+name+'; state=completed')
+        return jsonify(dict(result,ok=True)),200,{'Cache-Control':'no-store'}
 
     @login_required
     def api_settings():
@@ -418,6 +658,10 @@ def build_routes(*,
         'api_panel_restart': api_panel_restart,
         'runtime_post': runtime_post,
         'settings_page': settings_page,
+        'amneziawg_page': amneziawg_page,
+        'protocol_status': protocol_status,
+        'protocol_prepare': protocol_prepare,
+        'awg_interfaces': awg_interfaces,
         'api_settings': api_settings,
         'api_timezone': api_timezone,
         'template_settings_get': template_settings_get,

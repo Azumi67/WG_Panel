@@ -97,6 +97,31 @@ def status_history(payload):
     return []
 
 
+def list_status():
+    jobs = []
+    for path in directory().iterdir():
+        if not re.fullmatch(r'[0-9a-f]{32}', path.name) or path.is_symlink() or not path.is_dir():
+            continue
+        status = path / 'status.json'
+        try:
+            info = status.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_size > 1024 * 1024:
+                continue
+            jobs.append((info.st_mtime, path.name))
+        except OSError:
+            continue
+    rows = []
+    for _, reference in sorted(jobs, reverse=True)[:50]:
+        try:
+            result = read_status(reference)
+            if result.get('reference') != reference:
+                continue
+            rows.append({key:result.get(key) for key in ('reference','state','message','updated_at')})
+        except (OSError,ValueError,RuntimeError,KeyError,TypeError):
+            continue
+    return rows
+
+
 def read_status(reference):
     if reference == 'latest':
         jobs = [p for p in directory().iterdir() if re.fullmatch(r'[0-9a-f]{32}', p.name) and not p.is_symlink() and (p/'status.json').is_file()]
@@ -106,7 +131,13 @@ def read_status(reference):
     job = operation_path(reference)
     if job.is_symlink() or not job.is_dir():
         raise FileNotFoundError
-    result = json.loads((job / 'status.json').read_text())
+    status = job / 'status.json'
+    info = status.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_size > 1024 * 1024:
+        raise RuntimeError('Unsafe restore status file.')
+    result = json.loads(status.read_text())
+    if not isinstance(result, dict) or result.get('reference') != reference:
+        raise RuntimeError('Invalid restore status identity.')
     result['history'] = status_history(result)
     if result['state'] not in TERMINAL and not active() and time.time() - result['updated_at'] > 30:
         result = {**result, 'state': 'review', 'message': 'Restore process is no longer running. Check its journal before retrying.'}
@@ -184,7 +215,15 @@ def preflight():
     services = d.discover_services(ROOT, 'panel')
     known, timers = m.discover_managed_units()
     allowed = {s.PANEL, s.BOT, s.WATCHDOG, s.WATCHDOG_SERVICE, *s.WORKERS}
-    if set(known + timers) - allowed:
+    from agent import awg_interfaces
+    extra = set(known + timers) - allowed
+    for name in tuple(extra):
+        if re.fullmatch(r'wgpanel-awg-awg[a-z0-9_-]{1,11}\.service',name):
+            record = awg_interfaces.read_record(name[len(awg_interfaces.PREFIX):-8])
+            awg_interfaces.service_owned(record)
+            extra.remove(name)
+            known = [item for item in known if item != name]
+    if extra:
         raise RuntimeError('Additional managed units require manual restore.')
     for name in set(known) | {s.PANEL, s.BOT, *s.WORKERS}:
         if name != s.WATCHDOG_SERVICE:
@@ -493,6 +532,15 @@ def validate_network_and_keys(url, original, restore_wg=False):
                 remote_names = {name for name, identity in current_interfaces.items() if identity[-1] is not None or ':' in name}
                 if {p for p in current_peers if p[0] in remote_names} != {p for p in restored_peers if p[0] in remote_names}:
                     raise RuntimeError('Remote node customer identities differ. Use coordinated manual recovery.')
+            if not restore_wg:
+                from panel_core.awg_backup import is_awg_path
+                names = [r[0] for r in conn.execute(text('SELECT name,path FROM interface_config WHERE node_id IS NULL')) if is_awg_path(r[0],r[1])]
+                if names:
+                    def awg_peers(connection):
+                        return {tuple(r) for r in connection.execute(text('SELECT i.name,p.public_key,p.address,p.status,p.peer_endpoint,p.persistent_keepalive FROM peer p JOIN interface_config i ON p.iface_id=i.id')) if r[0] in names}
+                    with old.connect() as old_conn:
+                        if awg_peers(old_conn) != awg_peers(conn):
+                            raise RuntimeError('AWG peer records differ. Use a compatible Full backup with network recovery.')
             if not restore_wg and current_peers - restored_peers:
                 raise RuntimeError('Current customers are absent from the backup. Reconcile their WireGuard access before restoring older database data.')
             for query in ("SELECT link_enc FROM rp_account WHERE state!='deleted'", 'SELECT token_enc FROM rp_management_bot WHERE token_enc IS NOT NULL', 'SELECT totp_secret_enc FROM rp_account_security WHERE totp_secret_enc IS NOT NULL'):
@@ -514,9 +562,14 @@ def validate_wireguard_scope(archive, kind):
     names = archive.namelist()
     if any(n.startswith('nodes/') and '/wg/' in n and n.endswith('.conf') for n in names):
         raise ValueError('Managed WireGuard recovery supports local interfaces only. Backups containing remote node configs require manual recovery.')
+    from panel_core.node_awg_backup import inspect_panel
+    if any(row['managed'] or row['test'] for row in inspect_panel(archive)):
+        raise ValueError('Remote AWG configuration recovery requires offline review; no remote AWG files can be restored automatically.')
+    from panel_core.awg_backup import inspect as inspect_awg
+    awg_rows = inspect_awg(archive)
     members = [n for n in names if n.startswith('wg/') and n.endswith('.conf')]
-    if not members or any(not re.fullmatch(r'wg/[A-Za-z0-9_=+.-]{1,15}\.conf', n) for n in members):
-        raise ValueError('A Full backup with valid local WireGuard configuration files is required.')
+    if (not members and not awg_rows) or any(not re.fullmatch(r'wg/[A-Za-z0-9_=+.-]{1,15}\.conf', n) for n in members):
+        raise ValueError('A Full backup with valid local WG or AWG configuration files is required.')
     if not shutil.which('wg'):
         raise RuntimeError('WireGuard tools are required for network recovery.')
     return members
@@ -616,7 +669,9 @@ def wireguard_plan(job, archive, staged, original, kind):
     old_interfaces, old_peers, old_remote = wireguard_inventory(original)
     if interfaces != old_interfaces or remote != old_remote:
         raise RuntimeError('Interface paths or remote customer state differ. Use manual recovery.')
-    if set(members) != {'wg/' + name + '.conf' for name in interfaces}:
+    from panel_core import awg_backup
+    awg_names = {name for name, fields in interfaces.items() if awg_backup.is_awg_path(name,fields[0])}
+    if set(members) != {'wg/' + name + '.conf' for name in interfaces if name not in awg_names}:
         raise RuntimeError('The backup must contain exactly the managed local interface files.')
     root = Path(dotenv_values(ROOT / '.env', interpolate=False).get('WIREGUARD_CONF_PATH') or '/etc/wireguard').resolve(strict=True)
     active_names = set(wg_command('show', 'interfaces').decode().split())
@@ -660,6 +715,8 @@ def wireguard_plan(job, archive, staged, original, kind):
             atomic_write(old_runtime, BytesIO(live))
             atomic_write(new_runtime, BytesIO(runtime_config(restored_peers, live_header, peers[name])))
         plan.append((name, dest, old_file, new_file, old_runtime, new_runtime))
+    for name,dest,old,new in awg_backup.plan(job,archive,interfaces,peers,old_interfaces,old_peers):
+        plan.append((name,dest,old,new,None,None))
     atomic_write(network / 'manifest.json', BytesIO(json.dumps([{'interface': n, 'path': str(dest), 'active': old_runtime is not None} for n,dest,_,_,old_runtime,_ in plan]).encode()))
     sync_directory(network)
     sync_directory(job)
@@ -681,8 +738,12 @@ def apply_wireguard(plan, rollback=False):
     from panel_core.backup_integrity import atomic_write
     active_names = set(wg_command('show', 'interfaces').decode().split())
     errors = []
+    from panel_core import awg_backup
     for name, dest, old_file, new_file, old_runtime, new_runtime in plan:
         try:
+            if awg_backup.is_awg_path(name,str(dest.parent/'panel.conf')):
+                awg_backup.apply([(name,dest,old_file,new_file)],rollback=rollback)
+                continue
             if (name in active_names) != (old_runtime is not None):
                 raise RuntimeError('Interface activation changed during recovery.')
             selected = old_file if rollback else new_file
@@ -861,7 +922,7 @@ def execute(reference, kind, restore_wg=False):
                 atomic_write(job / 'recovery.json', BytesIO(json.dumps({'live_database': url.database, 'original_oid': original_oid, 'staging_database': staging, 'staged_oid': staged_oid, 'recovery_database': recovery, 'services': services, 'restore_wg': restore_wg}).encode()))
                 sync_directory(job)
                 if restore_wg:
-                    write_status(job, 'wireguard', 'PostgreSQL verified. Restoring local WireGuard files and active peers before database activation.', kind=kind)
+                    write_status(job, 'wireguard', 'PostgreSQL verified. Restoring local WG/AWG network files before database activation.', kind=kind)
                     network_started = True
                     apply_wireguard(network_plan)
                 write_status(job, 'cutover', 'Activating the verified database. Original database will be retained.', kind=kind, recovery_database=recovery)
@@ -874,8 +935,8 @@ def execute(reference, kind, restore_wg=False):
                 write_status(job, 'restarting', 'Database restored. Starting and checking the original panel services.', kind=kind, recovery_database=recovery)
                 restart_original(services, probe)
                 write_status(job, 'completed', 'Restore completed. Sign in with the restored administrator credentials and review customer and WireGuard state.', kind=kind,
-                             recovery_database=recovery, restored={'db': True, 'settings': bool(selected), 'wg': restore_wg, 'node_wg': False},
-                             warnings=['Server settings and keys were kept. Local WireGuard files and active peers were restored.' if restore_wg else 'Server settings and keys were kept. WireGuard files were not replaced from the archive; normal startup reconciliation may change peer state.', 'Restored unfinished operations were quarantined or cancelled. Review network state before allowing heavy traffic.'])
+                             recovery_database=recovery, restored={'db': True, 'settings': bool(selected), 'wg': restore_wg, 'awg': bool(restore_wg and any(str(entry[1]).startswith('/opt/wgpanel/amneziawg/interfaces/') for entry in network_plan if isinstance(entry,tuple))), 'node_wg': False},
+                             warnings=['Server settings and keys were kept. Compatible local network files were restored. Stopped AWG interfaces remain stopped; review and start them manually.' if restore_wg else 'Server settings and keys were kept. WireGuard files were not replaced from the archive; normal startup reconciliation may change peer state.', 'Restored unfinished operations were quarantined or cancelled. Review network state before allowing heavy traffic.'])
         except BaseException as exc:
             reason = str(exc) if isinstance(exc, (RuntimeError, ValueError)) else type(exc).__name__
             print('[WG Panel restore] Failure: ' + reason, flush=True)

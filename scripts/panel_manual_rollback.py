@@ -4,9 +4,6 @@ import argparse
 import datetime as dt
 import os
 import re
-import shutil
-import sys
-import tarfile
 import tempfile
 from pathlib import Path
 
@@ -19,11 +16,17 @@ def selected_archive(root, name):
     if not NAME.fullmatch(name or ''):
         raise ValueError('Invalid update snapshot name')
     root = Path(root).resolve()
-    directory = (root / 'instance' / 'update_backups').resolve()
+    directory = root / 'instance' / 'update_backups'
+    for folder in (root, directory.parent, directory):
+        if folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid != os.geteuid() or folder.stat().st_mode & 0o022:
+            raise ValueError('Unsafe update snapshot directory')
     archive = directory / name
     if archive.is_symlink() or not archive.is_file() or archive.resolve().parent != directory:
         raise ValueError('Update snapshot unavailable')
-    if archive.stat().st_size > 500 * 1024 * 1024:
+    info = archive.stat()
+    if info.st_uid != os.geteuid() or info.st_mode & 0o022:
+        raise ValueError('Unsafe update snapshot permissions')
+    if info.st_size > 500 * 1024 * 1024:
         raise ValueError('Oversized update snapshot')
     return archive
 
@@ -50,6 +53,8 @@ def run_rollback(root, name, status_file):
             with tempfile.TemporaryDirectory(prefix='wg-panel-manual-rollback-') as tmp:
                 stage = Path(tmp)/'stage'; stage.mkdir()
                 safe_stage(archive,stage)
+                if (root/'scripts/signed_release.py').is_file() and not (stage/'scripts/signed_release.py').is_file():
+                    raise RuntimeError('Snapshot predates signed updates. Use reviewed offline disaster recovery instead.')
                 own_recovery = root/'instance'/'update_backups'/('pre_manual_'+dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d_%H%M%S')+'.tar.gz')
                 if not apply_staged(root,stage,'panel',status,own_recovery,rollback_archive=archive):
                     raise SystemExit(1)

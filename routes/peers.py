@@ -1,3 +1,6 @@
+from panel_core.config_download import attachment_headers, config_filename
+from panel_core.awg_runtime import encode_client_options, client_option_values, is_customer_awg
+
 def build_routes(*,
     AddressAllocationError,
     AddressPoolExhausted,
@@ -131,9 +134,11 @@ def build_routes(*,
         }
         tpl = tmap.get(sel, 'user_peer.html')
 
+        from panel_core.portal_clients import peer_protocol
         return render_template(
             tpl,
             token=token,
+            portal_protocol=peer_protocol(peer),
             peer_appearance=ts.get('appearance', {}),
             support_telegram = (s.get('telegram')  or ''),
             support_whatsapp = (s.get('whatsapp')  or ''),
@@ -148,48 +153,54 @@ def build_routes(*,
 
         total = _wg_transfer(p)
         used_total = _preview_peer_usage(p, total)
-        used_live = 0
-        exp_ts = _effective_expiry_ts(p)
+        sub = next((link.subscription for link in getattr(p, 'subscription_links', ()) if link.subscription is not None), None)
+        allowance = sub if sub is not None else p
+        siblings = [link.peer for link in sub.links if link.peer is not None and link.peer.id != p.id] if sub is not None else []
+        shared_committed = sum(int(peer.used_bytes_total or 0) for peer in siblings)
+        used_total += shared_committed
+        exp_ts = _effective_expiry_ts(allowance)
         ttl_seconds = max(0, exp_ts - now_ts()) if exp_ts else None
-        used_db = int(getattr(p, 'used_bytes_total', 0) or 0)
-        unit = getattr(p, 'data_limit_unit', 'Mi') or 'Mi'
-        lim_val = int(getattr(p, 'data_limit_value', 0) or 0)
+        used_db = int(getattr(p, 'used_bytes_total', 0) or 0) + shared_committed
+        unit = getattr(allowance, 'data_limit_unit', 'Mi') or 'Mi'
+        lim_val = int(getattr(allowance, 'data_limit_value', 0) or 0)
         lim_bytes = 0
-        if lim_val and not getattr(p, 'unlimited', False):
+        if lim_val and not getattr(allowance, 'unlimited', False):
             lim_bytes = lim_val * (1024*1024 if unit == 'Mi' else 1024*1024*1024)
 
         used_eff = used_total
         if lim_bytes:
             used_eff = min(used_eff, lim_bytes)
 
-        if getattr(p, 'status', '') == 'blocked' and lim_bytes:
+        if sub is None and getattr(p, 'status', '') == 'blocked' and lim_bytes:
             used_eff = lim_bytes
 
+        access = subscription_access(sub, used_bytes=used_total) if sub is not None else None
+        state = effective_peer_state(p.status, access)['status'] if access is not None else p.status
         return jsonify({
         'name': p.name,
         'iface': p.iface.name,
         'address': p.address,
         'endpoint': _effective_client_endpoint(p),
         'peer_endpoint': getattr(p, 'peer_endpoint', None) or '',
-        'status': p.status,
-        'unlimited': bool(getattr(p, 'unlimited', False)),
+        'status': state,
+        'unlimited': bool(getattr(allowance, 'unlimited', False)),
         'limit_unit': unit,
         'data_limit': lim_val,
         'used_bytes': used_eff,
         'used_bytes_db': used_db,
         'used_effective_bytes': used_eff,
-        'time_limit_days': getattr(p, 'time_limit_days', None),
+        'time_limit_days': getattr(allowance, 'time_limit_days', None),
         'display_timezone': _panel_timezone_name(),
-        'start_on_first_use': bool(getattr(p, 'start_on_first_use', False)),
-        'first_used_at': isoz(getattr(p, 'first_used_at', None)),
-        'first_used_at_display': _panel_display_datetime(getattr(p, 'first_used_at', None)),
+        'start_on_first_use': bool(getattr(allowance, 'start_on_first_use', False)),
+        'first_used_at': isoz(getattr(allowance, 'first_used_at', None)),
+        'first_used_at_display': _panel_display_datetime(getattr(allowance, 'first_used_at', None)),
         'created_at': isoz(getattr(p, 'created_at', None)),
         'created_at_ts': to_ts(getattr(p, 'created_at', None)),
-        'timer_started_at': isoz(getattr(p, 'timer_started_at', None)),
-        'timer_started_at_ts': to_ts(getattr(p, 'timer_started_at', None)),
+        'timer_started_at': isoz(getattr(allowance, 'timer_started_at', None)),
+        'timer_started_at_ts': to_ts(getattr(allowance, 'timer_started_at', None)),
         'expires_at': isoz(from_ts(exp_ts)),
         'expires_at_display': _panel_display_datetime(from_ts(exp_ts)),
-        'first_used_at_ts': to_ts(getattr(p, 'first_used_at', None)),
+        'first_used_at_ts': to_ts(getattr(allowance, 'first_used_at', None)),
         'expires_at_ts': exp_ts,
         'ttl_seconds': ttl_seconds,
         'allowed_ips': p.allowed_ips or '0.0.0.0/0, ::/0',
@@ -218,7 +229,7 @@ def build_routes(*,
             mem,
             mimetype='application/octet-stream',
             as_attachment=True,
-            download_name=f'{safe_name}.conf',
+            download_name=config_filename(safe_name),
             max_age=0,
         )
 
@@ -265,9 +276,7 @@ def build_routes(*,
         )
 
         if request.args.get("download") == "1":
-            response.headers["Content-Disposition"] = (
-                f'attachment; filename="{safe_name}.conf"'
-            )
+            response.headers.update(attachment_headers(safe_name))
 
         return response
 
@@ -376,6 +385,12 @@ def build_routes(*,
                 flash('Please select an interface.', 'error')
                 return render_template('users.html', form=form)
 
+            try:
+                awg_options = encode_client_options(iface, request.form.get('awg_client_options'))
+            except (ValueError, RuntimeError, OSError) as exc:
+                flash(str(exc), 'error')
+                return render_template('users.html', form=form)
+
             priv = subprocess.check_output(['wg', 'genkey']).strip().decode()
             pub  = subprocess.check_output(['wg', 'pubkey'], input=priv.encode()).strip().decode()
 
@@ -412,6 +427,7 @@ def build_routes(*,
             peer = Peer(
                 iface_id=iface.id,
                 name=form.name.data,
+                awg_client_options=awg_options,
                 public_key=pub,
                 private_key=priv,
                 allowed_ips=form.allowed_ips.data,
@@ -509,36 +525,16 @@ def build_routes(*,
     def api_peer_counts():
         scope = (request.args.get('scope') or 'local').strip().lower()
 
-        ACTIVE_WITHIN_SECONDS = 180
+        from panel_core.runtime_counters import handshake_window
+        ACTIVE_WITHIN_SECONDS = handshake_window()
 
         def _wg_dump_all():
-            try:
-                p = subprocess.run(
-                    ['wg', 'show', 'all', 'dump'],
-                    capture_output=True,
-                    text=True,
-                    timeout=2,
-                    check=False,
-                )
-                if p.returncode != 0:
-                    return {}
-                m = {}
-                for raw in (p.stdout or '').splitlines():
-                    if not raw.strip():
-                        continue
-                    parts = raw.split('\t')
-                    if len(parts) < 9:
-                        continue
-                    iface = parts[0]
-                    pubkey = parts[1]
-                    try:
-                        hs = int(parts[5] or '0')
-                    except Exception:
-                        hs = 0
-                    m.setdefault(iface, {})[pubkey] = hs
-                return m
-            except Exception:
-                return {}
+            names = [row.name for row in InterfaceConfig.query.all() if not row.node_id and ':' not in row.name]
+            _, handshakes = _wg_runtime_snapshot(names)
+            result = {}
+            for (name, key), ts in handshakes.items():
+                result.setdefault(name, {})[key] = ts
+            return result
 
         def _counts_peers(peer_rows, hs_map):
             now = int(time.time())
@@ -737,6 +733,12 @@ def build_routes(*,
             )
 
             try:
+                awg_options = encode_client_options(iface, data.get('awg_client_options'))
+            except ValueError as exc:
+                db.session.rollback()
+                return jsonify(error='invalid_awg_options', detail=str(exc)), 400
+
+            try:
                 addr = node_install_peer(
                     n, iface_name, iface,
                     public_key=pub,
@@ -776,6 +778,7 @@ def build_routes(*,
             try:
                 peer = Peer(
                     iface_id=iface.id,
+                    awg_client_options=awg_options,
                     name=name,
                     public_key=pub,
                     private_key=priv,
@@ -894,6 +897,10 @@ def build_routes(*,
         iface = db.session.get(InterfaceConfig, iface_id)
         if not iface:
             return jsonify(error='Interface not found'), 404
+        try:
+            awg_options = encode_client_options(iface, data.get('awg_client_options'))
+        except (ValueError, RuntimeError, OSError) as exc:
+            return jsonify(error=str(exc)), 400
 
         try:
             priv = subprocess.check_output(
@@ -943,6 +950,7 @@ def build_routes(*,
         peer = Peer(
             iface_id=iface.id,
             name=(data.get('name') or '').strip() or 'peer',
+            awg_client_options=awg_options,
             public_key=pub,
             private_key=priv,
             created_at=from_ts(created_ts),
@@ -1125,6 +1133,7 @@ def build_routes(*,
             )
             subscription_context_by_peer = {}
 
+        unavailable_runtime = set()
         transfer_map, handshake_map = _wg_runtime_snapshot(
             [
                 getattr(
@@ -1133,7 +1142,7 @@ def build_routes(*,
                     '',
                 )
                 for peer in peers
-            ]
+            ], failures=unavailable_runtime
         )
 
         current_timestamp = now_ts()
@@ -1247,6 +1256,7 @@ def build_routes(*,
                     'shortlink_token': shortlink_token or '',
 
                     'name': peer.name,
+                    'awg_client_options': client_option_values(peer),
                     'iface': database_interface_name,
                     'listen_port': getattr(
                         interface,
@@ -1415,6 +1425,10 @@ def build_routes(*,
 
                     'rx': rx_mib,
                     'tx': tx_mib,
+                    'rx_bytes': rx_bytes,
+                    'tx_bytes': tx_bytes,
+                    'runtime_sample_available': database_interface_name not in unavailable_runtime and runtime_key in transfer_map,
+                    'protocol': 'amneziawg' if is_customer_awg(interface) else 'wireguard',
                 })
 
             except Exception:
@@ -1582,6 +1596,12 @@ def build_routes(*,
                 server_cidr=data.get('server_cidr'),
             )
 
+            try:
+                awg_options = encode_client_options(iface, data.get('awg_client_options'))
+            except ValueError as exc:
+                db.session.rollback()
+                return jsonify(error='invalid_awg_options', detail=str(exc)), 400
+
             rx = re.compile(rf'^{re.escape(prefix)}(\d+)$')
             existing = {
                 m.group(1)
@@ -1640,6 +1660,7 @@ def build_routes(*,
 
                     peer = Peer(
                         iface_id=iface.id,
+                        awg_client_options=awg_options,
                         name=name,
                         public_key=pub,
                         private_key=priv,
@@ -1837,7 +1858,10 @@ def build_routes(*,
             return jsonify(error="Interface not found"), 404
 
         iface_id = iface.id
-
+        try:
+            awg_options = encode_client_options(iface, data.get('awg_client_options'))
+        except (ValueError, RuntimeError, OSError) as exc:
+            return jsonify(error=str(exc)), 400
 
         prefix = (data.get('prefix') or data.get('name_prefix') or 'b').strip() or 'b'
 
@@ -1913,6 +1937,7 @@ def build_routes(*,
 
                     peer = Peer(
                         iface_id=iface.id, name=name,
+                        awg_client_options=awg_options,
                         public_key=pub, private_key=priv,
                         created_at=from_ts(created_ts),
                         timer_started_at=from_ts(created_ts),
@@ -2223,10 +2248,16 @@ def build_routes(*,
     def reset_data(pid):
         p = db.session.get(Peer, pid) or abort(404)
 
+        from panel_core.runtime_counters import reset_baseline
+        name = p.iface.name
+        if getattr(p.iface, 'node_id', None) or ':' in name:
+            return jsonify(success=False, error='Use the node peer reset endpoint.'), 400
+        unavailable = set()
+        transfers, _ = _wg_runtime_snapshot([name], failures=unavailable)
         try:
-            current = int(_wg_transfer(p) or 0)
-        except Exception:
-            current = 0
+            current = reset_baseline(transfers, unavailable, name, p.public_key, p.status)
+        except ValueError as exc:
+            return jsonify(success=False, error='counter_unavailable', detail=str(exc)), 409
 
         try:
             p.bytes_offset = max(0, current)
@@ -2493,9 +2524,15 @@ def build_routes(*,
             ), 400
 
         p = db.session.get(Peer, pid) or abort(404)
+        if 'awg_client_options' in data:
+            try:
+                data['awg_client_options'] = encode_client_options(p.iface, data['awg_client_options'])
+            except (ValueError, RuntimeError, OSError) as exc:
+                return jsonify(error=str(exc), ok=False), 400
 
         original = {
             'name': p.name,
+            'awg_client_options': getattr(p, 'awg_client_options', None),
             'address': p.address,
             'allowed_ips': p.allowed_ips,
             'endpoint': p.endpoint,
@@ -2717,6 +2754,7 @@ def build_routes(*,
             )
 
         supported_fields = (
+            'awg_client_options',
             'name',
             'address',
             'allowed_ips',
