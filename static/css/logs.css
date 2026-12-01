@@ -121,3 +121,5 @@ html[data-design="modern"] .logs-page #log-tabs.logs-source-tabs .tab.active {
 }
 
 html[data-design][data-theme] body .logs-page .logs-querybar{display:flex!important;flex-wrap:wrap;gap:8px!important}.logs-querybar .logs-filter-select{flex:0 1 175px;min-width:130px}.logs-querybar .logs-search{flex:1 1 220px;min-width:0}.logs-querybar .logs-actions{flex:0 0 auto}@media(max-width:700px){.logs-querybar .logs-filter-select{flex:1 1 130px}.logs-querybar .logs-search{flex-basis:100%}.logs-querybar .logs-actions{flex:1 1 100%}}
+
+.logs-page .filters-advanced:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}.logs-page .filters-advanced>label{min-width:0}.logs-page .filters-advanced .input{width:100%;min-width:0}

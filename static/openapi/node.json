@@ -1,0 +1,1282 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WG Panel Node API",
+    "version": "4.0.0",
+    "description": "Internal route inventory, not a fully typed stable API. See API.md for authentication, scope, limitations and reviewed examples. All literal declarations are retained in route-inventory.json; ambiguous paths and unresolved guards are excluded from this OpenAPI view."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/backup/wg": {
+      "get": {
+        "operationId": "node_backup_wg_get_0",
+        "summary": "Node backup wg",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/backup/wg",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/backup/wg/restore": {
+      "post": {
+        "operationId": "node_restore_wg_post_1",
+        "summary": "Node restore wg",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/backup/wg/restore",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "health_get_2",
+        "summary": "Health",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/health",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/iface/{name}": {
+      "delete": {
+        "operationId": "iface_delete_delete_3",
+        "summary": "Iface delete",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>",
+        "x-source-guards": [
+          "require_api_key",
+          "_interface_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/iface/{name}/available_ips": {
+      "get": {
+        "operationId": "iface_availableIPS_get_4",
+        "summary": "Iface availableips",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>/available_ips",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/iface/{name}/down": {
+      "post": {
+        "operationId": "iface_down_post_5",
+        "summary": "Iface down",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>/down",
+        "x-source-guards": [
+          "require_api_key",
+          "_interface_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/iface/{name}/logs": {
+      "delete": {
+        "operationId": "agent_iface_logs_delete_6",
+        "summary": "Agent iface logs",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>/logs",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      },
+      "get": {
+        "operationId": "agent_iface_logs_get_7",
+        "summary": "Agent iface logs",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>/logs",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/iface/{name}/pubkey": {
+      "get": {
+        "operationId": "iface_pubkey_get_7",
+        "summary": "Iface pubkey",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>/pubkey",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/iface/{name}/up": {
+      "post": {
+        "operationId": "iface_up_post_8",
+        "summary": "Iface up",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/iface/<name>/up",
+        "x-source-guards": [
+          "require_api_key",
+          "_interface_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/interfaces": {
+      "get": {
+        "operationId": "interfaces_get_9",
+        "summary": "Interfaces",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/interfaces",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/interfaces/create": {
+      "post": {
+        "operationId": "create_interface_post_10",
+        "summary": "Create interface",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/interfaces/create",
+        "x-source-guards": [
+          "require_api_key",
+          "_creation_lock"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/operations/diagnostic": {
+      "get": {
+        "operationId": "node_operations_diagnostic_get_11",
+        "summary": "Node operations diagnostic",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/operations/diagnostic",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/operations/peer-diagnostic": {
+      "post": {
+        "operationId": "node_operations_peer_diagnostic_post_12",
+        "summary": "Node operations peer diagnostic",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/operations/peer-diagnostic",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/operations/repair": {
+      "post": {
+        "operationId": "node_operations_repair_post_13",
+        "summary": "Node operations repair",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/operations/repair",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/operations/rollback": {
+      "post": {
+        "operationId": "node_operations_rollback_post_14",
+        "summary": "Node operations rollback",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/operations/rollback",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/peer/{pub}": {
+      "delete": {
+        "operationId": "delete_peer_delete_15",
+        "summary": "Delete peer",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/peer/<path:pub>",
+        "x-source-guards": [
+          "require_api_key",
+          "_peer_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "pub",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/peer/{pub}/disable": {
+      "post": {
+        "operationId": "disable_peer_post_16",
+        "summary": "Disable peer",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/peer/<path:pub>/disable",
+        "x-source-guards": [
+          "require_api_key",
+          "_peer_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "pub",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/peer/{pub}/enable": {
+      "post": {
+        "operationId": "enable_peer_post_17",
+        "summary": "Enable peer",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/peer/<path:pub>/enable",
+        "x-source-guards": [
+          "require_api_key",
+          "_peer_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "pub",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/peer/{pub}/reset_data": {
+      "post": {
+        "operationId": "reset_peer_data_post_18",
+        "summary": "Reset peer data",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/peer/<path:pub>/reset_data",
+        "x-source-guards": [
+          "require_api_key",
+          "_peer_mutation"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "pub",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/peers": {
+      "get": {
+        "operationId": "peers_get_19",
+        "summary": "Peers",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/peers",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/peers/add": {
+      "post": {
+        "operationId": "add_peer_post_20",
+        "summary": "Add peer",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/peers/add",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/system/awg-customers": {
+      "get": {
+        "operationId": "node_awg_customers_get_21",
+        "summary": "Node awg customers",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/awg-customers",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      },
+      "post": {
+        "operationId": "node_awg_customers_post_22",
+        "summary": "Node awg customers",
+        "description": "Internal controller transport; do not use as a customer API. Mutations need a unique operation_id and peer identity; receipts and outage grants have additional action-specific requirements. Remote customer support is opt-in.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/awg-customers",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "request-fields-reviewed",
+        "responses": {
+          "200": {
+            "description": "Action result."
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Unauthorized."
+          },
+          "404": {
+            "description": "Peer not found."
+          },
+          "409": {
+            "description": "State unavailable or conflicting."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "catalog",
+                      "locate",
+                      "inventory",
+                      "counters",
+                      "available_ips",
+                      "add",
+                      "enable",
+                      "disable",
+                      "delete",
+                      "receipt",
+                      "outage_checkpoint",
+                      "outage_status",
+                      "outage_grant"
+                    ]
+                  },
+                  "iface": {
+                    "type": "string"
+                  },
+                  "public_key": {
+                    "type": "string"
+                  },
+                  "host_cidr": {
+                    "type": "string"
+                  },
+                  "operation_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/awg-interfaces": {
+      "get": {
+        "operationId": "node_awg_interfaces_get_22",
+        "summary": "Node awg interfaces",
+        "description": "Read interface inventory, or the last 100 lines of an owned AWG interface journal. The journal option is read-only and requires the same privileged authentication as inventory.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/awg-interfaces",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "200": {
+            "description": "Interface inventory or name and journal."
+          },
+          "400": {
+            "description": "Invalid interface/server name."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Authorization denied."
+          },
+          "409": {
+            "description": "Journal unavailable or unsafe."
+          },
+          "502": {
+            "description": "Node unavailable."
+          }
+        },
+        "parameters": [
+          {
+            "name": "journal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^awg[a-z0-9_-]{1,11}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "node_awg_interfaces_post_23",
+        "summary": "Node awg interfaces",
+        "description": "Interface lifecycle. Create needs address and port; edit_settings needs settings; controller delete needs administrator password. Remote settings and boot control remain restricted.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/awg-interfaces",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "request-fields-reviewed",
+        "responses": {
+          "200": {
+            "description": "Interface operation result."
+          },
+          "400": {
+            "description": "Invalid input or CSRF."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Authorization denied."
+          },
+          "409": {
+            "description": "Interface operation rejected."
+          },
+          "502": {
+            "description": "Node unavailable."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "name",
+                  "confirmed"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "create",
+                      "start",
+                      "stop",
+                      "restart",
+                      "delete",
+                      "adopt",
+                      "peer_list",
+                      "peer_add",
+                      "peer_remove",
+                      "diagnostics"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^awg[a-z0-9_-]{1,11}$"
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "example": "10.80.0.1/24"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1024,
+                    "maximum": 65535
+                  },
+                  "keys": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "egress": {
+                    "type": "string"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "managed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/healthz": {
+      "get": {
+        "operationId": "node_healthz_get_23",
+        "summary": "Node healthz",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/healthz",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/system/protocols": {
+      "get": {
+        "operationId": "node_protocol_status_get_24",
+        "summary": "Node protocol status",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/protocols",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/system/protocols/prepare": {
+      "post": {
+        "operationId": "node_protocol_prepare_post_25",
+        "summary": "Node protocol prepare",
+        "description": "Prepare installs and verifies. Controller prepare/remove/rollback require administrator password; verify does not. Node rollback is not exposed.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/protocols/prepare",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "request-fields-reviewed",
+        "responses": {
+          "202": {
+            "description": "Maintenance accepted; poll protocol status."
+          },
+          "400": {
+            "description": "Invalid request or CSRF."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Authorization denied."
+          },
+          "409": {
+            "description": "Maintenance unavailable or conflicting."
+          },
+          "429": {
+            "description": "Request budget exceeded."
+          },
+          "502": {
+            "description": "Node unavailable."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "generation",
+                  "confirmed"
+                ],
+                "properties": {
+                  "generation": {
+                    "type": "string",
+                    "enum": [
+                      "2.0",
+                      "3.1"
+                    ]
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "prepare",
+                      "verify",
+                      "remove"
+                    ],
+                    "default": "prepare"
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update": {
+      "post": {
+        "operationId": "node_system_update_start_post_26",
+        "summary": "Node system update start",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/update",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/system/update/status": {
+      "get": {
+        "operationId": "node_system_update_status_get_27",
+        "summary": "Node system update status",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/update/status",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/system/version": {
+      "get": {
+        "operationId": "node_system_version_get_28",
+        "summary": "Node system version",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/system/version",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/traffic-control/apply": {
+      "post": {
+        "operationId": "node_traffic_control_apply_post_29",
+        "summary": "Node traffic control apply",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/traffic-control/apply",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/traffic-control/status": {
+      "get": {
+        "operationId": "node_traffic_control_status_get_30",
+        "summary": "Node traffic control status",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/traffic-control/status",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/traffic-control/test": {
+      "post": {
+        "operationId": "traffic_control_test_post_31",
+        "summary": "Traffic control test",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/traffic-control/test",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
+    "/api/traffic-control/test-destination": {
+      "post": {
+        "operationId": "traffic_control_test_destination_post_32",
+        "summary": "Traffic control test destination",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/traffic-control/test-destination",
+        "x-source-guards": [
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "NodeBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "NodeHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-KEY"
+      }
+    }
+  },
+  "x-unrepresented-routes": []
+}

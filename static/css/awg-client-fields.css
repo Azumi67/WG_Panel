@@ -1,0 +1,39 @@
+.awg-protocol-chip{display:inline-flex;align-items:center;border:1px solid #0d9488;border-radius:5px;color:#0f766e;background:rgba(13,148,136,.10);padding:2px 6px;font-size:10px;font-weight:800;line-height:1.25;letter-spacing:.04em;white-space:nowrap}
+.iface-status-option.is-awg .iface-status-top strong,.iface-picker-option.is-awg .iface-picker-option-top strong,.iface-status-trigger.is-awg .iface-selected-name,#iface-status-trigger.is-awg .iface-selected-name,#iface-picker-trigger.is-awg #iface-picker-label,.subx-interface-card.is-awg .ifc-name{color:#0f766e!important}
+.is-awg.iface-status-option,.is-awg.iface-picker-option,.subx-interface-card.is-awg{border-inline-start:3px solid #0d9488!important}
+.awg-fields[hidden],.awg-subscription-fields[hidden]{display:none!important}
+.awg-fields{margin-top:10px;padding:10px;border:1px solid var(--line,#94a3b8);border-radius:10px;min-width:0}
+.awg-fields-heading{display:flex;align-items:center;gap:7px;font-size:12px;margin-bottom:5px}
+.awg-fields-note{display:block;font-size:11px;opacity:.8;line-height:1.35;margin:4px 0 8px}
+.awg-custom-toggle{display:flex;align-items:center;gap:6px;font-size:11px;margin:8px 0}
+.awg-fields-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.awg-field{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:10px;font-weight:600}
+.awg-field .input{box-sizing:border-box;width:100%;min-width:0;padding:6px!important;min-height:30px!important;font-size:11px!important;font-family:ui-monospace,monospace}
+.awg-field:has(input[type=text]){grid-column:span 2}
+.awg-field input[readonly]{opacity:.75}
+html.dark .awg-protocol-chip,html[data-theme=dark] .awg-protocol-chip,body.dark .awg-protocol-chip{color:#5eead4}
+html.dark .is-awg .iface-status-top strong,html.dark .is-awg .iface-picker-option-top strong,html.dark #iface-status-trigger.is-awg .iface-selected-name,html.dark #iface-picker-trigger.is-awg #iface-picker-label,html.dark .subx-interface-card.is-awg .ifc-name,html[data-theme=dark] .is-awg .iface-status-top strong,html[data-theme=dark] .is-awg .iface-picker-option-top strong,html[data-theme=dark] #iface-status-trigger.is-awg .iface-selected-name,html[data-theme=dark] #iface-picker-trigger.is-awg #iface-picker-label,html[data-theme=dark] .subx-interface-card.is-awg .ifc-name{color:#5eead4!important}
+@media(max-width:480px){.awg-fields-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.awg-field:has(input[type=text]){grid-column:span 3}}
+
+#peer-modal .peerx-right-col > .awg-fields,#edit-peer-modal .peerx-right-col > .awg-fields,#bulk-modal .peerx-right-col > .awg-fields{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;grid-column:1/-1!important;align-self:stretch!important;margin:0!important}
+#sub-modal #awg-subscription-fields{width:100%;min-width:0;display:grid;gap:10px;grid-column:1/-1}
+#sub-modal #awg-subscription-fields[hidden]{display:none!important}
+#sub-modal #awg-subscription-fields>.awg-fields{width:100%;box-sizing:border-box;margin:0;min-width:0;background:var(--card-bg,var(--card,#fff));border-radius:12px;padding:14px}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-heading{font-size:13px;gap:8px;margin:0 0 7px}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-note{font-size:12px;margin:4px 0 10px}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-custom-toggle{position:relative;display:flex!important;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line,#d8e0ea);border-radius:10px;min-height:38px;margin:0 0 12px;cursor:pointer;width:100%;box-sizing:border-box}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-custom-toggle>input{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important}
+.awg-toggle-track{width:34px;height:20px;flex:0 0 34px;border-radius:99px;background:#64748b;position:relative;transition:background .15s}
+.awg-toggle-track::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.awg-custom-toggle>input:checked+.awg-toggle-track{background:#0d9488}
+.awg-custom-toggle>input:checked+.awg-toggle-track::after{transform:translateX(14px)}
+.awg-custom-toggle>input:focus-visible+.awg-toggle-track{outline:2px solid #0d9488;outline-offset:3px}
+.awg-toggle-copy{font-size:12px;font-weight:600;line-height:1.3}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;width:100%;min-width:0}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-grid .awg-field{font-size:11px;gap:4px;min-width:0;margin:0}
+:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-grid .awg-field .input{height:34px!important;min-height:34px!important;max-width:100%!important;padding:6px 9px!important;font-size:12px!important;border-radius:8px!important;line-height:1.2!important}
+html[data-theme=dark] #sub-modal #awg-subscription-fields>.awg-fields{background:var(--sub-surface,#181c25)}
+@media(max-width:600px){:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-field:has(input[type=text]){grid-column:1/-1}:is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal) .awg-fields-grid .awg-field .input{font-size:16px!important;min-height:40px!important;height:40px!important}}
+html[data-design][data-theme] body :is(#peer-modal,#edit-peer-modal,#bulk-modal) :is(#create-peer-form,#edit-peer-form,#bulk-form) .peerx-right-col > .awg-fields{grid-area:auto!important;grid-column:1/-1!important;grid-row:auto!important;width:100%!important;max-width:100%!important;min-width:0!important;align-self:stretch!important;justify-self:stretch!important;margin:0!important;position:static!important}
+.awg-custom-toggle>input:checked+.awg-toggle-track{background:var(--ws-accent,var(--accent,#0d9488))}
+.awg-custom-toggle>input:focus-visible+.awg-toggle-track{outline-color:var(--ws-accent,var(--accent,#0d9488))}
