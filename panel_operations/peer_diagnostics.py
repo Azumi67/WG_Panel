@@ -1,5 +1,6 @@
 
 from __future__ import annotations
+from panel_core.awg_runtime import tool as awg_tool
 import ipaddress
 import json
 from urllib.parse import urlencode
@@ -91,7 +92,7 @@ def _local_runtime(context, device, public_key):
     except Exception:
         pass
     try:
-        rc, output = run(["wg", "show", device, "dump"], timeout=3.0)
+        rc, output = run([awg_tool(device), "show", device, "dump"], timeout=3.0)
         if rc != 0:
             return result
         lines = output.strip().splitlines()

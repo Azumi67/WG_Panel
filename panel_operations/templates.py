@@ -6,7 +6,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 DEFAULTS = dict(brand='Secure WireGuard profile', accent='indigo', theme='auto',
-                show_apps=True, show_support=True, show_guide=True, animated=True, font_family='rounded', text_size='standard', density='comfortable', corners='rounded', page_width='wide', button_style='solid', background_pattern='none', primary_color='#7661ed', secondary_color='#5895ee', custom_colors=False, surface='soft', shadow='subtle', hero_align='left', icon='shield', usage_style='cards', show_status=True, show_usage=True, show_download=True, show_copy=True, show_activation=True, show_theme_toggle=True, welcome_text='', notice_text='', notice_tone='info', section_order='usage_first', show_endpoint=True, show_address=True, show_qr=True)
+                show_apps=True, show_wg_apps=True, show_awg_desktop=True, show_awg_mobile=True, show_amnezia_vpn=True, show_support=True, show_guide=True, animated=True, font_family='rounded', text_size='standard', density='comfortable', corners='rounded', page_width='wide', button_style='solid', background_pattern='none', primary_color='#7661ed', secondary_color='#5895ee', custom_colors=False, surface='soft', shadow='subtle', hero_align='left', icon='shield', usage_style='cards', show_status=True, show_usage=True, show_download=True, show_copy=True, show_activation=True, show_theme_toggle=True, welcome_text='', notice_text='', notice_tone='info', section_order='usage_first', show_endpoint=True, show_address=True, show_qr=True)
 
 def validate(data, current):
     if not isinstance(data, dict):
@@ -30,7 +30,7 @@ def validate(data, current):
         for key, allowed in {'font_family': ('rounded', 'system', 'humanist'), 'text_size': ('small', 'standard', 'large'), 'density': ('compact', 'comfortable', 'airy'), 'corners': ('square', 'rounded', 'pill'), 'page_width': ('narrow', 'wide', 'full'), 'button_style': ('solid', 'outline', 'soft'), 'background_pattern': ('none', 'grid', 'dots')}.items():
             if appearance[key] not in allowed:
                 raise ValueError('Invalid appearance: ' + key)
-        for key in ('show_apps', 'show_support', 'show_guide', 'animated', 'show_endpoint', 'show_address', 'show_qr'):
+        for key in ('show_apps', 'show_wg_apps', 'show_awg_desktop', 'show_awg_mobile', 'show_amnezia_vpn', 'show_support', 'show_guide', 'animated', 'show_endpoint', 'show_address', 'show_qr'):
             if type(appearance[key]) is not bool:
                 raise ValueError('Visibility settings must be booleans')
         for key in ('primary_color', 'secondary_color'):
