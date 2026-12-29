@@ -1,3 +1,4 @@
+from agent import network_security as network_fs
 from panel_core.awg_runtime import catalog_parameters, is_awg, is_awg_iface, service_action, register_local
 
 def build_routes(*,
@@ -184,6 +185,7 @@ def build_routes(*,
                 ok=True,
                 id=iface.id,
                 name=iface.name,
+                protocol="amneziawg" if is_awg_iface(iface) else "wireguard",
                 path=iface.path,
                 address=iface.address,
                 listen_port=iface.listen_port,
@@ -198,6 +200,11 @@ def build_routes(*,
 
         if is_awg_iface(iface):
             return jsonify(ok=False, error='awg_managed', detail='Manage AWG runtime settings in the AmneziaWG section.'), 409
+
+        try:
+            network_fs.config_path(app.config.get('WG_CONF_PATH') or '/etc/wireguard', dev, iface.path)
+        except (OSError, ValueError) as exc:
+            return jsonify(ok=False,error='unsafe_config',detail=str(exc)),409
 
         data = request.get_json(silent=True)
 
@@ -239,10 +246,14 @@ def build_routes(*,
             if 'dns' in data:
                 dns_value = data.get('dns')
                 updates['dns'] = (
-                    str(dns_value).strip()
+                    str(dns_value).strip() or None
                     if dns_value not in (None, '')
                     else None
                 )
+
+            if 'dns' in updates and updates['dns'] is not None:
+                if len(updates['dns']) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in updates['dns']):
+                    raise ValueError('Client DNS must be a single line of at most 128 characters.')
 
             if 'mtu' in data:
                 updates['mtu'] = optional_int(
@@ -276,6 +287,8 @@ def build_routes(*,
                 detail=str(exc),
             ), 400
 
+        
+        updates = {k: v for k, v in updates.items() if getattr(iface, k, None) != v}
         if not updates:
             return jsonify(
                 ok=True,
@@ -380,22 +393,13 @@ def build_routes(*,
 
             conf_path = Path(iface.path) if iface.path else None
 
-            if conf_path and conf_path.is_file():
-                original = conf_path.read_text(
-                    encoding='utf-8',
-                    errors='replace',
-                )
+            if conf_path and conf_path.is_file() and ('mtu' in updates or 'listen_port' in updates):
+                original = network_fs.read_private(conf_path).decode('utf-8')
 
                 lines = original.splitlines(keepends=True)
                 output = []
                 in_interface = False
                 found_interface = False
-
-                managed_keys = {
-                    'dns': 'DNS',
-                    'mtu': 'MTU',
-                    'listenport': 'ListenPort',
-                }
 
                 for raw in lines:
                     stripped = raw.strip()
@@ -422,8 +426,7 @@ def build_routes(*,
                         key = stripped.split('=', 1)[0].strip().lower()
 
                         remove = (
-                            (key == 'dns' and 'dns' in updates)
-                            or (key == 'mtu' and 'mtu' in updates)
+                            (key == 'mtu' and 'mtu' in updates)
                             or (
                                 key == 'listenport'
                                 and 'listen_port' in updates
@@ -451,31 +454,7 @@ def build_routes(*,
 
                 new_text = ''.join(output)
 
-                fd, temp_name = tempfile.mkstemp(
-                    prefix=f'.{conf_path.name}.',
-                    dir=str(conf_path.parent),
-                    text=True,
-                )
-
-                try:
-                    with os.fdopen(
-                        fd,
-                        'w',
-                        encoding='utf-8',
-                    ) as handle:
-                        handle.write(new_text)
-                        handle.flush()
-                        os.fsync(handle.fileno())
-
-                    os.chmod(temp_name, 0o600)
-                    os.replace(temp_name, conf_path)
-
-                finally:
-                    try:
-                        if os.path.exists(temp_name):
-                            os.unlink(temp_name)
-                    except OSError:
-                        pass
+                network_fs.atomic_private(conf_path, new_text)
 
             db.session.commit()
 
@@ -690,6 +669,7 @@ def build_routes(*,
                 return jsonify(ok=False, error='awg_action_failed', detail=str(exc)), 409
 
         try:
+            safe_path = network_fs.config_path(app.config.get('WG_CONF_PATH') or '/etc/wireguard', dev, iface.path)
             if action == 'up':
 
                 _check_iface_up(
@@ -757,7 +737,7 @@ def build_routes(*,
                 [
                     'wg-quick',
                     'down',
-                    dev,
+                    safe_path,
                 ],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -936,6 +916,8 @@ def build_routes(*,
             db.session.rollback()
             current_app.logger.exception("AWG interface catalog reconciliation failed")
         out = []
+        from reseller_portal.qos import enabled as qos_enabled
+        qos_on = qos_enabled()
 
         scope_networks = _private_networks()
 
@@ -946,6 +928,8 @@ def build_routes(*,
             row = {
                 'id': i.id,
                 'name': i.name,
+                'node_id': i.node_id,
+                'qos_available': bool(qos_on and not i.node_id and ':' not in i.name),
                 'protocol': 'amneziawg' if is_awg_iface(i) else 'wireguard',
                 'awg_parameters': catalog_parameters(i),
                 'address': i.address or '',
@@ -969,7 +953,7 @@ def build_routes(*,
             })
             out.append(row)
 
-        return jsonify({'interfaces': out})
+        return jsonify({'interfaces': out, 'qos_enabled': qos_on})
 
     @login_required
     def create_local_interface():
@@ -985,10 +969,9 @@ def build_routes(*,
         if not isinstance(data, dict):
             current_app.logger.warning(
                 "Invalid interface-create payload: "
-                "content_type=%r mimetype=%r body=%r",
+                "content_type=%r mimetype=%r",
                 request.content_type,
                 request.mimetype,
-                request.get_data(cache=True, as_text=True)[:500],
             )
 
             return jsonify(
@@ -1033,19 +1016,10 @@ def build_routes(*,
                 detail="Interface name is required.",
             ), 400
 
-        if not re.fullmatch(
-            r"[A-Za-z0-9_.-]{1,32}",
-            name,
-        ):
-            return jsonify(
-                ok=False,
-                error="invalid_name",
-                detail=(
-                    f"Invalid interface name {name!r}. "
-                    "Use 1-32 characters: letters, numbers, "
-                    "underscore, dot, or dash."
-                ),
-            ), 400
+        try:
+            network_fs.interface_name(name)
+        except ValueError as exc:
+            return jsonify(ok=False,error='invalid_name',detail=str(exc)),400
 
         if not address:
             return jsonify(
@@ -1151,14 +1125,14 @@ def build_routes(*,
             or "/etc/wireguard"
         )
 
-        if os.path.isfile(wg_dir):
+        if str(wg_dir).endswith('.conf'):
+            if os.path.basename(wg_dir) != name + '.conf':
+                return jsonify(ok=False,error='single_interface_configured'),409
             wg_dir = os.path.dirname(wg_dir)
 
         try:
-            os.makedirs(
-                wg_dir,
-                exist_ok=True,
-            )
+            with network_fs.directory_fd(wg_dir, create=True):
+                pass
         except Exception as exc:
             return jsonify(
                 ok=False,
@@ -1299,42 +1273,9 @@ def build_routes(*,
 
         config_text = "\n".join(lines)
 
-        temp_path = (
-            conf_path
-            + ".tmp"
-        )
-
         try:
-            with open(
-                temp_path,
-                "w",
-                encoding="utf-8",
-            ) as handle:
-                handle.write(
-                    config_text
-                )
-
-                handle.flush()
-                os.fsync(
-                    handle.fileno()
-                )
-
-            os.chmod(
-                temp_path,
-                0o600,
-            )
-
-            os.replace(
-                temp_path,
-                conf_path,
-            )
-
+            network_fs.atomic_private(conf_path, config_text, create=True, exclusive=True)
         except Exception as exc:
-            try:
-                if os.path.exists(temp_path):
-                    os.remove(temp_path)
-            except Exception:
-                pass
 
             return jsonify(
                 ok=False,
@@ -1385,7 +1326,7 @@ def build_routes(*,
                     [
                         "wg-quick",
                         "up",
-                        name,
+                        conf_path,
                     ],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
@@ -1468,7 +1409,11 @@ def build_routes(*,
     @require_api_key_or_login
     def iface_disable(iface_id):
         iface = db.session.get(InterfaceConfig, iface_id) or abort(404)
-        _iface_down(iface.name)
+        if is_awg_iface(iface):
+            _iface_down(iface.name)
+        else:
+            safe_path = network_fs.config_path(app.config.get('WG_CONF_PATH') or '/etc/wireguard', iface_devname(iface), iface.path)
+            _iface_down(iface.name, safe_path)
         return jsonify(success=True, is_up=False)
 
     @csrf.exempt
@@ -1519,10 +1464,14 @@ def build_routes(*,
 
         dev = iface_devname(iface)
         conf_path = iface.path or ''
+        try:
+            network_fs.config_path(app.config.get('WG_CONF_PATH') or '/etc/wireguard', dev, conf_path)
+        except (OSError, ValueError) as exc:
+            return jsonify(success=False,error='unsafe_config',detail=str(exc)),409
 
         try:
             try:
-                _iface_down(dev)
+                _iface_down(dev, conf_path)
             except Exception:
                 current_app.logger.exception("Failed to bring interface down before delete: %s", dev)
 

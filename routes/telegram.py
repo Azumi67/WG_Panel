@@ -41,7 +41,7 @@ def build_routes(*,
     def tg_test():
         try:
             s = _load_tg_settings()
-            if not s.get('enabled'):
+            if not s.get('enabled') or not s.get('bot_running', True):
                 return jsonify(error="Telegram is disabled."), 400
 
             token = (s.get('bot_token') or '').strip()
@@ -63,15 +63,17 @@ def build_routes(*,
             failures = []
             for chat_id in recips:
                 try:
-                    r = requests.post(
-                        f"https://api.telegram.org/bot{token}/sendMessage",
+                    from panel_core.telegram_security import telegram_session, telegram_url
+                    with telegram_session() as client:
+                        r = client.post(
+                        telegram_url(token, "sendMessage"),
                         json={"chat_id": chat_id,
                               "text": message,
                               "parse_mode": "HTML"},
                         timeout=(6, 15)
                     )
                     if r.status_code != 200:
-                        failures.append({"chat_id": chat_id, "status": r.status_code, "body": r.text[:200]})
+                        failures.append({"chat_id": chat_id, "status": r.status_code, "error": "Telegram rejected delivery."})
                 except requests.exceptions.ConnectTimeout:
                     failures.append({"chat_id": chat_id, "error": "Connection to Telegram timed out. Check outbound HTTPS, DNS and proxy settings."})
                 except requests.exceptions.ReadTimeout:
@@ -97,21 +99,34 @@ def build_routes(*,
             current_app.logger.exception("Telegram test error")
             return jsonify(error="Server error while sending test"), 500
 
-    @login_required
+    @require_api_key_or_login
     def tg_settings_get():
+        from flask import g
+        from panel_core.telegram_token_storage import runtime_config
+        if getattr(g,'controller_api_principal',None) and not getattr(g,'telegram_actor_id',None):abort(403)
         s = _load_tg_settings()
         return jsonify(
             enabled=s['enabled'],
             language=s['language'],
-            has_token=bool(s['bot_token']),
+            has_token=bool(runtime_config(TELEGRAM_SETTINGS_FILE)[2]),
+            bot_running=s.get('bot_running',True),
             notify=s['notify']
         )
 
-    @login_required
+    @require_api_key_or_login
     def tg_settings_post():
-        data = request.get_json() or {}
-        enabled = bool(data.get('enabled', False))
-        notify  = data.get('notify') or {}
+        from flask import g
+        if getattr(g,'controller_api_principal',None) and not getattr(g,'telegram_actor_id',None):abort(403)
+        data = request.get_json(silent=True)
+        if not isinstance(data,dict) or set(data)-{'enabled','notify','language'}:
+            return jsonify(error='Invalid notification settings'),400
+        if 'enabled' in data and type(data['enabled']) is not bool:
+            return jsonify(error='Invalid enabled value'),400
+        enabled = data.get('enabled',False)
+        notify = data.get('notify',{})
+        allowed_rules=_load_tg_settings()['notify']
+        if not isinstance(notify,dict) or any(k not in allowed_rules or type(v) is not bool for k,v in notify.items()):
+            return jsonify(error='Invalid notification rule'),400
         changes={'notify':notify}
         if 'enabled' in data:changes['enabled']=enabled
         if 'language' in data:
@@ -120,26 +135,86 @@ def build_routes(*,
         _save_tg_settings(changes)
         return jsonify(ok=True)
 
-    @login_required
-    def tg_token_set():
-        data = request.get_json() or {}
-        tok = (data.get('bot_token') or '').strip()
-        if not tok:
-            return jsonify(error='bot_token required'), 400
-        _save_tg_settings({'bot_token': tok})
-        return jsonify(ok=True)
+    def ensure_admin_bot_service():
+        """Queue start of only the installed admin bot. Never restart the panel."""
+        if current_app.testing:return True
+        import subprocess
+        try:
+            result=subprocess.run(['/usr/bin/systemctl','--no-block','start','wg-panel-bot.service'],
+                                  stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=4)
+            return result.returncode==0
+        except (OSError,subprocess.TimeoutExpired):
+            return False
 
     @login_required
+    @admin_required
+    def tg_token_set():
+        data = request.get_json(silent=True)
+        tok = data.get('bot_token','').strip() if isinstance(data,dict) and isinstance(data.get('bot_token'),str) else ''
+        from panel_core.telegram_security import TOKEN
+        if not TOKEN.fullmatch(tok):
+            return jsonify(error='Valid Telegram bot token required'), 400
+        
+        
+        from reseller_portal import service as reseller_service
+        from reseller_portal.models import ManagementBot
+        bot_id=tok.split(':',1)[0]
+        try:
+            shop=reseller_service.fresh_setting('bot_token')
+            if (shop and reseller_service.decrypt(shop).split(':',1)[0]==bot_id) or ManagementBot.query.filter_by(bot_id=bot_id).first():
+                return jsonify(error='Use a separate administrator bot token.'),409
+        except Exception:
+            return jsonify(error='Could not verify independent bot identities.'),503
+        import secrets
+        _save_tg_settings({'bot_token': tok, 'token_override': True, 'bot_revision': secrets.token_hex(16)})
+        ready=not _load_tg_settings().get('bot_running',True) or ensure_admin_bot_service()
+        return jsonify(ok=True, message='Token saved. Polling reloads automatically if the bot is enabled.',
+                       warning=None if ready else 'Token saved, but the admin bot service could not be started. Check Panel Center.')
+
+    @login_required
+    @admin_required
     def tg_token_clear():
-        s = _load_tg_settings()
-        s['bot_token'] = ''
-        _json_save(TELEGRAM_SETTINGS_FILE, s)
-        return jsonify(ok=True, warning=('The panel token was cleared, but an admin bot token remains configured in TG_BOT_TOKEN or TELEGRAM_BOT_TOKEN. Remove it from the server configuration and restart the panel and admin bot service before reusing that bot.' if os.getenv('TG_BOT_TOKEN') or os.getenv('TELEGRAM_BOT_TOKEN') else ''))
+        import secrets
+        _save_tg_settings({'bot_token':'', 'token_override':True, 'bot_revision':secrets.token_hex(16)})
+        return jsonify(ok=True, message='Bot disconnected. The worker will stop polling; the saved token was removed.')
+
+    @login_required
+    @admin_required
+    def tg_runtime():
+        from panel_core.telegram_token_storage import runtime_config
+        import secrets
+        data=request.get_json(silent=True)
+        action=data.get('action') if isinstance(data,dict) else None
+        if action not in ('restart','stop','resume'):
+            return jsonify(error='Invalid bot action'),400
+        running, revision, token=runtime_config(TELEGRAM_SETTINGS_FILE)
+        if action in ('resume','restart') and not token:
+            return jsonify(error='Save a bot token first.'),409
+        if action=='restart' and not running:
+            return jsonify(error='Resume the bot before restarting.'),409
+        _save_tg_settings({'bot_running':action!='stop','bot_revision':secrets.token_hex(16)})
+        current_app.logger.info('Admin Telegram runtime action: %s',action)
+        ready=action=='stop' or ensure_admin_bot_service()
+        return jsonify(ok=True,bot_running=action!='stop',message='Runtime change saved. Waiting for the bot worker to confirm.',
+                       warning=None if ready else 'State saved, but the admin bot service could not be started. Check Panel Center.')
+
+    @require_api_key_or_login
+    def tg_team_access():
+        from flask import g
+        if not getattr(g,'telegram_team_actor',False):abort(403)
+        if not _load_tg_settings().get('bot_running',True):abort(403)
+        return jsonify(username=g.team_account.username,grants=g.team_grants)
 
     @require_api_key_or_login
     def tg_admins_get():
+        from flask import g
+        rows=_load_tg_admins()
+        if getattr(g,'controller_api_principal',None):
+            from reseller_portal.team_access import TeamTelegramIdentity
+            assigned={r.telegram_id for r in TeamTelegramIdentity.query.all()}
+            rows=[r for r in rows if str(r['id']) not in assigned]
         return jsonify(
-            admins=_load_tg_admins(),
+            admins=rows,
             display_timezone=_panel_timezone_name(),
             server_epoch=now_ts(),
         )
@@ -148,8 +223,12 @@ def build_routes(*,
     def tg_admins_post():
         data = request.get_json() or {}
         tg_id = str(data.get('tg_id') or data.get('id') or '').strip()
-        if not tg_id.isdigit():
+        from panel_core.telegram_security import valid_id
+        if not valid_id(tg_id):
             return jsonify(error='tg_id numeric'), 400
+        from reseller_portal.team_access import telegram_identity
+        if telegram_identity(tg_id):
+            return jsonify(error='This ID is already assigned to a team account.'),409
         username = (data.get('username') or '').lstrip('@').strip()
         note = (data.get('note') or '').strip()
         muted = bool(data.get('muted', False))
@@ -324,13 +403,19 @@ def build_routes(*,
         except Exception:
             process_alive = False
 
-        online = bool(
-            heartbeat_fresh
-            or process_alive
-        )
+        from panel_core.telegram_token_storage import runtime_config
+        running, revision, token = runtime_config(TELEGRAM_SETTINGS_FILE)
+        generation_matches = hb.get('revision','') == revision
+        online = bool(running and token and generation_matches and heartbeat_fresh and process_alive)
 
-        if heartbeat_fresh:
+        if not token:
+            state = 'disconnected'
+        elif not running:
+            state = 'stopping' if heartbeat_fresh and process_alive else 'stopped'
+        elif online:
             state = 'online'
+        elif not generation_matches:
+            state = 'waiting_for_worker'
 
         elif process_alive:
             state = 'running_heartbeat_stale'
@@ -340,6 +425,8 @@ def build_routes(*,
 
         return jsonify(
             bot_online=online,
+            bot_running=running,
+            has_token=bool(token),
             state=state,
             heartbeat_fresh=heartbeat_fresh,
             process_alive=process_alive,
@@ -368,6 +455,7 @@ def build_routes(*,
 
         rec = {
             'ts': now_ts(),
+            'revision': str(data.get('revision') or '')[:64],
             'pid': data.get('pid'),
             'version': (
                 data.get('version')
@@ -451,12 +539,15 @@ def build_routes(*,
     def tg_adminlog():
 
         data = request.get_json(silent=True) or {}
+        from flask import g
+        from panel_core.log_redaction import redact
+        if not isinstance(data,dict):return jsonify(error="Invalid log event"),400
         rec = {
             "ts": _now_iso(),
-            "admin_id": str(data.get("admin_id") or ""),
-            "admin_username": data.get("admin_username") or "",
-            "action": data.get("action") or "",
-            "details": data.get("details") or ""
+            "admin_id": getattr(g,"telegram_actor_id",None) or str(data.get("admin_id") or "")[:64],
+            "admin_username": redact(data.get("admin_username") or "")[:128],
+            "action": redact(data.get("action") or "")[:128],
+            "details": redact(data.get("details") or "")[:4000]
         }
         _extend_file(TELEGRAM_ADMIN_LOG_FILE, json.dumps(rec, ensure_ascii=False))
         _extend_file(TELEGRAM_LOG_FILE, f"[{rec['ts']}] admin {rec['admin_id']} {rec['action']} {rec['details']}")
@@ -475,6 +566,8 @@ def build_routes(*,
         'tg_logs_del': tg_logs_del,
         'telegram_worker_logs': telegram_worker_logs,
         'tg_status': tg_status,
+        'tg_runtime': tg_runtime,
+        'tg_team_access': tg_team_access,
         'tg_heartbeat': tg_heartbeat,
         'tg_admin_logs': tg_admin_logs,
         'tg_adminlogs_clear': tg_adminlogs_clear,

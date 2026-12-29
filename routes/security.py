@@ -65,7 +65,9 @@ def build_routes(*,
 
     @require_api_key_or_login
     def http_security_settings_post():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(ok=False, error="invalid_json_object"), 400
         allowed = {
             "enabled", "response_mode", "ip_source", "block_scope", "threshold", "window_seconds",
             "sensitive_threshold", "rate_limit_threshold", "login_threshold", "login_window_seconds",
@@ -73,6 +75,13 @@ def build_routes(*,
             "firewall_enabled", "firewall_after_offenses", "trusted_networks", "deny_networks",
         }
         partial = {key: payload[key] for key in allowed if key in payload}
+        # Accept actual booleans and legacy numeric 0/1, not truthy strings.
+        for key in ("enabled", "escalate", "enrich_ip", "firewall_enabled"):
+            if key in partial:
+                value = partial[key]
+                if not (isinstance(value, bool) or (type(value) is int and value in (0, 1))):
+                    return jsonify(ok=False, error="invalid_boolean", field=key), 400
+                partial[key] = bool(value)
 
         if "response_mode" in partial and str(partial["response_mode"]).lower() not in {"monitor", "block"}:
             return jsonify(ok=False, error="invalid_response_mode"), 400
@@ -95,6 +104,8 @@ def build_routes(*,
                 if not value:
                     continue
                 try:
+                    if "%" in value:
+                        raise ValueError("Scoped addresses are not supported")
                     if "/" not in value:
                         ip = ipaddress.ip_address(value)
                         value = f"{ip}/{32 if ip.version == 4 else 128}"
@@ -106,37 +117,53 @@ def build_routes(*,
                     checked.append(value)
             partial[key] = checked
 
-        proposed = _load_http_security_settings()
-        proposed.update(partial)
-        proposed["trusted_networks"] = _http_security_normalize_networks(proposed.get("trusted_networks"))
-        proposed["deny_networks"] = _http_security_normalize_networks(proposed.get("deny_networks"))
+        with open(_HTTP_4XX_LOCK_FILE, "a+") as lock_handle:
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+            proposed = _load_http_security_settings()
+            proposed.update(partial)
+            for key in ("response_mode", "ip_source", "block_scope"):
+                proposed[key] = str(proposed[key]).lower()
+            proposed["trusted_networks"] = _http_security_normalize_networks(proposed.get("trusted_networks"))
+            proposed["deny_networks"] = _http_security_normalize_networks(proposed.get("deny_networks"))
 
-        current_ip = _http_security_client_ip(proposed)
-        if current_ip != "unknown" and _http_security_network_contains(current_ip, proposed.get("deny_networks")):
-            return jsonify(
-                ok=False,
-                error="would_block_current_admin",
-                message="The permanent deny list contains your current client IP. Remove it before saving.",
-                ip=current_ip,
-            ), 409
-
-        if bool(proposed.get("firewall_enabled")):
-            firewall_status = _http_security_nft_status(proposed)
-
-            if not firewall_status.get("usable"):
+            current_ip = _http_security_client_ip(proposed)
+            if current_ip != "unknown" and _http_security_network_contains(current_ip, proposed.get("deny_networks")):
                 return jsonify(
                     ok=False,
-                    error="nftables_unavailable",
-                    message=(
-                        "Host-firewall escalation cannot be enabled because nftables "
-                        "is unavailable to the WG Panel service. Application-level "
-                        "blocking is still active."
-                    ),
-                    firewall=firewall_status,
+                    error="would_block_current_admin",
+                    message="The permanent deny list contains your current client IP. Remove it before saving.",
+                    ip=current_ip,
                 ), 409
 
-        _json_save(_HTTP_SECURITY_SETTINGS_FILE, proposed)
-        settings = _load_http_security_settings()
+            state = _json_load(_HTTP_4XX_STATE_FILE, {})
+            clients = state.get("clients", {}) if isinstance(state, dict) else {}
+            rows = _http_security_temp_allows_locked(state if isinstance(state, dict) else {})
+            record = clients.get(current_ip, {}) if isinstance(clients, dict) else {}
+            if (proposed.get("enabled") and proposed.get("response_mode") == "block"
+                    and isinstance(record, dict) and int(record.get("blocked_until") or 0) > int(time.time())
+                    and not _http_security_network_contains(current_ip, proposed.get("trusted_networks"))
+                    and not _http_security_network_contains(current_ip, [row.get("network") for row in rows])):
+                return jsonify(ok=False, error="would_block_current_admin",
+                               message="Your current client IP has an active temporary block. Release it before enabling this policy.",
+                               ip=current_ip), 409
+
+            if bool(proposed.get("firewall_enabled")):
+                firewall_status = _http_security_nft_status(proposed)
+
+                if not firewall_status.get("usable"):
+                    return jsonify(
+                        ok=False,
+                        error="nftables_unavailable",
+                        message=(
+                            "Host-firewall escalation cannot be enabled because nftables "
+                            "is unavailable to the WG Panel service. Application-level "
+                            "blocking is still active."
+                        ),
+                        firewall=firewall_status,
+                    ), 409
+
+            _json_save(_HTTP_SECURITY_SETTINGS_FILE, proposed)
+            settings = _load_http_security_settings()
 
         state = _json_load(_HTTP_4XX_STATE_FILE, {})
         return jsonify(
@@ -150,7 +177,9 @@ def build_routes(*,
 
     @require_api_key_or_login
     def http_security_unban():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(ok=False, error="invalid_json_object"), 400
         client_ip = _http_security_normalize_ip(payload.get("ip"))
         if client_ip == "unknown":
             return jsonify(ok=False, error="invalid_ip"), 400
@@ -170,6 +199,16 @@ def build_routes(*,
             if not isinstance(clients, dict):
                 clients = {}
             record = clients.get(client_ip)
+            known_firewall = isinstance(record, dict) and bool(record.get("firewall_active"))
+            # Keep kernel release under the same lock as block escalation.
+            try:
+                firewall_removed, firewall_detail = _http_security_firewall_remove(client_ip)
+            except Exception:
+                firewall_removed, firewall_detail = False, "Firewall release failed"
+            if known_firewall and not firewall_removed:
+                return jsonify(ok=False, error="firewall_release_failed", ip=client_ip,
+                               message="Host firewall release could not be confirmed; the existing block was retained. Retry after checking nftables.",
+                               firewall_detail=firewall_detail), 409
             if isinstance(record, dict):
                 released = int(record.get("blocked_until") or 0) > now
                 reason = str(record.get("block_reason") or "")
@@ -179,6 +218,7 @@ def build_routes(*,
                 record["block_reason"] = ""
                 record["firewall_active"] = False
                 record["events"] = []
+                record["login_events"] = []
                 clients[client_ip] = record
             if released:
                 _http_security_stat_add_locked(state, now, client_ip, releases=1)
@@ -203,7 +243,6 @@ def build_routes(*,
                     pass
                 lock_handle.close()
 
-        _http_security_firewall_remove(client_ip)
         if released:
             _send_telegram_event(
                 "security_release",
@@ -214,7 +253,9 @@ def build_routes(*,
                 dedupe_seconds=0,
             )
 
-        return jsonify(ok=True, ip=client_ip, active_blocks=_http_security_active_blocks())
+        return jsonify(ok=True, ip=client_ip, active_blocks=_http_security_active_blocks(),
+                       firewall_release_confirmed=firewall_removed,
+                       firewall_detail=firewall_detail if not firewall_removed else "")
 
     @require_api_key_or_login
     def http_security_events_get():
@@ -229,6 +270,9 @@ def build_routes(*,
         ip_filter = str(request.args.get("ip") or "").strip()
         limit = _http_security_int(request.args.get("limit"), 150, 1, 500)
 
+        paged = "offset" in request.args
+        offset = _http_security_int(request.args.get("offset"), 0, 0, 100000) if paged else 0
+        total = 0
         rows = []
         for row in reversed(history):
             if not isinstance(row, dict):
@@ -239,14 +283,20 @@ def build_routes(*,
                 continue
             if ip_filter and ip_filter not in str(row.get("ip") or ""):
                 continue
+            total += 1
+            if total <= offset or len(rows) >= limit:
+                continue
             item = dict(row)
             if settings.get("enrich_ip") and item.get("ip"):
                 item["geo"] = _http_security_geo(item.get("ip"), settings)
             rows.append(item)
-            if len(rows) >= limit:
+            if not paged and len(rows) >= limit:
                 break
 
-        return jsonify(ok=True, events=rows, stats_24h=_http_security_stats_24h(state))
+        result = dict(ok=True, events=rows, stats_24h=_http_security_stats_24h(state))
+        if paged:
+            result.update(offset=offset, limit=limit, total=total, has_more=offset + len(rows) < total)
+        return jsonify(**result)
 
     @login_required
     def http_security_events_clear():
@@ -271,7 +321,9 @@ def build_routes(*,
 
     @login_required
     def http_security_temporary_allow_add():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(ok=False, error="invalid_json_object"), 400
         raw = str(payload.get("network") or "").strip()
         duration = _http_security_int(payload.get("duration_seconds"), 3600, 60, _HTTP_SECURITY_TEMP_ALLOW_MAX_SEC)
         normalized = _http_security_normalize_networks([raw])
@@ -313,7 +365,9 @@ def build_routes(*,
 
     @login_required
     def http_security_temporary_allow_remove():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify(ok=False, error="invalid_json_object"), 400
         normalized = _http_security_normalize_networks([payload.get("network")])
         if not normalized:
             return jsonify(ok=False, error="invalid_network"), 400

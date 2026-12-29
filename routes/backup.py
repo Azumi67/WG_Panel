@@ -1,3 +1,6 @@
+from auth import recent_admin_required
+from panel_core.backup_inventory import credential_inventory
+
 def build_routes(*,
     BACKUP_AUTO_DIR,
     BASE_DIR,
@@ -62,6 +65,7 @@ def build_routes(*,
 
     @login_required
     @admin_required
+    @recent_admin_required
     def backup_encryption_setup():
         from panel_core.backup_encryption import initialize_password, BackupEncryptionError
         from models import AdminAccount
@@ -93,10 +97,11 @@ def build_routes(*,
 
     @login_required
     @admin_required
+    @recent_admin_required
     def backup_restore():
         return _backup_restore_impl()
 
-    @require_api_key
+    @recent_admin_required
     def backup_restore_api():
         return _backup_restore_impl()
 
@@ -298,7 +303,7 @@ def build_routes(*,
                     'remote_node_wireguard_conf': bool(has_node_wg),
                     'env_file': bool(has_env),
                     'remote_node_env': bool(has_node_env),
-                    'short_links': any(n == 'instance/short_links.json' for n in names),
+                    **credential_inventory(names, manifest),
                     'manifest': bool(manifest),
                 }
 
@@ -406,14 +411,20 @@ def build_routes(*,
     @admin_required
     def backups_autolist():
         root = Path(BACKUP_AUTO_DIR)
-        root.mkdir(parents=True, exist_ok=True)
+        from panel_core.backup_storage import directory, open_file
+        try:
+            with directory(root, create=True):
+                pass
+        except (OSError, ValueError):
+            return jsonify(ok=False,error='unsafe_backup_storage'),409
 
         files = []
         for p in root.glob('*.zip'):
             if p.is_symlink() or not p.is_file():continue
             try:
-                st = p.stat()
-            except OSError:
+                with open_file(p, private=True) as stream:
+                    st = os.fstat(stream.fileno())
+            except (OSError, ValueError):
                 continue
             files.append({
                 "name": p.name,
@@ -424,14 +435,15 @@ def build_routes(*,
         files.sort(key=lambda x: x["ts"], reverse=True)
         return jsonify(files=files)
 
-    @require_api_key_or_login
+    @recent_admin_required
     def backups_auto(fname):
         safe_name = os.path.basename(
             str(fname or '')
         )
 
         if (
-            not safe_name
+            not safe_name or safe_name != fname or '\\' in safe_name
+            or any(ord(char) < 32 or ord(char) == 127 for char in safe_name)
             or not safe_name.lower().endswith('.zip')
         ):
             return jsonify(
@@ -440,13 +452,11 @@ def build_routes(*,
                 message='Invalid backup filename.',
             ), 400
 
-        backup_root = Path(
-            BACKUP_AUTO_DIR
-        ).resolve()
+        backup_root = Path(BACKUP_AUTO_DIR)
 
-        backup_path = (
-            backup_root / safe_name
-        ).resolve()
+        backup_path = backup_root / safe_name
+        if backup_path.is_symlink():
+            return jsonify(ok=False, error='invalid_path', message='Symbolic links are not valid backup files.'), 400
 
         try:
             backup_path.relative_to(
@@ -466,11 +476,22 @@ def build_routes(*,
                 message='The saved backup was not found.',
             ), 404
 
+        from panel_core.backup_storage import open_file, directory
+        try:
+            with open_file(backup_path, private=True) as stream:
+                info = os.fstat(stream.fileno())
+        except (OSError, ValueError):
+            return jsonify(ok=False,error='unsafe_backup_file',message='Review saved backup file permissions.'),409
+
         if request.method == 'DELETE':
             try:
-                file_size = backup_path.stat().st_size
-
-                backup_path.unlink()
+                file_size = info.st_size
+                with directory(backup_root) as fd:
+                    current = os.stat(safe_name, dir_fd=fd, follow_symlinks=False)
+                    if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                        raise ValueError('Backup file changed during deletion.')
+                    os.unlink(safe_name, dir_fd=fd)
+                    os.fsync(fd)
 
                 current_app.logger.info(
                     'Automatic backup deleted: '
@@ -530,7 +551,7 @@ def build_routes(*,
                 return jsonify(
                     ok=False,
                     error='delete_failed',
-                    message=str(exc),
+                    message='Backup deletion failed; review server logs.',
                 ), 500
 
         download = (
@@ -538,19 +559,35 @@ def build_routes(*,
             == '1'
         )
 
-        response=send_file(str(backup_path),mimetype='application/zip',as_attachment=True,download_name=backup_path.name,conditional=True)
+        
+        from panel_core.backup_storage import directory, checked
+        try:
+            with directory(backup_root) as fd:
+                handle = os.open(safe_name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            stream = os.fdopen(handle, 'rb')
+            try:
+                checked(stream.fileno(), private=True)
+                response=send_file(stream,mimetype='application/zip',as_attachment=True,download_name=safe_name,conditional=False)
+            except BaseException:
+                stream.close()
+                raise
+            response.call_on_close(stream.close)
+        except (OSError, ValueError):
+            return jsonify(ok=False,error='unsafe_backup_file',message='Review saved backup file permissions.'),409
         response.headers['Cache-Control']='private, no-store'
         response.headers['X-Content-Type-Options']='nosniff'
         return response
 
-    @require_api_key_or_login
+    @login_required
+    @admin_required
     def inspect_saved_auto_backup(fname):
         safe_name = os.path.basename(
             str(fname or '')
         )
 
         if (
-            not safe_name
+            not safe_name or safe_name != fname or '\\' in safe_name
+            or any(ord(char) < 32 or ord(char) == 127 for char in safe_name)
             or not safe_name.lower().endswith('.zip')
         ):
             return jsonify(
@@ -559,10 +596,10 @@ def build_routes(*,
                 message='Invalid backup filename.',
             ), 400
 
-        backup_root = Path(BACKUP_AUTO_DIR).resolve()
-        backup_path = (
-            backup_root / safe_name
-        ).resolve()
+        backup_root = Path(BACKUP_AUTO_DIR)
+        backup_path = backup_root / safe_name
+        if backup_path.is_symlink():
+            return jsonify(ok=False, error='invalid_path', message='Symbolic links are not valid backup files.'), 400
 
         try:
             backup_path.relative_to(backup_root)
@@ -584,6 +621,9 @@ def build_routes(*,
 
         try:
             from panel_core.backup_encryption import opened_backup, BackupEncryptionError
+            from panel_core.backup_storage import open_file
+            with open_file(backup_path, private=True):
+                pass
             with opened_backup(backup_path) as plain, zipfile.ZipFile(plain, 'r') as archive:
                 from panel_core.backup_integrity import verify_archive
                 try:
@@ -788,10 +828,7 @@ def build_routes(*,
                     'remote_node_env': (
                         has_node_env
                     ),
-                    'short_links': (
-                        'instance/short_links.json'
-                        in names
-                    ),
+                    **credential_inventory(names, manifest),
                     'manifest': bool(manifest),
                 }
 
@@ -923,24 +960,27 @@ def build_routes(*,
             password = configured_password()
         except BackupEncryptionError as exc:
             return jsonify(error='backup_encryption', message=str(exc)), 503
-        if request.headers.get('X-Backup-Require-Encryption') == '1' and password is None:
-            return jsonify(error='backup_encryption_required', message='Configure a backup password before requesting an encrypted export.'), 409
-        postgres = db.engine.dialect.name == 'postgresql'
-        dbp = _db_path() if not postgres else None
-        if not postgres and (not dbp or not os.path.isfile(dbp)):
-            return jsonify(error='db_not_found_or_not_sqlite'), 404
+        if password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before creating a new backup. Existing legacy backups can still be restored.'), 409
+        if db.engine.dialect.name != 'postgresql':
+            return jsonify(error='postgresql_required'), 409
 
         mem = BytesIO()
         with zipfile.ZipFile(mem, 'w', zipfile.ZIP_DEFLATED) as z:
-            if postgres:
-                from panel_core.postgres_backup import postgres_dump
-                with postgres_dump(db.engine.url) as dump_path:
-                    z.write(dump_path, arcname='db/wgpanel-postgresql.dump')
-                z.writestr('meta/database-engine.txt', 'postgresql (pg_dump custom format)\n')
-            else:
-                from reseller_portal.database import snapshot
-                with snapshot(dbp) as snapshot_path:
-                    z.write(snapshot_path, arcname=f'db/{os.path.basename(dbp)}')
+            from panel_core.postgres_backup import postgres_dump
+            from panel_core.backup_snapshot import collect_counts, add_inventory
+            from sqlalchemy import text
+            with db.engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
+                with conn.begin():
+                    conn.execute(text('SET TRANSACTION READ ONLY'))
+                    conn.execute(text("SET LOCAL idle_in_transaction_session_timeout = '240s'"))
+                    conn.execute(text("SET LOCAL statement_timeout = '30s'"))
+                    snapshot_id = conn.execute(text('SELECT pg_export_snapshot()')).scalar_one()
+                    counts = collect_counts(conn)
+                    with postgres_dump(db.engine.url, snapshot=snapshot_id) as dump_path:
+                        z.write(dump_path, arcname='db/wgpanel-postgresql.dump')
+            add_inventory(z, counts)
+            z.writestr('meta/database-engine.txt', 'postgresql (pg_dump custom format)\n')
             z.writestr('meta/created.txt', datetime.utcnow().isoformat(timespec='seconds') + 'Z')
             from panel_core.backup_integrity import add_integrity
             add_integrity(z)
@@ -1013,11 +1053,14 @@ def build_routes(*,
             password = configured_password()
         except BackupEncryptionError as exc:
             return jsonify(error='backup_encryption', message=str(exc)), 503
-        if request.headers.get('X-Backup-Require-Encryption') == '1' and password is None:
-            return jsonify(error='backup_encryption_required', message='Configure a backup password before requesting an encrypted export.'), 409
+        if password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before creating a new backup. Existing legacy backups can still be restored.'), 409
         mem = BytesIO()
         with zipfile.ZipFile(mem, 'w', zipfile.ZIP_DEFLATED) as z:
-            _jsonl_bundle(z)
+            try:
+                _jsonl_bundle(z)
+            except (OSError, ValueError):
+                return jsonify(error='backup_storage_unsafe',message='A settings backup source is unsafe or unavailable.'),409
             z.writestr('meta/created.txt', datetime.utcnow().isoformat(timespec='seconds') + 'Z')
             from panel_core.backup_integrity import add_integrity
             add_integrity(z)
@@ -1061,13 +1104,12 @@ def build_routes(*,
             password = configured_password()
         except BackupEncryptionError as exc:
             return jsonify(error='backup_encryption', message=str(exc)), 503
-        if request.headers.get('X-Backup-Require-Encryption') == '1' and password is None:
-            return jsonify(error='backup_encryption_required', message='Configure a backup password before requesting an encrypted export.'), 409
+        if password is None:
+            return jsonify(error='backup_encryption_required', message='Configure a backup password before creating a new backup. Existing legacy backups can still be restored.'), 409
         prefs = _backup_prefs_load()
         database_backend = db.engine.dialect.name
-        dbp = _db_path() if database_backend != 'postgresql' else None
-        if database_backend != 'postgresql' and not dbp:
-            return jsonify(error='db_not_found_or_not_sqlite'), 404
+        if database_backend != 'postgresql':
+            return jsonify(error='postgresql_required'), 409
         database_included = False
 
         include_wg = (
@@ -1109,53 +1151,44 @@ def build_routes(*,
 
             if database_backend == 'postgresql':
                 from panel_core.postgres_backup import postgres_dump
-                if include_wg:
-                    # The exported PostgreSQL snapshot is the exact database view used
-                    # for AWG validation and pg_dump, not a later live query.
-                    with db.engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
-                        with conn.begin():
-                            conn.execute(text("SET LOCAL idle_in_transaction_session_timeout = '240s'"))
-                            snapshot_id = conn.execute(text('SELECT pg_export_snapshot()')).scalar_one()
+                from panel_core.backup_snapshot import collect_counts, add_inventory
+                with db.engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
+                    with conn.begin():
+                        conn.execute(text('SET TRANSACTION READ ONLY'))
+                        conn.execute(text("SET LOCAL idle_in_transaction_session_timeout = '240s'"))
+                        conn.execute(text("SET LOCAL statement_timeout = '30s'"))
+                        snapshot_id = conn.execute(text('SELECT pg_export_snapshot()')).scalar_one()
+                        manifest_counts = collect_counts(conn)
+                        if include_wg:
                             try:
                                 awg_count = include_awg(lambda sql: conn.execute(text(sql)))
                             except (ValueError, RuntimeError, OSError, TimeoutError, TypeError):
                                 current_app.logger.warning('AWG backup could not obtain a valid database/file snapshot.')
                                 return jsonify(error='AWG backup files differ from the database snapshot or are busy. Retry after peer operations finish.'),409
-                            with postgres_dump(db.engine.url,snapshot=snapshot_id) as dump_path:
-                                z.write(dump_path,arcname='db/wgpanel-postgresql.dump')
-                else:
-                    with postgres_dump(db.engine.url) as dump_path:
-                        z.write(dump_path,arcname='db/wgpanel-postgresql.dump')
+                        with postgres_dump(db.engine.url, snapshot=snapshot_id) as dump_path:
+                            z.write(dump_path, arcname='db/wgpanel-postgresql.dump')
+                add_inventory(z, manifest_counts)
                 database_included = True
                 z.writestr('meta/database-engine.txt', 'postgresql (pg_dump custom format)\n')
-            elif dbp and os.path.isfile(dbp):
-                from reseller_portal.database import snapshot
-                from contextlib import closing
-                import sqlite3
-                with snapshot(dbp) as snapshot_path:
-                    if include_wg:
-                        try:
-                            with closing(sqlite3.connect(Path(snapshot_path).resolve().as_uri()+'?mode=ro',uri=True)) as conn:
-                                awg_count=include_awg(conn.execute)
-                        except (ValueError, RuntimeError, OSError, TimeoutError, TypeError, sqlite3.Error):
-                            current_app.logger.warning('AWG backup could not obtain a valid database/file snapshot.')
-                            return jsonify(error='AWG backup files differ from the database snapshot or are busy. Retry after peer operations finish.'),409
-                    z.write(snapshot_path, arcname=f'db/{os.path.basename(dbp)}')
-                database_included = True
-
-            _jsonl_bundle(z)
-            _env_bundle(z)
+            try:
+                _jsonl_bundle(z)
+                _env_bundle(z)
+            except (OSError, ValueError):
+                return jsonify(error='backup_storage_unsafe',message='A local backup source is unsafe or unavailable. Review file permissions.'),409
 
             if include_wg:
                 wgdir = app.config.get('WG_CONF_PATH') or '/etc/wireguard/'
 
+                from panel_core.backup_storage import add_file, directory
+                from agent.network_security import interface_name
                 try:
-                    for p in Path(wgdir).glob('*.conf'):
-                        if p.is_file():
-                            z.write(p, arcname=f'wg/{p.name}')
-                except Exception as e:
-                    current_app.logger.debug("Local WG bundle skipped: %s", e)
-
+                    with directory(Path(wgdir)) as fd:
+                        local_files = sorted(name for name in os.listdir(fd) if name.endswith('.conf'))
+                    for name in local_files:
+                        interface_name(name[:-5])
+                        add_file(z, Path(wgdir) / name, f'wg/{name}')
+                except (OSError, ValueError):
+                    return jsonify(error='network_backup_unavailable', message='Local network configuration is unsafe or unavailable. No backup was saved.'),409
 
                 try:
                     node_wg_results = _bundle_node_wg_backups(z)
@@ -1188,43 +1221,8 @@ def build_routes(*,
             )
 
 
-            try:
-                from reseller_portal.models import (Account as RpAccount, Plan as RpPlan,
-                    Ownership as RpOwnership, AccountSecurity as RpAccountSecurity,
-                    PaymentVerification as RpPaymentVerification, ManagementBot as RpManagementBot)
-                reseller_counts = {
-                    'resellers': RpAccount.query.count(),
-                    'reseller_plans': RpPlan.query.count(),
-                    'reseller_ownership_rows': RpOwnership.query.count(),
-                    'reseller_2fa_records': RpAccountSecurity.query.count(),
-                    'manual_payment_verifications': RpPaymentVerification.query.count(),
-                    'reseller_management_bots': RpManagementBot.query.count(),
-                }
-            except Exception:
-                reseller_counts = {}
-
-            try:
-                manifest_counts = {
-                    'nodes': Node.query.count(),
-                    'interfaces': InterfaceConfig.query.count(),
-                    'peers': Peer.query.count(),
-                    'subscriptions': Subscription.query.count(),
-                    'subscription_peers': SubscriptionPeer.query.count(),
-                    'short_links': ShortLink.query.count(),
-                }
-            except Exception:
-                manifest_counts = {}
-
-            try:
-                local_wg_count = 0
-                if include_wg:
-                    wgdir = app.config.get('WG_CONF_PATH') or '/etc/wireguard/'
-                    local_wg_count = len([
-                        p for p in Path(wgdir).glob('*.conf')
-                        if p.is_file()
-                    ])
-            except Exception:
-                local_wg_count = 0
+            # Count the files actually collected, not a later directory listing.
+            local_wg_count = sum(name.startswith('wg/') and name.endswith('.conf') for name in z.namelist())
 
             node_wg_count = 0
             node_env_count = 0
@@ -1238,7 +1236,7 @@ def build_routes(*,
                 node_wg_count = 0
                 node_env_count = 0
 
-            panel_env_exists = bool((Path(BASE_DIR) / '.env').is_file())
+            panel_env_exists = 'env/.env' in z.namelist()
 
             z.writestr(
                 'meta/manifest.json',
@@ -1248,12 +1246,15 @@ def build_routes(*,
                     'panel_version': PANEL_VERSION,
                     'contains': {
                         'database': database_included,
-                        'instance_json': True,
+                        'instance_json': any(n.startswith('instance/') and not n.endswith('/') for n in z.namelist()),
                         'env_file': bool(panel_env_exists),
                         'remote_node_env': bool(node_env_count > 0),
-                        'short_links': True,
-                        'subscriptions': True,
-                        'nodes_metadata': True,
+                        'short_links': database_included,
+                        'short_links_storage': 'database' if database_included else 'not_detected',
+                        'password_hashes_expected': database_included,
+                        'backup_password_included': False,
+                        'subscriptions': database_included,
+                        'nodes_metadata': database_included,
                         'reseller_tables_in_db_snapshot': database_included,
                         'reseller_2fa_and_payment_records': database_included,
                         'local_wireguard_conf': bool(include_wg and local_wg_count > 0),
@@ -1262,7 +1263,6 @@ def build_routes(*,
                     },
                     'counts': {
                         **manifest_counts,
-                        **reseller_counts,
                         'local_wg_files': int(local_wg_count or 0),
                         'local_awg_interfaces': awg_count,
                         'node_wg_files': int(node_wg_count or 0),
@@ -1292,7 +1292,7 @@ def build_routes(*,
                 keep = 7
 
             try:
-                saved_auto_backup = (_save_autobackup(data,keep=keep,))
+                saved_auto_backup = _save_autobackup(data, keep=keep, prune=not any(not r.get('ok') and r.get('error') != 'node_disabled' for r in node_wg_results))
             except Exception as e:
                 saved_auto_backup = None
                 current_app.logger.error("Automatic backup storage failed: %s", type(e).__name__)
@@ -1365,6 +1365,7 @@ def build_routes(*,
         resp.headers['X-Backup-Integrity'] = 'sha256'
         resp.headers['X-Backup-Encryption'] = 'aes-256-gcm' if password is not None else 'none'
         resp.headers['X-Backup-AWG'] = str(awg_count)
+        resp.headers['X-Backup-Partial'] = '1' if any(not r.get('ok') and r.get('error') != 'node_disabled' for r in node_wg_results) else '0'
         if send_tg:
             resp.headers['X-Backup-Telegram-Sent'] = '1' if telegram_ok is True else '0'
             if telegram_ok is not True:

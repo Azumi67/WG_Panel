@@ -1,3 +1,14 @@
+import fcntl
+import os
+import re
+from functools import wraps
+
+def _targets(config):
+    if not config.get("enabled", True):
+        return set()
+    return {int(p["node_id"]) for p in config["policies"]
+            if p.get("location") == "node" and p.get("node_id")}
+
 def build_routes(*,
     Node,
     _send_telegram_event,
@@ -18,6 +29,19 @@ def build_routes(*,
     request,
     require_api_key_or_login,
 ):
+
+    def serialized(view):
+        @wraps(view)
+        def run(*args, **kwargs):
+            path = os.path.join(current_app.instance_path, "traffic-control.lock")
+            os.makedirs(current_app.instance_path, exist_ok=True)
+            with open(path, "a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return jsonify(ok=False, error="traffic_busy", detail="Traffic rules are being updated. Retry shortly."), 409
+                return view(*args, **kwargs)
+        return run
 
     @require_api_key_or_login
     def traffic_control_get():
@@ -40,27 +64,18 @@ def build_routes(*,
         )
 
     @require_api_key_or_login
+    @serialized
     def traffic_control_save():
-        data = request.get_json(
-            silent=True
-        ) or {}
-
+        data = request.get_json(silent=True)
         try:
+            if not isinstance(data, dict) or not isinstance(data.get("policies"), list):
+                raise ValueError("Send a policies list. Use an empty list to clear rules.")
+            if not isinstance(data.get("enabled", True), bool):
+                raise ValueError("Enabled must be true or false.")
+            raw_policies = data["policies"]
+            if any(not isinstance(item, dict) for item in raw_policies):
+                raise ValueError("Invalid traffic policy.")
             previous = _traffic_load_config()
-
-            raw_policies = (
-                data.get("policies")
-                or []
-            )
-
-            if not isinstance(
-                raw_policies,
-                list,
-            ):
-                raise ValueError(
-                    "policies must be a list"
-                )
-
             policies = [
                 _traffic_normalize_policy(
                     item
@@ -68,30 +83,19 @@ def build_routes(*,
                 for item in raw_policies
             ]
 
-            seen = set()
-
+            seen, nft_ids = set(), set()
             for policy in policies:
-                if policy["id"] in seen:
-                    raise ValueError(
-                        "Duplicate policy id: "
-                        f"{policy['id']}"
-                    )
-
-                seen.add(
-                    policy["id"]
-                )
-
-            enabled = bool(
-                data.get(
-                    "enabled",
-                    True,
-                )
-            )
-
-            cfg = _traffic_save_config({
-                "enabled": enabled,
-                "policies": policies,
-            })
+                key = re.sub(r"[^A-Za-z0-9_]", "", policy["id"])[:18]
+                target = (policy.get("node_id"), key)
+                if not key or policy["id"] in seen or target in nft_ids:
+                    raise ValueError("Choose distinct policy IDs for the firewall rules.")
+                seen.add(policy["id"])
+                nft_ids.add(target)
+            enabled = data.get("enabled", True)
+            update = {"enabled": enabled, "policies": policies}
+            old_nodes = _targets(previous) | set(previous.get("pending_cleanup", []))
+            update["pending_cleanup"] = sorted(old_nodes - _targets(update))
+            cfg = _traffic_save_config(update)
 
             previous_enabled = bool(
                 previous.get(
@@ -183,7 +187,7 @@ def build_routes(*,
                 **cfg,
             )
 
-        except ValueError as exc:
+        except (ValueError, TypeError, OverflowError) as exc:
             return jsonify(
                 ok=False,
                 error="invalid_policy",
@@ -191,6 +195,7 @@ def build_routes(*,
             ), 400
 
     @require_api_key_or_login
+    @serialized
     def traffic_control_apply():
         cfg = _traffic_load_config()
 
@@ -220,6 +225,10 @@ def build_routes(*,
                     nid,
                     [],
                 ).append(p)
+
+        pending = set(cfg.get("pending_cleanup", []))
+        for nid in sorted(pending):
+            node_groups.setdefault(nid, [])
 
         result = {
             "local": None,
@@ -258,6 +267,7 @@ def build_routes(*,
                 "Local Traffic Control apply failed"
             )
 
+        removed = set()
         for nid, rows in node_groups.items():
             node = db.session.get(
                 Node,
@@ -265,9 +275,11 @@ def build_routes(*,
             )
 
             if not node or not node.enabled:
-                detail = (
-                    "node_not_found_or_disabled"
-                )
+                if node is None and nid in pending and not rows:
+                    removed.add(nid)
+                    detail = "Node was deleted. Check its firewall manually for old Traffic Control rules."
+                else:
+                    detail = "Node unavailable. Enable the node and apply Traffic Control again."
 
                 result["nodes"][str(nid)] = {
                     "ok": False,
@@ -330,6 +342,11 @@ def build_routes(*,
                     "Node Traffic Control apply failed: node=%s",
                     nid,
                 )
+
+        if pending:
+            remaining = [nid for nid in pending - removed if not result["nodes"].get(str(nid), {}).get("ok")]
+            if len(remaining) != len(pending):
+                _traffic_save_config(dict(cfg, pending_cleanup=remaining))
 
         local_ok = bool(
             (result.get("local") or {})

@@ -196,7 +196,16 @@ def build_routes(*,
         if request.args.get('tab') == 'amneziawg':
             from flask import redirect, url_for
             return redirect(url_for('amneziawg_page'))
-        return render_template('settings.html')
+        from reseller_portal.qos import settings_context
+        return render_template('settings.html',speed_panel=settings_context())
+
+    @login_required
+    @admin_required
+    def adguard_page():
+        from flask import session, abort
+        if session.get('rp_id'):
+            abort(403)
+        return render_template('adguard.html')
 
     @login_required
     @admin_required
@@ -658,6 +667,7 @@ def build_routes(*,
         'api_panel_restart': api_panel_restart,
         'runtime_post': runtime_post,
         'settings_page': settings_page,
+        'adguard_page': adguard_page,
         'amneziawg_page': amneziawg_page,
         'protocol_status': protocol_status,
         'protocol_prepare': protocol_prepare,

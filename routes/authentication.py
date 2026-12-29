@@ -39,6 +39,20 @@ def build_routes(*,
     verify_recovery,
 ):
 
+    from panel_core.security_foundation import setup_authorized, strong_secret
+
+    def _setup_token():
+        return (current_app.config.get('SETUP_TOKEN') or '').strip()
+
+    def _setup_allowed(supplied):
+        return setup_authorized(_setup_token(), supplied)
+
+    def _setup_budget():
+        from reseller_portal.request_guard import reserve
+        from hashlib import sha256
+        db.session.rollback()
+        return reserve([('admin-setup-ip:'+sha256((request.remote_addr or '?').encode()).hexdigest(), 30, 900)])
+
     def login():
         from models import AdminAccount
 
@@ -66,11 +80,12 @@ def build_routes(*,
                 or ''
             ).strip().replace(' ', '')
 
+            from reseller_portal.shield import record
             from reseller_portal.request_guard import reserve
             from hashlib import sha256
             db.session.rollback()
             if not reserve([('admin-login-ip:'+sha256((request.remote_addr or '?').encode()).hexdigest(), 25, 900)]):
-                flash('Too many sign-in attempts. Try again in 15 minutes.', 'error')
+                record('Blocked');flash('Too many sign-in attempts. Try again in 15 minutes.', 'error')
                 return render_template('login.html'), 429, {'Retry-After':'900'}
             if len(username)>64 or len(password)>1024 or len(otp)>64:
                 flash('Invalid credentials or access unavailable.', 'error')
@@ -83,12 +98,25 @@ def build_routes(*,
                 .first()
             )
 
-            if (
-                not account
-                or not account.verify_pw(
-                    password
-                )
-            ):
+            if account:
+                account_id = account.id
+                db.session.rollback()
+                if not reserve([('admin-login-account:'+str(account_id), 60, 900)]):
+                    record('Blocked');flash('Too many sign-in attempts. Try again in 15 minutes.', 'error')
+                    return render_template('login.html'), 429, {'Retry-After':'900'}
+                account = db.session.get(AdminAccount, account_id)
+                if account and account.username != username:
+                    account = None
+            if account is None:
+                from reseller_portal.team_access import start_team
+                team_result=start_team(username, request.form.get('password') or '', login_user)
+                if team_result is not None:return team_result
+                
+                
+                import hashlib
+                hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), b'wg-login-dummy-v1', 600000)
+            if not account or not account.verify_pw(password):
+                record("Failed sign-in")
                 _send_security_notification(
                     'login_failed',
                     username=(
@@ -135,6 +163,7 @@ def build_routes(*,
                 )
 
             account_id, password_hash = account.id, account.password_hash
+            upgraded_hash = account.upgraded_password_hash(password)
             db.session.rollback()
             account = db.session.get(AdminAccount, account_id, with_for_update=True, populate_existing=True)
             if not account or account.username != username or account.password_hash != password_hash:
@@ -145,6 +174,7 @@ def build_routes(*,
                 verified = consume_admin_factor(account, otp, verify_recovery)
                 if not verified:
                     db.session.rollback()
+                    record("Failed 2FA")
                     _send_security_notification(
                         'twofa_failed',
                         username=account.username,
@@ -190,6 +220,9 @@ def build_routes(*,
                     )
 
             
+            if upgraded_hash is not None:
+                account.password_hash = upgraded_hash
+                account.session_revision = int(account.session_revision or 0) + 1
             binding = {}
             bind_session(binding, account, app.secret_key)
             admin_username = account.username
@@ -258,10 +291,18 @@ def build_routes(*,
             return jsonify({"error": "Registration closed"}), 403
 
         payload = request.get_json(silent=True) or {}
-        account = (payload.get("username") or "admin").strip() or "admin"
+        if not _setup_budget():
+            return jsonify(error='Too many setup attempts.'), 429
+        if not isinstance(payload, dict) or not _setup_allowed(payload.get('setup_token')):
+            return jsonify(error='Registration authorization required.'), 403
+        account = payload.get("username") or "admin"
+        if not isinstance(account, str) or len(account)>64:
+            return jsonify(error="Invalid username."),400
+        account = account.strip() or "admin"
         issuer  = "WG Panel"
 
         secret = pyotp.random_base32()
+        session["reg_setup_binding"] = __import__("hashlib").sha256(_setup_token().encode()).hexdigest()
         session["reg_totp_secret"] = fernet.encrypt(secret.encode()).decode()
         session["reg_totp_until"] = int(time.time())+900
         session["reg_totp_confirmed"] = False
@@ -277,7 +318,16 @@ def build_routes(*,
             return jsonify({"error": "Registration closed"}), 403
 
         data   = request.get_json(silent=True) or {}
-        code   = (data.get("code") or "").strip()
+        if not _setup_budget():
+            return jsonify(error='Too many setup attempts.'), 429
+        if not isinstance(data, dict) or not _setup_allowed(data.get('setup_token')):
+            return jsonify(error='Registration authorization required.'), 403
+        code = data.get("code") or ""
+        if not isinstance(code, str) or len(code)>64:
+            return jsonify(error="Invalid code."),400
+        code = code.strip()
+        if not match_secret(session.get('reg_setup_binding'), __import__('hashlib').sha256(_setup_token().encode()).hexdigest()) or session.get('reg_totp_confirmed'):
+            return jsonify(error='Start a new 2FA enrollment.'), 400
         pending = session.get("reg_totp_secret")
         if not pending or session.get('reg_totp_until',0)<=time.time():
             return jsonify({"error": "Start 2FA first"}), 400
@@ -303,8 +353,10 @@ def build_routes(*,
         if AdminAccount.query.first():
             return redirect(url_for('login'))
 
-        setup_token   = (current_app.config.get('SETUP_TOKEN') or os.getenv('SETUP_TOKEN', '')).strip()
-        require_token = bool(setup_token)
+        setup_token = _setup_token()
+        require_token = True
+        if not strong_secret(setup_token):
+            return render_template('setup_locked.html'), 503
 
         if request.method == 'POST':
             u   = (request.form.get('username') or '').strip()
@@ -312,9 +364,11 @@ def build_routes(*,
             p2  = request.form.get('password2') or ''
             tok = (request.form.get('setup_token') or '').strip()
 
-            if require_token and not match_secret(tok, setup_token):
+            if not _setup_budget():
+                return render_template('register.html', require_token=True), 429
+            if not _setup_allowed(tok):
                 flash('Invalid registration token.', 'error')
-                return render_template('register.html', require_token=True)
+                return render_template('register.html', require_token=True), 403
 
             if not u:
                 flash('Username is required.', 'error')
@@ -333,6 +387,9 @@ def build_routes(*,
                 pw_hash = AdminAccount.hash_pw(p1)
                 acc = AdminAccount(username=u, password_hash=pw_hash)
                 if session.get('reg_totp_confirmed'):
+                    if not match_secret(session.get('reg_setup_binding'), __import__('hashlib').sha256(setup_token.encode()).hexdigest()):
+                        flash('2FA setup expired. Start again.', 'error')
+                        return render_template('register.html', require_token=True), 400
                     if not session.get('reg_totp_secret') or session.get('reg_totp_until',0)<=time.time():
                         flash('2FA setup expired. Start again.', 'error')
                         return render_template('register.html',require_token=require_token)
@@ -356,13 +413,10 @@ def build_routes(*,
             except Exception as e:
                 db.session.rollback()
                 current_app.logger.exception("register() failed at commit")
-                current_app.logger.error("u=%r totp_confirmed=%r has_rc=%r",
-                                         u, bool(session.get('reg_totp_confirmed')),
-                                         bool(session.get('reg_recovery_codes_h')))
                 flash("Internal error while creating the admin. See app.log.", "error")
                 return render_template('register.html', require_token=require_token), 500
 
-            for k in ('reg_totp_secret', 'reg_totp_confirmed', 'reg_recovery_codes_h','reg_totp_until','reg_totp_counter'):
+            for k in ('reg_totp_secret', 'reg_totp_confirmed', 'reg_recovery_codes_h','reg_totp_until','reg_totp_counter','reg_setup_binding'):
                 session.pop(k, None)
 
             flash('Admin created. Please log in.' if len(p1) >= 12
@@ -415,6 +469,7 @@ def build_routes(*,
 
     @login_required
     def admin_rename():
+        if not _admin_security_budget():return jsonify(error='Too many security requests. Try again in 15 minutes.'),429,{'Retry-After':'900'}
         data = request.get_json(silent=True)
         if not isinstance(data,dict):return jsonify(error="Expected a JSON object."),400
         raw = data.get('username')
@@ -422,14 +477,25 @@ def build_routes(*,
         if not newu:
             return jsonify(error="empty_username"), 400
 
-        if AdminAccount.query.filter_by(username=newu).first():
-            return jsonify(error="taken"), 400
-        acc = AdminAccount.query.with_for_update().populate_existing().first()
-        if not acc or not session_valid(session,acc,app.secret_key):
-            db.session.rollback()
-            return jsonify(error='Account security changed. Sign in again.'),403
         if len(newu)>64:
             return jsonify(error="Username is too long."), 400
+        password = data.get('current')
+        acc = AdminAccount.query.first()
+        if not acc or not isinstance(password, str) or len(password)>1024 or not acc.verify_pw(password):
+            return jsonify(error='Current password required.'),403
+        aid, old_hash = acc.id, acc.password_hash
+        db.session.rollback()
+        acc = db.session.get(AdminAccount, aid, with_for_update=True, populate_existing=True)
+        if not acc or acc.password_hash != old_hash or not session_valid(session,acc,app.secret_key):
+            db.session.rollback()
+            return jsonify(error='Account security changed. Sign in again.'),403
+        if newu == acc.username:
+            db.session.rollback()
+            return jsonify(ok=True)
+        from reseller_portal.staff_accounts import StaffAccount
+        if AdminAccount.query.filter_by(username=newu).first() or StaffAccount.query.filter_by(username=newu.lower()).first():
+            db.session.rollback()
+            return jsonify(error="taken"), 400
         rec=Admin2FA.query.filter_by(username=acc.username).first()
         if rec:rec.username=newu
         acc.username = newu
@@ -527,7 +593,26 @@ def build_routes(*,
 
     @login_required
     def logout():
-        logout_user(); session.clear(); return redirect(url_for('login'))
+        if str(current_user.get_id()).startswith('team:'):
+            if request.method=='GET':
+                from reseller_portal.team_access import landing, active_team
+                return render_template('nova-signout.html', tenant=False, team_logout=True, completed=False, cancel_url=landing(active_team())) , 200, {'Cache-Control':'private, no-store'}
+            logout_user();session.clear()
+            return redirect(url_for('login'), code=303)
+        if request.method == 'GET':
+            return (render_template('nova-signout.html', tenant=False, completed=False, cancel_url=url_for('index')), 200, {'Cache-Control':'private, no-store'})
+        
+        
+        
+        acc = AdminAccount.query.with_for_update().populate_existing().first()
+        if acc and session_valid(session, acc, app.secret_key):
+            acc.session_revision = int(acc.session_revision or 0) + 1
+            db.session.commit()
+        else:
+            db.session.rollback()
+        logout_user()
+        session.clear()
+        return redirect(url_for('login'), code=303)
 
     return {
         'login': login,

@@ -29,7 +29,23 @@ def build_routes(*,
 
     @login_required
     def api_docs_page():
-        return render_template('api_docs.html')
+        import json
+        from pathlib import Path
+        root = Path(current_app.static_folder) / 'openapi'
+        groups = []
+        try:
+            inventory = json.loads((root / 'route-inventory.json').read_text(encoding='utf-8'))
+            for key, label in (('native_and_workspace', 'Panel / workspace'), ('node', 'Node agent')):
+                for row in inventory[key]:
+                    groups.append(dict(row, section=label, access=', '.join(row['guards']) or 'See handler / route reference'))
+            application = json.loads((root / 'bot-apps.json').read_text(encoding='utf-8'))
+            for path, methods in application['paths'].items():
+                for method, operation in methods.items():
+                    groups.append(dict(path=path, method=method, handler=operation['operationId'], section='Application API', access='Application key / route scopes'))
+        except (OSError, ValueError, KeyError, TypeError):
+            current_app.logger.warning('Packaged API index unavailable')
+            groups = []
+        return render_template('api_docs.html', api_inventory=groups)
 
     @login_required
     def index():

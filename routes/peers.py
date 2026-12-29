@@ -40,6 +40,7 @@ def build_routes(*,
     _rollback_node_created_peer,
     _shortlink_for_peer,
     _shortlink_from_peer_id,
+    _shortlinks_for_peer_ids,
     _shortlink_response_for_peer,
     _start_timer_cycle,
     _sub_limit_bytes,
@@ -101,20 +102,39 @@ def build_routes(*,
     url_for,
 ):
 
+    def _shortlink_by_id(pid):
+        from panel_core.peer_links import resolve_peer_identity
+        if not 1 <= pid <= 2147483647:
+            return jsonify(error='peer_not_found', detail='Peer identifier is out of range.'), 404
+        identity = request.get_json(silent=True) if request.method == 'POST' else {}
+        identity = identity if isinstance(identity, dict) else {}
+        p = resolve_peer_identity(db.session, Peer, pid, identity.get('expected_public_key'), identity.get('expected_iface_id'))
+        if p is None:
+            return jsonify(error='peer_not_found', detail='Peer not found or inventory changed. Refresh the peer list.'), 404
+        return _shortlink_response_for_peer(p)
+
     @require_api_key_or_login
     def api_shortlink(pid):
-        p = db.session.get(Peer, pid) or abort(404)
-        return _shortlink_response_for_peer(p)
+        return _shortlink_by_id(pid)
 
     @require_api_key_or_login
     def api_shortlink_by_public_key(public_key):
         public_key = (public_key or '').strip()
         if not public_key:
-            abort(404)
+            return jsonify(error='peer_not_found'), 404
 
-        peer = Peer.query.filter_by(public_key=public_key).first()
-        if not peer:
-            abort(404)
+        # Werkzeug can choose this path route even for /api/peer/4/shortlink.
+        # Decimal selectors identify database peers, not WireGuard public keys.
+        if public_key.isascii() and public_key.isdecimal():
+            digits = public_key.lstrip('0') or '0'
+            if len(digits) > 10:
+                return jsonify(error='peer_not_found', detail='Peer identifier is out of range.'), 404
+            return _shortlink_by_id(int(digits))
+
+        matches = Peer.query.filter_by(public_key=public_key).limit(2).all()
+        if len(matches) != 1:
+            return jsonify(error='peer_not_found', detail='Peer not found or ambiguous. Refresh the peer list.'), 404
+        peer = matches[0]
 
         return _shortlink_response_for_peer(peer)
 
@@ -386,6 +406,9 @@ def build_routes(*,
                 return render_template('users.html', form=form)
 
             try:
+                from reseller_portal.qos import values as speed_values
+                speeds = speed_values(request.form)
+                if speeds and (iface.node_id or ':' in iface.name):raise ValueError('Speed limits require a local interface.')
                 awg_options = encode_client_options(iface, request.form.get('awg_client_options'))
             except (ValueError, RuntimeError, OSError) as exc:
                 flash(str(exc), 'error')
@@ -425,6 +448,7 @@ def build_routes(*,
             created_ts = now_ts()
 
             peer = Peer(
+                    **speeds,
                 iface_id=iface.id,
                 name=form.name.data,
                 awg_client_options=awg_options,
@@ -517,6 +541,25 @@ def build_routes(*,
             except Exception:
                 current_app.logger.exception("shortlink create failed for local peer %s", peer.id)
 
+            review=request.form.get('cp_review_preset','')
+            if review in ('inherit','security','family','custom') or request.form.get('cp_review_definition'):
+                from flask_login import current_user
+                from flask import session
+                if not session.get('rp_id') and (getattr(current_user,'is_admin',False) or getattr(current_user,'is_superuser',False)):
+                    from routes.content_protection import assign_saved_customer
+                    categories=[x for x in request.form.get('cp_review_categories','')[:1024].split(',') if x]
+                    try:
+                        from routes.adguard_policy_definitions import creation_selection
+                        items=[{'node':'local','interface':iface.name,'public_key':peer.public_key}]
+                        review,categories=creation_selection(items,{'preset':review,'categories':categories,'definition':request.form.get('cp_review_definition'),'definition_revision':request.form.get('cp_review_definition_revision')})
+                        result=assign_saved_customer(items,review,categories)
+                        if result['ok']: flash('AdGuard policy saved. Client verification is separate.','success')
+                        else: flash('Peer saved; protection not confirmed: '+str(result.get('error') or '; '.join(x['error'] or '' for x in result['hosts'] if not x['ok']))[:700],'error')
+                    except ValueError as exc:
+                        flash('Peer saved; protection not confirmed: '+str(exc)[:700],'error')
+                    except Exception:
+                        current_app.logger.exception('Peer saved but protection assignment failed')
+                        flash('Peer saved; protection assignment unavailable. Edit the existing peer to retry.','error')
             return redirect(url_for('users'))
 
         return render_template('users.html', form=form)
@@ -600,6 +643,13 @@ def build_routes(*,
     @require_api_key_or_login
     def peers_create():
         data = request.get_json(silent=True) or {}
+        from panel_core.security_foundation import validate_network
+        try:
+            from reseller_portal.qos import values as speed_values
+            speeds = speed_values(data)
+            validate_network(data)
+        except ValueError as exc:
+            return jsonify(ok=False, error='invalid_network_settings', detail=str(exc)), 400
 
         scope = (data.get('scope') or 'local').strip().lower()
         if scope not in ('local', 'node'):
@@ -777,6 +827,7 @@ def build_routes(*,
             compensation.register_node(n, pub)
             try:
                 peer = Peer(
+                    **speeds,
                     iface_id=iface.id,
                     awg_client_options=awg_options,
                     name=name,
@@ -897,6 +948,8 @@ def build_routes(*,
         iface = db.session.get(InterfaceConfig, iface_id)
         if not iface:
             return jsonify(error='Interface not found'), 404
+        if speeds and (iface.node_id or ':' in iface.name):
+            return jsonify(error='Speed limits require a local interface.'), 400
         try:
             awg_options = encode_client_options(iface, data.get('awg_client_options'))
         except (ValueError, RuntimeError, OSError) as exc:
@@ -948,6 +1001,7 @@ def build_routes(*,
         )
 
         peer = Peer(
+                    **speeds,
             iface_id=iface.id,
             name=(data.get('name') or '').strip() or 'peer',
             awg_client_options=awg_options,
@@ -1046,6 +1100,13 @@ def build_routes(*,
     @require_api_key_or_login
     def panel_peers():
 
+        from panel_core.inventory_paging import parse_page, page_query, admin_inventory_query
+        try:
+            paging = parse_page(request.args)
+        except ValueError as exc:
+            return jsonify(error='invalid_pagination', detail=str(exc)), 400
+        page_meta = None
+
         try:
             server_public_ip = _public_ipv4()
         except Exception:
@@ -1081,27 +1142,42 @@ def build_routes(*,
                     )
                 )
 
-            peers = query.all()
+            query = admin_inventory_query(query, Peer.id, 'peers')
+            if paging is None:
+                peers = query.all()
+            else:
+                peers, page_meta = page_query(query, paging,
+                    columns=(Peer.name, Peer.address, Peer.phone_number, Peer.telegram_id),
+                    order=(Peer.id.asc(),))
 
         except Exception:
             current_app.logger.exception(
                 "Failed to query peers"
             )
 
-            return jsonify(
-                peers=[],
-                error='peer_query_failed',
-            ), 200
+            if paging is not None:
+                db.session.rollback()
+                return jsonify(error='peer_query_failed'), 503
+            return jsonify(peers=[], error='peer_query_failed'), 200
 
         subscription_context_by_peer = {}
         try:
             peer_ids = [int(peer.id) for peer in peers if getattr(peer, 'id', None)]
             if peer_ids:
-                links = (
-                    SubscriptionPeer.query
-                    .filter(SubscriptionPeer.peer_id.in_(peer_ids))
-                    .all()
-                )
+                from sqlalchemy.orm import joinedload, selectinload
+                links = []
+                # Bound IN clauses and eager-load the subscription usage graph. No
+                # per-customer lazy loads or per-peer queries for linked usage.
+                for offset in range(0, len(peer_ids), 500):
+                    links.extend(
+                        SubscriptionPeer.query.options(
+                            joinedload(SubscriptionPeer.subscription)
+                            .selectinload(Subscription.links)
+                            .joinedload(SubscriptionPeer.peer)
+                        )
+                        .filter(SubscriptionPeer.peer_id.in_(peer_ids[offset:offset + 500]))
+                        .all()
+                    )
                 subscription_cache = {}
                 for link in links:
                     sub = getattr(link, 'subscription', None)
@@ -1132,6 +1208,12 @@ def build_routes(*,
                 "Failed to resolve subscription context while listing peers"
             )
             subscription_context_by_peer = {}
+
+        try:
+            shortlinks = _shortlinks_for_peer_ids([peer.id for peer in peers])
+        except Exception:
+            current_app.logger.exception('Failed to load peer shortlinks in bulk')
+            shortlinks = None
 
         unavailable_runtime = set()
         transfer_map, handshake_map = _wg_runtime_snapshot(
@@ -1200,6 +1282,9 @@ def build_routes(*,
                     ),
                     allow_probe=False,
                 )
+                if lifecycle_state['status'] != 'online':
+                    connection.update(conn_status='offline', connection_status='offline',
+                                      conn_reason=lifecycle_state['reason'] or 'disabled')
 
                 rx_mib = str(
                     round(
@@ -1235,11 +1320,9 @@ def build_routes(*,
                 shortlink_url = ''
 
                 try:
-                    (
-                        shortlink_token,
-                        shortlink_url,
-                    ) = _shortlink_from_peer_id(
-                        peer.id
+                    shortlink_token, shortlink_url = (
+                        shortlinks.get(peer.id, (None, None)) if shortlinks is not None
+                        else _shortlink_from_peer_id(peer.id)
                     )
 
 
@@ -1251,6 +1334,9 @@ def build_routes(*,
 
                 output.append({
                     'id': peer.id,
+                    'public_key': peer.public_key,
+                    'iface_id': peer.iface_id,
+                    'node_id': getattr(interface, 'node_id', None),
 
                     'shortlink': shortlink_url or '',
                     'shortlink_token': shortlink_token or '',
@@ -1308,6 +1394,7 @@ def build_routes(*,
                             False,
                         ),
 
+                    'qos_down':peer.qos_down,'qos_up':peer.qos_up,
                     'data_limit': (
                         getattr(subscription, 'data_limit_value', None)
                         if subscription is not None
@@ -1437,14 +1524,23 @@ def build_routes(*,
                     getattr(peer, 'id', '?'),
                 )
 
-        return jsonify(
-            peers=output,
-        ), 200
+        if page_meta is not None:
+            if len(output) != len(peers):
+                return jsonify(error='peer_serialization_incomplete'), 503
+            return jsonify(peers=output, pagination=page_meta), 200
+        return jsonify(peers=output), 200
 
     @csrf.exempt
     @require_api_key_or_login
     def panel_peers_bulk():
         data = request.get_json(silent=True) or {}
+        from panel_core.security_foundation import validate_network
+        try:
+            from reseller_portal.qos import values as speed_values
+            speeds = speed_values(data)
+            validate_network(data)
+        except ValueError as exc:
+            return jsonify(ok=False, error='invalid_network_settings', detail=str(exc)), 400
 
         scope = (data.get('scope') or 'local').strip().lower()
         if scope not in ('local', 'node'):
@@ -1659,6 +1755,7 @@ def build_routes(*,
                         raise
 
                     peer = Peer(
+                    **speeds,
                         iface_id=iface.id,
                         awg_client_options=awg_options,
                         name=name,
@@ -1857,6 +1954,8 @@ def build_routes(*,
                 return jsonify(error="count is required"), 400
             return jsonify(error="Interface not found"), 404
 
+        if speeds and (iface.node_id or ':' in iface.name):
+            return jsonify(error='Speed limits require a local interface.'), 400
         iface_id = iface.id
         try:
             awg_options = encode_client_options(iface, data.get('awg_client_options'))
@@ -1936,6 +2035,7 @@ def build_routes(*,
                     created_ts = now_ts()
 
                     peer = Peer(
+                    **speeds,
                         iface_id=iface.id, name=name,
                         awg_client_options=awg_options,
                         public_key=pub, private_key=priv,
@@ -2514,6 +2614,13 @@ def build_routes(*,
     @require_api_key_or_login
     def api_edit(pid):
         data = request.get_json(silent=True) or {}
+        from panel_core.security_foundation import validate_network
+        try:
+            from reseller_portal.qos import values as speed_values
+            speeds = speed_values(data)
+            validate_network(data)
+        except ValueError as exc:
+            return jsonify(ok=False, error='invalid_network_settings', detail=str(exc)), 400
 
         if not isinstance(data, dict):
             return jsonify(
@@ -2524,6 +2631,9 @@ def build_routes(*,
             ), 400
 
         p = db.session.get(Peer, pid) or abort(404)
+        if speeds and (p.iface.node_id or ':' in p.iface.name):
+            return jsonify(ok=False,detail='Speed limits require a local interface.'),400
+        data.update(speeds)
         if 'awg_client_options' in data:
             try:
                 data['awg_client_options'] = encode_client_options(p.iface, data['awg_client_options'])
@@ -2531,6 +2641,7 @@ def build_routes(*,
                 return jsonify(error=str(exc), ok=False), 400
 
         original = {
+            'qos_down':p.qos_down, 'qos_up':p.qos_up,
             'name': p.name,
             'awg_client_options': getattr(p, 'awg_client_options', None),
             'address': p.address,
@@ -2754,6 +2865,7 @@ def build_routes(*,
             )
 
         supported_fields = (
+            'qos_down','qos_up',
             'awg_client_options',
             'name',
             'address',

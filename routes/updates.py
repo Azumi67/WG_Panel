@@ -1,3 +1,5 @@
+from auth import recent_admin_required
+
 def build_routes(*,
     BASE_DIR,
     Node,
@@ -259,14 +261,19 @@ def build_routes(*,
     def api_panel_update_status():
         if not getattr(current_user, "is_admin", False):
             abort(403)
-        return jsonify(
-            _norm_update_status(
-                BASE_DIR,
-                UPDATE_STATUS_FILE,
-            )
-        )
+        status = _norm_update_status(BASE_DIR, UPDATE_STATUS_FILE)
+        from scripts.major_upgrade import require_idle
+        try:
+            require_idle(BASE_DIR)
+            status['migration_blocked'] = False
+        except (RuntimeError, OSError, ValueError):
+            status['migration_blocked'] = True
+            if not _update_is_busy(status):
+                status['message'] = 'Major migration requires SSH recovery review before another update.'
+        return jsonify(status)
 
     @login_required
+    @recent_admin_required
     def api_panel_update_start():
         if not getattr(current_user, "is_admin", False):
             abort(403)
@@ -277,6 +284,9 @@ def build_routes(*,
         target = data.get('target','latest')
         if not isinstance(target,str) or not re.fullmatch(r'latest|v\d{1,9}\.\d{1,9}\.\d{1,9}',target):
             return jsonify(ok=False,error='invalid_signed_release_target'),400
+        major = data.get('mode') == 'major'
+        if data.get('mode', 'ordinary') not in ('ordinary', 'major') or (major and data.get('confirm') != 'MAJOR_POSTGRESQL_UPGRADE'):
+            return jsonify(ok=False,error='Explicit major PostgreSQL upgrade confirmation required'),400
         from scripts.signed_release import load_trust_key
         try:
             load_trust_key()
@@ -290,10 +300,11 @@ def build_routes(*,
                 status_file=UPDATE_STATUS_FILE,
                 scope="panel",
                 target=target,
+                major=major,
             )
             return jsonify(
                 ok=True,
-                message="Local panel update queued.",
+                message="Major PostgreSQL upgrade queued." if major else "Local panel update queued.",
                 status=status,
             ), 202
         except RuntimeError as exc:
@@ -313,6 +324,9 @@ def build_routes(*,
             for path in sorted(folder.iterdir(),key=lambda f:f.stat().st_mtime if f.is_file() else 0,reverse=True):
                 if len(files)>=100:break
                 if path.is_symlink() or not re.fullmatch(r'(?:panel|pre_manual)_\d{8}_\d{6}\.tar\.gz',path.name) or not path.is_file():continue
+                from scripts.major_upgrade import check_code_rollback
+                try: check_code_rollback(BASE_DIR,path)
+                except (RuntimeError,OSError,ValueError): continue
                 files.append(dict(name=path.name,size=path.stat().st_size,
                                   created_at=datetime.utcfromtimestamp(path.stat().st_mtime).isoformat()+'Z'))
         return jsonify(ok=True,items=files,warning='Code only. Database, instance data, WireGuard and secrets are unchanged. ORM/schema incompatibility blocks rollback.')
@@ -351,6 +365,7 @@ def build_routes(*,
             return jsonify(ok=False, error='Could not start snapshot'), 503
 
     @login_required
+    @recent_admin_required
     def api_panel_rollback_code():
         csrf.protect()
         if not getattr(current_user,'is_admin',False):abort(403)
@@ -365,6 +380,9 @@ def build_routes(*,
         candidate=folder/name
         if candidate.is_symlink() or not candidate.is_file() or candidate.resolve().parent != folder.resolve():
             return jsonify(ok=False,error='Snapshot unavailable'),404
+        from scripts.major_upgrade import check_code_rollback
+        try: check_code_rollback(BASE_DIR,candidate)
+        except (RuntimeError,OSError,ValueError) as exc: return jsonify(ok=False,error=str(exc)),409
         if _update_is_busy(_norm_update_status(BASE_DIR,UPDATE_STATUS_FILE)) or _update_lock_active(BASE_DIR):
             return jsonify(ok=False,error='An update or rollback is already running'),409
         helper=Path(BASE_DIR)/'scripts'/'panel_manual_rollback.py'
@@ -576,6 +594,7 @@ def build_routes(*,
         )
 
     @login_required
+    @recent_admin_required
     def api_node_update_start(nid):
         if not getattr(current_user, "is_admin", False):
             abort(403)

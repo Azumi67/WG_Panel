@@ -128,9 +128,9 @@ def build_routes(*,
         pub = (pub or '').strip()
 
         if not pub:
-            abort(404)
+            return jsonify(error='peer_not_found', detail='Peer not found or ambiguous. Refresh the peer list.'), 404
 
-        peer = (
+        matches = (
             db.session.query(Peer)
             .join(InterfaceConfig, Peer.iface_id == InterfaceConfig.id)
             .filter(Peer.public_key == pub)
@@ -138,13 +138,13 @@ def build_routes(*,
                 InterfaceConfig.name.like(f"n{nid}:%"),
                 InterfaceConfig.node_id == nid
             ))
-            .first()
+            .limit(2).all()
         )
 
-        if not peer:
-            abort(404)
+        if len(matches) != 1:
+            return jsonify(error='peer_not_found', detail='Peer not found or ambiguous. Refresh the peer list.'), 404
 
-        return _shortlink_response_for_peer(peer)
+        return _shortlink_response_for_peer(matches[0])
 
     @require_api_key_or_login
     def node_peer_logs(nid, pub):
@@ -1343,6 +1343,9 @@ def build_routes(*,
                 r = runtime.get((interface_name,p.public_key))
                 rs = ((r or {}).get('conn_status') or (r or {}).get('connection_status') or (r or {}).get('status') or '').strip()
 
+                # Keep exact telemetry separate from approximated legacy MiB.
+                from panel_core.node_counters import browser_transfer_sample
+                runtime_counters = None
                 if r:
                     from panel_core.node_counters import transfer_bytes
                     try:
@@ -1352,6 +1355,7 @@ def build_routes(*,
                         live_total=int(getattr(p,'bytes_offset',0) or 0)
                         used_live=int(getattr(p,'used_bytes_total',0) or 0)
                     else:
+                        runtime_counters = (rx_bytes, tx_bytes)
                         rx_mib,tx_mib=rx_bytes/1048576,tx_bytes/1048576
                         live_total=rx_bytes+tx_bytes
                         if remote_awg:
@@ -1412,15 +1416,18 @@ def build_routes(*,
                 else:
                     status = rs or (p.status or 'offline')
 
+                from panel_core.runtime_counters import inventory_connection
+                connection, connection_reason = inventory_connection(r, enabled=p.status == 'online')
                 out.append({
                     'id': p.id,
                     'node_id': nid,
+                    'iface_id': p.iface_id,
                     'panel_status': p.status,
-                    'conn_status': rs if rs in ('online', 'offline') else 'offline',
-                    'connection_status': rs if rs in ('online', 'offline') else 'offline',
+                    'conn_status': connection,
+                    'connection_status': connection,
                     'latest_handshake': (r or {}).get('latest_handshake'),
                     'latest_handshake_age': (r or {}).get('latest_handshake_age'),
-                    'conn_reason': (r or {}).get('conn_reason') or 'none',
+                    'conn_reason': connection_reason,
                     'iface': iface_disp,
                     'iface_raw': iface_raw,
                     'name': p.name,
@@ -1455,6 +1462,7 @@ def build_routes(*,
                     'used_bytes_db': int(p.used_bytes_total or 0) if remote_awg else used_live,
                     'rx': str(rx_mib),
                     'tx': str(tx_mib),
+                    **browser_transfer_sample(r, runtime_counters),
                     'phone_number': getattr(p, 'phone_number', '') or '',
                     'telegram_id': getattr(p, 'telegram_id', '') or '',
                     'public_key': p.public_key,

@@ -1,5 +1,8 @@
+from panel_core.field_encryption import find_token
+from panel_core.subscription_network import subscription_network_details
 from panel_core.config_download import config_filename
-from panel_core.awg_runtime import catalog_parameters, is_customer_awg, register_local
+from panel_core.runtime_sample_cache import RuntimeSampleCache
+from panel_core.awg_runtime import catalog_parameters, client_option_values, encode_client_options, is_customer_awg, register_local
 
 def build_routes(*,
     AddressAllocationError,
@@ -73,6 +76,8 @@ def build_routes(*,
     send_file,
     time,
     zipfile,
+    _effective_client_endpoint=None,
+    _effective_dns=None,
 ):
 
     @login_required
@@ -541,6 +546,10 @@ def build_routes(*,
             linked = SubscriptionPeer.query.filter_by(peer_id=p.id).first()
             inbounds.append({
                 'peer_id': p.id,
+                'protocol': 'amneziawg' if is_customer_awg(iface) else 'wireguard',
+                'awg_client_options': client_option_values(p),
+                'mtu': p.mtu or getattr(iface, 'mtu', None),
+                'persistent_keepalive': p.persistent_keepalive,
                 'scope': 'node' if node_id is not None or raw.startswith('n') and ':' in raw else 'local',
                 'node_id': node_id,
                 'node_name': (getattr(iface.node, 'name', '') if getattr(iface, 'node', None) else ''),
@@ -560,30 +569,72 @@ def build_routes(*,
             })
         return jsonify(inbounds=inbounds)
 
+    inventory_runtime_cache = RuntimeSampleCache(_subscription_list_runtime)
+
     @require_api_key_or_login
     def api_subscriptions():
         if request.method == 'GET':
             from sqlalchemy.orm import selectinload
-            rows = Subscription.query.options(selectinload(Subscription.links).joinedload(SubscriptionPeer.peer).joinedload(Peer.iface)).order_by(Subscription.created_at.desc()).all()
+            from panel_core.inventory_paging import parse_page, page_query, admin_inventory_query
+            try:
+                paging = parse_page(request.args)
+            except ValueError as exc:
+                return jsonify(error='invalid_pagination', detail=str(exc)), 400
+            query = Subscription.query.options(selectinload(Subscription.links).joinedload(SubscriptionPeer.peer).joinedload(Peer.iface).joinedload(InterfaceConfig.node))
+            order = (Subscription.created_at.desc(), Subscription.id.desc())
+            page_meta = None
+            query = admin_inventory_query(query, Subscription.id, 'subscriptions')
+            if paging is None:
+                rows = query.order_by(*order).all()
+            else:
+                rows, page_meta = page_query(query, paging,
+                    columns=(Subscription.name, Subscription.note, Subscription.phone_number, Subscription.telegram_id),
+                    order=order)
 
             runtime = {}
-            stamp = time.monotonic()
             for sub in rows:
                 for link in sub.links:
                     peer = link.peer
                     if peer is None or peer.id in runtime:continue
                     key = (peer.id, peer.public_key, peer.iface_id)
-                    entry = _subscription_list_runtime.get(key)
-                    if entry and stamp-entry[0] < 5:
-                        runtime[peer.id] = entry[1]
-                    else:
-                        runtime[peer.id] = _subscription_peer_runtime(peer)
-                        if len(_subscription_list_runtime)>4096:_subscription_list_runtime.clear()
-                        _subscription_list_runtime[key] = (time.monotonic(),runtime[peer.id])
-            return jsonify(subscriptions=[_subscription_row(sub,read_only=True,cached_runtime=runtime) for sub in rows])
+                    sample = inventory_runtime_cache.get(key)
+                    if sample is None:
+                        started = time.monotonic()
+                        sample = _subscription_peer_runtime(peer)
+                        inventory_runtime_cache.put(key, sample, sampled_at=started)
+                    runtime[peer.id] = sample
+            payload = {'subscriptions': [_subscription_row(sub,read_only=True,cached_runtime=runtime) for sub in rows]}
+            if page_meta is not None:
+                payload['pagination'] = page_meta
+            return jsonify(payload)
         data = request.get_json(silent=True) or {}
+        from panel_core.security_foundation import validate_network
+        try:
+            from reseller_portal.qos import values as speed_values
+            speeds = speed_values(data)
+            if speeds:
+                from reseller_portal.qos import customer_available
+                targets = data.get('targets')
+                if not isinstance(targets,list) or not targets:
+                    raise ValueError('Choose local subscription connections for speed limits.')
+                interfaces=[]
+                for target in targets:
+                    if not isinstance(target,dict) or str(target.get('scope') or 'local').lower()!='local':
+                        raise ValueError('Speed limits require local subscription connections.')
+                    if target.get('peer_id'):
+                        candidate=db.session.get(Peer, int(target['peer_id']))
+                        iface=candidate.iface if candidate else None
+                    else:
+                        iface=db.session.get(InterfaceConfig,int(target['iface_id'])) if target.get('iface_id') else InterfaceConfig.query.filter_by(name=target.get('iface')).first()
+                    interfaces.append(iface)
+                if not customer_available(None,interfaces):
+                    raise ValueError('Speed limits require local subscription connections.')
+            validate_network(data)
+        except (ValueError,TypeError) as exc:
+            return jsonify(ok=False, error='invalid_network_settings', detail=str(exc)), 400
         created_ts = now_ts()
         sub = Subscription(
+            **speeds,
             name=(data.get('name')or 'Subscription').strip(),
 
             token=_token(),
@@ -658,14 +709,29 @@ def build_routes(*,
     @require_api_key_or_login
     def api_subscription_get(sid):
         sub = db.session.get(Subscription, sid) or abort(404)
+        if request.args.get('network_details') == '1':
+            if _effective_client_endpoint is None or _effective_dns is None:
+                return jsonify(error='network_details_unavailable'), 503
+            return jsonify(network_details=subscription_network_details(sub, _effective_client_endpoint, _effective_dns))
         return jsonify(subscription=_subscription_row(sub))
 
     @require_api_key_or_login
     def api_subscription_update(sid):
         sub = db.session.get(Subscription, sid) or abort(404)
         data = request.get_json(silent=True) or {}
+        from panel_core.security_foundation import validate_network
         try:
-            _update_subscription_payload(sub, data, reset_timer=_sub_bool(data.get('reset_timer')))
+            from reseller_portal.qos import values as speed_values
+            speeds = speed_values(data)
+            validate_network(data)
+        except ValueError as exc:
+            return jsonify(ok=False, error='invalid_network_settings', detail=str(exc)), 400
+        try:
+            if speeds and any(not link.peer or not link.peer.iface or link.peer.iface.node_id or ':' in link.peer.iface.name for link in sub.links):
+                return jsonify(ok=False,detail='Speed limits require local subscription connections.'),400
+            for key,value in speeds.items():setattr(sub,key,value)
+            if set(data)-set(speeds):
+                _update_subscription_payload(sub, data, reset_timer=_sub_bool(data.get('reset_timer')))
             db.session.commit()
             return jsonify(ok=True, subscription=_subscription_row(sub))
         except Exception as e:
@@ -677,6 +743,11 @@ def build_routes(*,
     def api_subscription_add_inbounds(sid):
         sub = db.session.get(Subscription, sid) or abort(404)
         data = request.get_json(silent=True) or {}
+        from panel_core.security_foundation import validate_network
+        try:
+            validate_network(data)
+        except ValueError as exc:
+            return jsonify(ok=False, error='invalid_network_settings', detail=str(exc)), 400
         targets = data.get('targets') or []
         compensation = PeerCreateCompensation()
         try:
@@ -727,7 +798,18 @@ def build_routes(*,
     def api_subscription_patch_inbound(sid, link_id):
         link = SubscriptionPeer.query.filter_by(id=link_id, subscription_id=sid).first() or abort(404)
         data = request.get_json(silent=True) or {}
-        link.location_label = (data.get('location_label') or '').strip()
+        if not isinstance(data, dict):
+            return jsonify(error='Invalid configuration settings.'), 400
+        if 'awg_client_options' in data:
+            peer = link.peer
+            if not peer or not is_customer_awg(peer.iface):
+                return jsonify(error='Choose an AmneziaWG configuration.'), 400
+            try:
+                peer.awg_client_options = encode_client_options(peer.iface, data['awg_client_options'])
+            except (OSError, RuntimeError, ValueError) as exc:
+                return jsonify(error=str(exc)), 400
+        if 'location_label' in data:
+            link.location_label = (data.get('location_label') or '').strip()
         db.session.commit()
         return jsonify(ok=True, subscription=_subscription_row(link.subscription))
 
@@ -1187,20 +1269,25 @@ def build_routes(*,
 
     @require_api_key_or_login
     def api_subscription_shortlink(sid):
-        sub = db.session.get(Subscription, sid) or abort(404)
-        return jsonify(url=_sub_public_url(sub), config_url=_sub_config_url(sub), token=sub.token)
+        from panel_core.subscription_links import ensure_subscription_token
+        try:
+            sub = ensure_subscription_token(db.session, Subscription, sid)
+            if sub is None:
+                db.session.rollback()
+                return jsonify(error='subscription_not_found', detail='Subscription not found. Refresh the client list.'), 404
+            response = jsonify(url=_sub_public_url(sub), config_url=_sub_config_url(sub), token=sub.token)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except Exception as exc:
+            db.session.rollback()
+            current_app.logger.warning('Subscription link retrieval failed for subscription %s (%s)', sid, type(exc).__name__)
+            return jsonify(error='subscription_link_unavailable', detail='Customer link could not be restored. Refresh and retry.'), 503
+
 
     def subscription_public_page(
         token,
     ):
-        sub = (
-            Subscription.query
-            .filter_by(
-                token=token
-            )
-            .first()
-            or abort(404)
-        )
+        sub = find_token(Subscription, token) or abort(404)
 
         cfg = (
             _subscription_settings_public(
@@ -1340,11 +1427,11 @@ def build_routes(*,
         )
 
     def subscription_public_api(token):
-        sub = Subscription.query.filter_by(token=token).first() or abort(404)
+        sub = find_token(Subscription, token) or abort(404)
         return jsonify(subscription=_subscription_public_payload(sub))
 
     def subscription_public_config(token):
-        sub = Subscription.query.filter_by(token=token).first() or abort(404)
+        sub = find_token(Subscription, token) or abort(404)
 
         revoked = _subscription_access_or_403(sub)
         if revoked:
@@ -1477,9 +1564,7 @@ def build_routes(*,
         link_id,
     ):
         sub = (
-            Subscription.query
-            .filter_by(token=token)
-            .first()
+            find_token(Subscription, token)
             or abort(404)
         )
 
@@ -1535,7 +1620,7 @@ def build_routes(*,
         return response
 
     def subscription_public_inbound_qr(token, link_id):
-        sub = Subscription.query.filter_by(token=token).first() or abort(404)
+        sub = find_token(Subscription, token) or abort(404)
 
         revoked = _subscription_access_or_403(sub)
         if revoked:
@@ -1553,7 +1638,7 @@ def build_routes(*,
         return send_file(bio, mimetype='image/png')
 
     def subscription_public_inbound_geo(token, link_id):
-        sub = Subscription.query.filter_by(token=token).first() or abort(404)
+        sub = find_token(Subscription, token) or abort(404)
         revoked = _subscription_access_or_403(sub)
         if revoked:
             return revoked
