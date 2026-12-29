@@ -24,9 +24,23 @@ def transfer_bytes(row):
         raise ValueError('Invalid legacy node transfer sample.') from None
 
 
+def browser_transfer_sample(row, counters=None):
+    """Report exact chart counters only when a validated live sample exists.
+
+    Older agents can still supply MiB for existing display/accounting; do not
+    advertise rounded values as exact byte telemetry. The caller passes the
+    already-validated transfer_bytes result, or None for invalid/missing data.
+    """
+    available = isinstance(row, dict) and counters is not None and row.get('runtime_sample_available') is not False
+    exact = available and 'rx_bytes' in row and 'tx_bytes' in row
+    return {'rx_bytes': counters[0] if exact else None,
+            'tx_bytes': counters[1] if exact else None,
+            'runtime_sample_available': available}
+
+
 def normalize_node_sample(live, offset):
-    # Older node agents rounded each direction to 0.01 MiB. A new exact sample
-    # may therefore be slightly lower without a genuine interface restart.
+    
+    
     if 0 < live < offset and offset-live <= 10488:
         return offset
     return live

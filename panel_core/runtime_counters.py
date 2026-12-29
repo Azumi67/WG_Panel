@@ -63,3 +63,26 @@ def parse_wg_dump(output):
         transfers[fields[0]] = (rx, tx)
         handshakes[fields[0]] = hs
     return transfers, handshakes
+
+
+def inventory_connection(row, enabled=True, now=None, window=None):
+    """Return an inventory connection state from fresh handshake evidence only."""
+    import time
+    if not enabled:
+        return 'offline', 'disabled'
+    row = row or {}
+    try:
+        stamp = int(row.get('latest_handshake') or 0)
+        age = row.get('latest_handshake_age')
+        if stamp > 0:
+            
+            age = int(age) if age is not None else int(time.time() if now is None else now) - stamp
+        elif age is not None and 'latest_handshake' not in row:
+            age = int(age)
+        else:
+            return 'offline', 'no_handshake'
+        if 0 <= age <= handshake_window(window):
+            return 'online', 'handshake'
+        return 'offline', 'stale_handshake'
+    except (TypeError, ValueError, OverflowError):
+        return 'offline', 'runtime_unavailable'

@@ -10,14 +10,15 @@ def install_asset_revisions(app):
     for endpoint,folder in roots.items():
         root=Path(folder)
         for path in root.rglob('*'):
-            if path.is_file() and path.suffix in {'.css','.js'}:
+            if path.is_file() and path.suffix in {'.css','.js','.svg','.png','.webp','.jpg','.jpeg','.woff','.woff2','.json'}:
                 revisions[(endpoint,path.relative_to(root).as_posix())]=hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
     @app.url_defaults
     def asset_revision(endpoint,values):
         revision=revisions.get((endpoint,values.get('filename')))
         if revision:
-            values.pop('v',None)
+            for key in ('v','ui','ver','version','cache','cache_bust','commerce'):
+                values.pop(key,None)
             values['rev']=revision
 
     def cache_revision(response):

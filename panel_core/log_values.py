@@ -49,4 +49,5 @@ def _app_log_line(s: str):
             msg = s
     if ts:
         ts = _app_log_timestamp_utc(ts)
-    return {'ts': ts, 'level': level.lower(), 'msg': msg}
+    from panel_core.log_redaction import redact
+    return {'ts': ts, 'level': level.lower(), 'msg': redact(msg)}

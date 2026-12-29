@@ -13,6 +13,14 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from panel_core.backup_integrity import CHUNK, MAX_TOTAL
 
 PASSWORD_FILE = Path('/etc/wgpanel/backup-password')
+
+
+def password_file():
+    
+    
+    if os.environ.get('WG_CONTAINER_ROLE') in ('panel', 'reseller-worker', 'bot'):
+        return Path('/app/instance/backup-password')
+    return PASSWORD_FILE
 MEMBER = 'wgpanel-encrypted-v1.bin'
 MAGIC = b'WGPBACK1'
 HEADER_SIZE = len(MAGIC) + 16 + 12
@@ -25,22 +33,17 @@ class BackupEncryptionError(ValueError):
 
 
 def configured_password(path=None):
-    path = Path(path or PASSWORD_FILE)
+    from panel_core.backup_storage import open_file
+    path = Path(path or password_file())
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with open_file(path, private=True, limit=1026) as source:
+            password = source.read(1027).rstrip(b'\r\n')
     except FileNotFoundError:
-        if os.environ.get("WG_BACKUP_ENCRYPTION_REQUIRED") == "1":
+        if os.environ.get("WG_BACKUP_ENCRYPTION_REQUIRED") == "1" or os.environ.get("WG_FIELD_ENCRYPTION_KEY"):
             raise BackupEncryptionError("Required backup password file is missing.") from None
         return None
-    except OSError as exc:
-        raise BackupEncryptionError('Backup password file is unavailable.') from exc
-    with os.fdopen(fd, 'rb') as source:
-        info = os.fstat(source.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid not in (0, os.geteuid()):
-            raise BackupEncryptionError('Backup password file must be private and owned by root or the service user.')
-        if info.st_size > 1026:
-            raise BackupEncryptionError("Backup password file exceeds the size limit.")
-        password = source.read(1027).rstrip(b'\r\n')
+    except (OSError, ValueError) as exc:
+        raise BackupEncryptionError('Backup password file or its parent directory is unsafe or unavailable.') from exc
     return validate_password(password)
 
 
@@ -51,40 +54,16 @@ def validate_password(password):
 
 
 def initialize_password(password, path=None):
+    from panel_core.backup_storage import atomic_write
     password = validate_password(password)
     if b'\r' in password or b'\n' in password or b'\x00' in password:
         raise BackupEncryptionError('Backup passwords cannot contain line breaks or NUL characters.')
-    path = Path(path or PASSWORD_FILE)
     try:
-        path.parent.mkdir(mode=0o700, exist_ok=True)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    except OSError as exc:
-        raise BackupEncryptionError('The service cannot write the backup password directory. Ask the server administrator to configure it.') from exc
-    temporary = '.backup-password-' + os.urandom(16).hex()
-    created = False
-    try:
-        info = os.fstat(directory)
-        if info.st_uid not in (0, os.geteuid()) or info.st_mode & 0o022:
-            raise BackupEncryptionError('The backup password directory must be protected from other writers.')
-        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
-        created = True
-        with os.fdopen(fd, 'wb') as target:
-            os.fchmod(target.fileno(), 0o600)
-            target.write(password)
-            target.flush()
-            os.fsync(target.fileno())
-        os.link(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
-        os.fsync(directory)
+        atomic_write(Path(path or password_file()), io.BytesIO(password+b'\n'), limit=1026, exclusive=True)
     except FileExistsError:
         raise BackupEncryptionError('A backup password already exists. It will not be overwritten.') from None
-    except OSError as exc:
-        raise BackupEncryptionError('Could not securely initialize the backup password. Check server permissions and current encryption status.') from exc
-    finally:
-        try:
-            if created:
-                os.unlink(temporary, dir_fd=directory)
-        finally:
-            os.close(directory)
+    except (OSError, ValueError) as exc:
+        raise BackupEncryptionError('Could not securely initialize the backup password. Check server permissions.') from exc
 
 
 def _key(password, salt):
@@ -182,20 +161,24 @@ def _decrypt(archive, info, target, password):
 
 @contextmanager
 def opened_backup(path, password_loader=configured_password):
-    with zipfile.ZipFile(path) as archive:
-        info = _envelope_member(archive)
-        if info is None:
-            yield Path(path)
-            return
-        with tempfile.TemporaryDirectory(prefix='wg-backup-') as directory:
-            plain = Path(directory) / 'authenticated.zip'
-            with plain.open('xb') as target:
-                os.fchmod(target.fileno(), 0o600)
-                _decrypt(archive, info, target, password_loader())
-            if not zipfile.is_zipfile(plain):
-                raise BackupEncryptionError('Authenticated payload is not a ZIP backup.')
-            yield plain
-
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, 'rb') as source:
+        st = os.fstat(source.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > MAX_TOTAL:
+            raise BackupEncryptionError('Invalid backup file type or size.')
+        with zipfile.ZipFile(source) as archive:
+            info = _envelope_member(archive)
+            if info is None:
+                yield Path(path)
+                return
+            with tempfile.TemporaryDirectory(prefix='wg-backup-') as directory:
+                plain = Path(directory) / 'authenticated.zip'
+                with plain.open('xb') as target:
+                    os.fchmod(target.fileno(), 0o600)
+                    _decrypt(archive, info, target, password_loader())
+                if not zipfile.is_zipfile(plain):
+                    raise BackupEncryptionError('Authenticated payload is not a ZIP backup.')
+                yield plain
 
 def unwrap_upload(path):
     path = Path(path)
@@ -211,6 +194,11 @@ def unwrap_upload(path):
                 target.flush()
                 os.fsync(target.fileno())
                 os.replace(staging, path)
+                directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
             finally:
                 staging.unlink(missing_ok=True)
         return True

@@ -4,7 +4,6 @@ import json
 import os
 import re
 import stat
-import tempfile
 import zipfile
 import zlib
 from pathlib import Path
@@ -20,22 +19,25 @@ def _members(archive):
     infos = archive.infolist()
     if not infos or len(infos) > MAX_ENTRIES:
         raise ValueError('Invalid backup entry count.')
-    seen = set()
+    seen = {}
     total = 0
     for info in infos:
         name = info.filename
         if (not name or '\\' in name or ':' in name or name.startswith('/') or
                 any(part in ('', '.', '..') for part in name.rstrip('/').split('/')) or
-                any(ord(c) < 32 for c in name) or name != info.orig_filename):
+                any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in name) or name != info.orig_filename):
             raise ValueError('Unsafe backup entry path.')
         folded = name.rstrip('/').casefold()
         if folded in seen:
             raise ValueError('Duplicate backup entry.')
-        seen.add(folded)
+        seen[folded] = info.is_dir()
         mode = stat.S_IFMT(info.external_attr >> 16)
-        if mode not in (0, stat.S_IFREG, stat.S_IFDIR) or info.flag_bits & 1:
+        if (mode not in (0, stat.S_IFDIR if info.is_dir() else stat.S_IFREG) or info.flag_bits & 1
+                or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
             raise ValueError('Unsupported backup entry type.')
         if info.is_dir():
+            if info.file_size:
+                raise ValueError('Invalid backup directory entry.')
             continue
         if name.startswith(('db/', 'instance/', 'wg/')) and name.count('/') != 1:
             raise ValueError('Unexpected nested backup entry.')
@@ -43,6 +45,10 @@ def _members(archive):
         if total > MAX_TOTAL or info.file_size > (MAX_TOTAL if name.startswith('db/') else MAX_SMALL):
             raise ValueError('Backup exceeds inspection size limits.')
         yield info
+    for name in seen:
+        parts = name.split('/')
+        if any(seen.get('/'.join(parts[:i])) is False for i in range(1, len(parts))):
+            raise ValueError('Backup file conflicts with a directory.')
 
 
 def _digest(archive, info):
@@ -66,7 +72,30 @@ def add_integrity(archive):
     entries = {i.filename: _digest(archive, i) for i in _members(archive)}
     if MANIFEST in entries:
         raise ValueError('Backup already has an integrity manifest.')
-    archive.writestr(MANIFEST, json.dumps({'version': 1, 'entries': entries}, separators=(',', ':')))
+    manifest = json.dumps({'version': 1, 'entries': entries}, separators=(',', ':')).encode()
+    if (len(archive.infolist()) >= MAX_ENTRIES or len(manifest) > MAX_SMALL
+            or sum(item['size'] for item in entries.values()) + len(manifest) > MAX_TOTAL):
+        raise ValueError('Backup exceeds inspection size limits including integrity manifest.')
+    archive.writestr(MANIFEST, manifest)
+
+
+def strict_json(source):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError('Duplicate backup JSON key.')
+            result[key] = value
+        return result
+    def invalid(_value):
+        raise ValueError('Invalid backup JSON number.')
+    def finite_float(value):
+        import math
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('Invalid backup JSON number.')
+        return number
+    return json.load(source, object_pairs_hook=pairs, parse_constant=invalid, parse_float=finite_float)
 
 
 def verify_archive(archive):
@@ -74,15 +103,16 @@ def verify_archive(archive):
         entries = {i.filename: _digest(archive, i) for i in _members(archive) if i.filename != MANIFEST}
         if MANIFEST not in archive.namelist():
             return 'legacy-crc-checked'
-        manifest = json.loads(archive.read(MANIFEST))
-        if not isinstance(manifest, dict) or manifest.get('version') != 1 or not isinstance(manifest.get('entries'), dict):
+        with archive.open(MANIFEST) as source:
+            manifest = strict_json(source)
+        if not isinstance(manifest, dict) or type(manifest.get('version')) is not int or manifest.get('version') != 1 or not isinstance(manifest.get('entries'), dict):
             raise ValueError('Invalid backup integrity manifest.')
         expected = manifest['entries']
         if set(expected) != set(entries):
             raise ValueError('Backup integrity manifest does not match archive contents.')
         for name, actual in entries.items():
             item = expected[name]
-            if (not isinstance(item, dict) or item.get('size') != actual['size'] or
+            if (not isinstance(item, dict) or type(item.get('size')) is not int or item.get('size') != actual['size'] or
                     not isinstance(item.get('sha256'), str) or
                     not re.fullmatch(r'[0-9a-f]{64}', item['sha256']) or
                     not hmac.compare_digest(item['sha256'], actual['sha256'])):
@@ -93,31 +123,19 @@ def verify_archive(archive):
 
 
 def destination(root, tail):
-    root = Path(root).resolve()
-    if not tail or Path(tail).name != tail or tail in ('.', '..') or '\\' in tail:
+    from panel_core.backup_storage import check_destination
+    root = Path(root)
+    if (not tail or Path(tail).name != tail or tail in ('.', '..') or '\\' in tail
+            or ':' in tail or any(ord(c) < 32 or ord(c) == 127 for c in tail)):
         raise ValueError('Unsafe restore destination.')
     dest = root / tail
-    if dest.is_symlink() or (dest.exists() and not dest.is_file()):
-        raise ValueError('Unsafe existing restore destination.')
+    
+    if root.exists() or root.is_symlink():
+        check_destination(dest)
     return dest
 
 
-def atomic_write(dest, source):
-    dest = Path(dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix='.restore-', dir=dest.parent)
-    try:
-        with os.fdopen(fd, 'wb') as out:
-            while True:
-                data = source.read(CHUNK)
-                if not data:
-                    break
-                out.write(data)
-            out.flush()
-            os.fsync(out.fileno())
-        os.replace(tmp, dest)
-    finally:
-        Path(tmp).unlink(missing_ok=True)
+from panel_core.backup_storage import atomic_write
 
 
 def validate_restore_files(archive):
@@ -135,11 +153,12 @@ def validate_restore_files(archive):
                 raise ValueError('Unsupported instance restore file.')
             with archive.open(info) as source:
                 if name.endswith('.json'):
-                    json.load(source)
+                    strict_json(source)
                 else:
                     for line in source:
                         if line.strip():
-                            json.loads(line)
+                            import io
+                            strict_json(io.BytesIO(line))
 
 
 def validate_sqlite(path):

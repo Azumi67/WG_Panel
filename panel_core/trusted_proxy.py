@@ -25,7 +25,8 @@ def networks_from_env(value=None):
 
 def _ip(value):
     try:
-        return ipaddress.ip_address(value)
+        address = ipaddress.ip_address(value)
+        return None if getattr(address, "scope_id", None) else address
     except (ValueError, TypeError):
         return None
 
@@ -38,13 +39,26 @@ class TrustedProxy:
         self.networks = networks_from_env() if networks is None else tuple(networks)
 
     def trusted(self, address):
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
         return address is not None and any(address in n for n in self.networks)
 
     def __call__(self, environ, start_response):
+        from panel_core.web_security import authority
+        try:
+            
+            if environ.get('HTTP_HOST'):
+                authority(environ['HTTP_HOST'])
+        except ValueError:
+            start_response('400 Bad Request', [('Content-Type','text/plain; charset=utf-8'),
+                                               ('Cache-Control','no-store')])
+            return [b'Invalid request host']
         original = environ.get('REMOTE_ADDR')
         environ['werkzeug.proxy_fix.orig'] = {'REMOTE_ADDR': original,
-                                              'wsgi.url_scheme': environ.get('wsgi.url_scheme')}
+                                              'wsgi.url_scheme': environ.get('wsgi.url_scheme'),
+                                              'forwarded': any(environ.get(name) for name in _FORWARD_HEADERS)}
         direct = _ip(original)
+        environ['werkzeug.proxy_fix.orig']['trusted_transport'] = self.trusted(direct)
         if self.trusted(direct):
             raw = environ.get('HTTP_X_FORWARDED_FOR', '')
 
@@ -67,6 +81,6 @@ class TrustedProxy:
 def safe_path(path):
 
     for prefix in ('/api/u/', '/u/', '/s/', '/r/'):
-        if path.startswith(prefix):
+        if path.lower().startswith(prefix):
             return prefix + '[redacted]'
     return path

@@ -9,6 +9,16 @@ def _traffic_clean_iface(value):
         raise ValueError("Invalid WireGuard interface name.")
     return value
 
+def _traffic_runtime_iface(value, location, node_id=None):
+    """Controller mirror names include n<ID>:; the kernel device does not."""
+    name = str(value or "").strip()
+    if location == "node" and node_id:
+        prefix = f"n{int(node_id)}:"
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    return _traffic_clean_iface(name)
+
+
 def _traffic_host_addresses(value):
     out = []
     for raw in re.split(r"[\s,]+", str(value or "").strip()):

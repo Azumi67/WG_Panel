@@ -25,9 +25,10 @@ def is_awg_path(name, path):
 
 def private_bytes(path):
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077 or info.st_size > MAX_SMALL:
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or info.st_mode & 0o7077 or info.st_size > MAX_SMALL:
         raise ValueError('Unsafe AWG backup file.')
-    return path.read_bytes()
+    from agent.network_security import read_private
+    return read_private(path, limit=MAX_SMALL)
 
 
 def key_valid(value):
@@ -38,7 +39,7 @@ def key_valid(value):
 
 
 def parse_conf(raw, record, key, *, panel):
-    # Validate exact generated interface fields, but tolerate their ordering and comments.
+    
     expected_runtime, expected_panel = awg.managed_configs(record, key)
     def sections(text):
         items = []
@@ -58,7 +59,7 @@ def parse_conf(raw, record, key, *, panel):
     actual = sections(raw.decode('utf-8'))
     expected = sections(expected_panel if panel else expected_runtime)[0][1]
     header = actual[0][1]
-    # Older panel.conf files may lack generated hooks. They are regenerated on recovery.
+    
     if panel and 'PostUp' not in header and 'PostDown' not in header:
         expected = {k:v for k,v in expected.items() if k not in ('PostUp','PostDown')}
     if header != expected:
@@ -116,7 +117,7 @@ def collect(archive, allocation_dir=None):
         raise RuntimeError('Interrupted AWG reconstruction requires administrator review.')
     from panel_core.awg_runtime import catalog_lock, runtime_lock
     from panel_core.interface_lock import interface_lock
-    # Match the interface mutation lock ordering: allocation -> catalog -> runtime.
+    
     initial = awg.records()
     with ExitStack() as locks:
         for name in sorted(r['name'] for r in initial if r.get('managed')):
@@ -224,7 +225,7 @@ def plan(job, archive, interfaces, peers, old_interfaces, old_peers):
             if set(config) != set(records) or any(ips != records[k][0] for k,(ips,_) in config.items()):
                 raise RuntimeError('AWG peer keys or addresses do not match the database.')
         check(all_peers,peers[name]); check(old_all,old_peers[name])
-        # Refuse inconsistent saved state rather than silently enable or disable customers.
+        
         allowed = {k for k,(_,status) in peers[name].items() if status not in ('offline','blocked')}
         if set(enabled) != allowed:
             raise RuntimeError('AWG enabled peer state differs from the restored database.')
@@ -263,7 +264,7 @@ def apply(plan, rollback=False):
         raise RuntimeError('AWG network rollback requires administrator review.')
 
 
-def validate_database_snapshot(archive, execute):
+def validate_database_snapshot(archive, execute, environ=None):
     """Check the AWG files against exactly the DB snapshot being archived."""
     rows = inspect(archive)
     interfaces = {r[0]:tuple(r[1:]) for r in execute('SELECT name,path,address,listen_port,private_key FROM interface_config WHERE node_id IS NULL') if is_awg_path(r[0],r[1])}
@@ -283,6 +284,8 @@ def validate_database_snapshot(archive, execute):
         files = {f:archive.read(f'awg/{name}/{f}') for f in FILES}
         rec,key,all_peers,enabled = validate_record(name,files)
         _,address,port,private = interfaces[name]
+        from panel_core.field_encryption import unseal, configured_key
+        private = unseal(private, 'interface_config', configured_key(environ))
         if (rec['address'],rec['port'],key) != (address,port,private):
             raise ValueError('AWG interface identity differs from the database snapshot.')
         if set(all_peers) != set(peers[name]) or any(ips != peers[name][k][0] for k,(ips,_) in all_peers.items()):
