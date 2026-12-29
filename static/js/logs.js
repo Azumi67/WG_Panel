@@ -74,7 +74,7 @@ function humanIso(iso) {
 
 
   function persistState(){
-  sessionStorage.setItem('logs-ui', JSON.stringify({
+  try { sessionStorage.setItem('logs-ui', JSON.stringify({
     pane: state.pane,
     source: state.source,
     ifaceId: state.ifaceId,
@@ -83,7 +83,7 @@ function humanIso(iso) {
     ifaceScope: state.ifaceScope,
     nodeId: state.nodeId,
     auto: state.auto
-  }));
+  })); } catch (_) {}
 }
 
 const escapeHtml = s => String(s).replace(/[&<>"']/g,c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -608,9 +608,9 @@ function renderizeRows(rows){
 
     const lvl = x.kind || x.level || parseLevel(rawMsg) || (x.action ? 'action' : 'info');
     const levelKey = String(lvl || 'info').toLowerCase();
-    const summary = state.friendly ? humanSummary(x, state.source, rawMsg) : {main: rawMsg || '—', sub:''};
-    const main = panelTimeText(summary.main || '—');
-    const sub = panelTimeText(summary.sub || '');
+    const summary = state.friendly ? humanSummary(x, state.source, rawMsg) : {main: redactSecrets(rawMsg) || '—', sub:''};
+    const main = redactSecrets(panelTimeText(summary.main || '—'));
+    const sub = redactSecrets(panelTimeText(summary.sub || ''));
     const rawTitle = escapeHtml(redactSecrets(rawMsg).replace(/\s+/g,' ').trim());
 
     return `<article class="log-event" data-level="${escapeHtml(levelKey)}" title="${rawTitle}">
@@ -621,18 +621,21 @@ function renderizeRows(rows){
       </div>
       <div class="log-event__source"><span>${escapeHtml(state.source==='app' ? (SERVICE_NAMES[x.source] || srcCfg.label) : srcCfg.label)}</span>${levelBadge(lvl)}</div>
       <div class="log-event__time"><time>${escapeHtml(tsShow)}</time>${tsHuman ? `<small>${escapeHtml(tsHuman)}</small>` : ''}</div>
+      <details class="nova-log-detail nova-only-ui"><summary>Inspect event <i class="fas fa-chevron-down"></i></summary><pre>${escapeHtml(redactSecrets(rawMsg))}</pre></details>
     </article>`;
   }).join('');
 
+  const openEvents = new Set([...body.querySelectorAll('.log-event:has(details[open])')].map(el=>el.getAttribute('title')+'|'+el.querySelector('time')?.textContent));
   body.innerHTML = html || `<div class="logs-empty-state"><span><i class="fas fa-inbox"></i></span><strong>No events match this query</strong><small>Try a different stream, level, date range, or search term.</small></div>`;
+  for(const el of body.querySelectorAll('.log-event')){if(openEvents.has(el.getAttribute('title')+'|'+el.querySelector('time')?.textContent)){const detail=el.querySelector('details');if(detail)detail.open=true;}}
   const badge = $('#count-badge'); if (badge) badge.textContent = String(arr.length || 0);
 
   const levels = arr.reduce((acc, item) => {
     const raw = String(item.msg || item.message || item.text || item.raw || '');
     const key = String(item.kind || item.level || parseLevel(raw) || (item.action ? 'action' : 'info')).toLowerCase();
     if (key === 'error' || key === 'fatal' || key === 'critical') acc.errors += 1;
-    if (key === 'warning' || key === 'warn') acc.warnings += 1;
-    if (key === 'heartbeat' || item.heartbeat || item.kind === 'heartbeat') acc.heartbeats += 1;
+    else if (key === 'warning' || key === 'warn') acc.warnings += 1;
+    else if (key === 'heartbeat' || item.heartbeat || item.kind === 'heartbeat') acc.heartbeats += 1;
     return acc;
   }, {errors:0, warnings:0, heartbeats:0});
 
@@ -642,6 +645,16 @@ function renderizeRows(rows){
   setStat('#log-stat-warnings', levels.warnings);
   setStat('#log-stat-heartbeats', levels.heartbeats);
   setStat('#log-stat-source', srcCfg.label);
+  const distribution = $('.nova-log-distribution');
+  if (distribution) {
+    const total = arr.length;
+    const values = {other: Math.max(0,total-levels.errors-levels.warnings-levels.heartbeats), heartbeat:levels.heartbeats, warning:levels.warnings, error:levels.errors};
+    for (const [key,value] of Object.entries(values)) {
+      const band=distribution.querySelector('[data-log-band="'+key+'"]');
+      if(band) band.style.flexGrow=String(value);
+    }
+    distribution.setAttribute('aria-label', Object.entries(values).map(([k,v])=>k+': '+v).join(', '));
+  }
   const note = $('#log-stat-source-note');
   if (note) {
     note.textContent = state.source === 'app' ? 'Web panel and background services'
@@ -655,27 +668,44 @@ function renderizeRows(rows){
 }
 
   let logFetchSequence = 0;
+  let logIndicatorTimer;
+  function refreshStatus(message) {
+    const node=$('#logs-refresh-state');
+    if (!node) return;
+    node.textContent=message;
+    const slot=node.closest('.logs-live-state');
+    clearTimeout(logIndicatorTimer);
+    if (!slot) return;
+    slot.dataset.reading='false';
+    // Auto polling stays quiet; show a trace only for slower manual requests.
+    if (message === 'Loading events…' && !state.auto) {
+      logIndicatorTimer=setTimeout(()=>{slot.dataset.reading='true';},250);
+    }
+  }
   async function getLogs(){
     const seq = ++logFetchSequence;
     try{await(window.WG_PANEL_TIMEZONE_READY||Promise.resolve())}catch(_){}
     if(seq !== logFetchSequence) return;
     const url = buildURL(); if (!url) return;
+    refreshStatus('Loading events…');
     try {
       const r = await fetch(url, { credentials:'same-origin' });
       if(seq !== logFetchSequence) return;
-      if (!r.ok){ renderizeRows([]); pageToast('Could not load logs', 'error'); return; }
+      if (!r.ok){ renderizeRows([]); refreshStatus('Refresh failed'); pageToast('Could not load logs', 'error'); return; }
       const j = await r.json();
       if(seq !== logFetchSequence) return;
       renderizeRows(j.logs || j || []);
+      refreshStatus(state.auto ? 'Auto · every 4s' : 'Updated · manual');
       const cfg = SOURCES[state.source] || SOURCES.app;
       $('#clear')?.toggleAttribute('disabled', !cfg.supportsDelete);
       window.dispatchEvent(new CustomEvent('logs:refreshed'));
     } catch (_) {
-      if(seq === logFetchSequence) pageToast('Could not load logs', 'error');
+      if(seq === logFetchSequence) { refreshStatus('Refresh failed'); pageToast('Could not load logs', 'error'); }
     }
   }
 
   window.uiConfirm = function({ title = "Are you sure?", body = "", okText = "OK", cancelText = "Cancel", tone = "danger" } = {}) {
+    if(window.wgConfirm)return window.wgConfirm({title,body,okText,cancelText,variant:tone==='danger'?'danger':'normal'});
     return new Promise((resolve) => {
       const root = document.getElementById('ui-confirm');
       if (!root) return window.wgConfirm({title,body,okText,cancelText}).then(resolve); 
@@ -1076,6 +1106,7 @@ async function loadRetention() {
 }
 function stopAuto(){
   state.auto = false;
+  refreshStatus('Manual refresh');
   if (state.timer){
     clearInterval(state.timer);
     state.timer = null;
@@ -1279,4 +1310,29 @@ window.addEventListener('wgpanel:timezone-change',async()=>{state.localTime=true
   }
 })();
 
+})();
+
+// Nova-only filter menus. The real select remains the single source of truth for
+// existing filters; selecting an option dispatches exactly one native change.
+(() => {
+  const root=document.querySelector('.logs-page.nova-activity');
+  if(!root) return;
+  const html=document.documentElement;
+  const ids=['app-service','level','limit','log-order'];
+  const labels={'app-service':'Application service',level:'Severity level',limit:'Result limit','log-order':'Event order'};
+  const widgets=[]; let active=null;
+  const menu=document.createElement('div');menu.id='nova-log-select-menu';menu.className='nova-log-select-menu';menu.hidden=true;menu.setAttribute('role','listbox');document.body.append(menu);
+  function sync(w){w.text.textContent=w.select.selectedOptions[0]?.textContent?.trim()||'Choose an option';w.button.disabled=w.select.disabled;}
+  function close(focus=false){if(!active)return;const w=active;active=null;menu.hidden=true;menu.replaceChildren();w.button.setAttribute('aria-expanded','false');w.button.removeAttribute('aria-activedescendant');if(focus)w.button.focus();}
+  function place(){if(!active)return;const r=active.button.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight){close();return;}const width=Math.min(Math.max(180,r.width),innerWidth-16);menu.style.width=width+'px';menu.style.left=Math.max(8,Math.min(r.left,innerWidth-width-8))+'px';menu.style.maxHeight=Math.min(300,Math.max(100,Math.max(innerHeight-r.bottom-14,r.top-14)))+'px';const h=menu.getBoundingClientRect().height;menu.style.top=(innerHeight-r.bottom-8>=h||r.top<h+8?Math.min(r.bottom+5,Math.max(8,innerHeight-h-8)):Math.max(8,r.top-h-5))+'px';}
+  function highlight(index){if(!active)return;const opts=[...menu.children];if(!opts.length)return;active.index=(index+opts.length)%opts.length;for(const [i,opt] of opts.entries())opt.classList.toggle('is-active',i===active.index);const option=opts[active.index];active.button.setAttribute('aria-activedescendant',option.id);if(option.offsetTop<menu.scrollTop)menu.scrollTop=option.offsetTop;else if(option.offsetTop+option.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=option.offsetTop+option.offsetHeight-menu.clientHeight;}
+  function choose(index){if(!active)return;const w=active, option=w.options[index];if(option){const changed=w.select.value!==option.value;w.select.value=option.value;sync(w);close(true);if(changed)w.select.dispatchEvent(new Event('change',{bubbles:true}));}}
+  function open(w){if(html.dataset.layout!=='nova'||w.select.disabled)return;if(active===w){close();return;}close();sync(w);w.options=[...w.select.options].filter(o=>!o.disabled&&!o.hidden&&!o.parentElement?.disabled);if(!w.options.length)return;active=w;menu.setAttribute('aria-label',labels[w.select.id]);for(const [index,opt] of w.options.entries()){const row=document.createElement('div');row.id='nova-log-option-'+index;row.setAttribute('role','option');row.setAttribute('aria-selected',String(opt.value===w.select.value));const label=document.createElement('span');label.textContent=opt.textContent.trim();const tick=document.createElement('i');tick.className='fas fa-check';tick.setAttribute('aria-hidden','true');row.append(label,tick);row.addEventListener('pointermove',()=>highlight(index));row.addEventListener('mousedown',e=>e.preventDefault());row.addEventListener('click',()=>choose(index));menu.append(row);}menu.hidden=false;w.button.setAttribute('aria-expanded','true');place();highlight(Math.max(0,w.options.findIndex(o=>o.value===w.select.value)));}
+  for(const id of ids){const select=document.getElementById(id);if(!select)continue;const button=document.createElement('button');button.type='button';button.className='nova-log-select-trigger';button.setAttribute('role','combobox');button.setAttribute('aria-label',labels[id]);button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-controls',menu.id);button.setAttribute('aria-expanded','false');const text=document.createElement('span');const caret=document.createElement('i');caret.className='fas fa-chevron-down';caret.setAttribute('aria-hidden','true');button.append(text,caret);select.after(button);select.classList.add('nova-log-native-select');const w={select,button,text};widgets.push(w);sync(w);select.addEventListener('change',()=>sync(w));button.addEventListener('focus',()=>sync(w));button.addEventListener('click',()=>open(w));button.addEventListener('keydown',e=>{if(e.key==='Escape'){if(active===w){e.preventDefault();e.stopPropagation();close(true);}return;}if(e.key==='Tab'){close();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Home'||e.key==='End'){e.preventDefault();if(active!==w){open(w);return;}highlight(e.key==='Home'?0:e.key==='End'?w.options.length-1:w.index+(e.key==='ArrowDown'?1:-1));return;}if((e.key==='Enter'||e.key===' ')&&active===w){e.preventDefault();choose(w.index);return;}if(active===w&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const i=w.options.findIndex(o=>o.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()));if(i>=0){e.preventDefault();highlight(i);}}});new MutationObserver(()=>{sync(w);if(active===w)close();}).observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected','hidden']});}
+  function updateLayout(){for(const w of widgets){const nova=html.dataset.layout==='nova';if(nova){w.select.setAttribute('aria-hidden','true');w.select.tabIndex=-1;}else{w.select.removeAttribute('aria-hidden');w.select.removeAttribute('tabindex');}sync(w);}if(html.dataset.layout!=='nova')close();}
+  new MutationObserver(updateLayout).observe(html,{attributes:true,attributeFilter:['data-layout']});updateLayout();
+  document.addEventListener('pointerdown',e=>{if(active&&!active.button.contains(e.target)&&!menu.contains(e.target))close();});document.addEventListener('focusin',e=>{if(active&&!active.button.contains(e.target)&&!menu.contains(e.target))close();});window.addEventListener('resize',()=>{if(active)place();});document.addEventListener('scroll',e=>{if(active&&e.target!==menu)place();},{capture:true,passive:true});
+  // Initial source, level and limit can be set asynchronously by the log controller.
+  window.addEventListener('load',()=>widgets.forEach(sync));
+  const count=root.querySelector('#log-stat-total');if(count)new MutationObserver(()=>widgets.forEach(sync)).observe(count,{childList:true,characterData:true,subtree:true});
 })();

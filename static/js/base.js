@@ -251,6 +251,8 @@
     const pin = document.getElementById("sb2-pin");
     const mobileButton = document.getElementById("wg-mobile-menu-btn");
     const mobileBackdrop = document.getElementById("wg-mobile-menu-backdrop");
+    const novaClose = document.getElementById("nova-drawer-close");
+    const more = document.querySelector("[data-mobile-more]");
     if (!sidebar || !main) return;
 
     const mq = window.matchMedia("(max-width: 760px)");
@@ -270,8 +272,12 @@
         icon.className = collapsed
           ? "fas fa-angles-right"
           : "fas fa-angles-left";
-      if (label)
-        label.textContent = collapsed ? "Expand sidebar" : "Collapse sidebar";
+      if (label) {
+        const nova = document.documentElement.dataset.layout === "nova";
+        label.textContent = collapsed
+          ? (nova ? "Expand" : "Expand sidebar")
+          : (nova ? "Collapse" : "Collapse sidebar");
+      }
       pin.setAttribute(
         "aria-label",
         collapsed ? "Expand sidebar" : "Collapse sidebar",
@@ -289,9 +295,25 @@
       renderPin();
     }
 
+    function syncDrawerAccess() {
+      const novaMobile = mobile() && document.documentElement.dataset.layout === "nova";
+      const open = novaMobile && document.body.classList.contains("wg-mobile-menu-open");
+      if (novaMobile && !open && sidebar.contains(document.activeElement)) {
+        const target = [more,mobileButton].find(el => el?.getClientRects().length && getComputedStyle(el).visibility === "visible");
+        target?.focus({preventScroll:true});
+      }
+      sidebar.inert = novaMobile && !open;
+      if (novaMobile) {
+        more?.setAttribute("aria-expanded", String(open));
+        mobileButton?.setAttribute("aria-expanded", String(open));
+        mobileButton?.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      }
+    }
+
     function setMobileOpen(open, restoreFocus = true) {
       open = mobile() && !!open;
       document.body.classList.toggle("wg-mobile-menu-open", open);
+      more?.setAttribute("aria-expanded", String(open));
       if (mobileButton) {
         mobileButton.setAttribute("aria-expanded", String(open));
         mobileButton.setAttribute(
@@ -299,8 +321,13 @@
           open ? "Close menu" : "Open menu",
         );
       }
+      syncDrawerAccess();
       if (open) {
         lastFocus = document.activeElement;
+        if (document.documentElement.dataset.layout === "nova") requestAnimationFrame(() => {
+          if (mobile() && document.body.classList.contains("wg-mobile-menu-open"))
+            (novaClose || sidebar.querySelector('nav a[href]'))?.focus({preventScroll:true});
+        });
       } else if (
         restoreFocus &&
         lastFocus &&
@@ -332,6 +359,9 @@
       });
     }
 
+    more?.addEventListener("click", () => setMobileOpen(!document.body.classList.contains("wg-mobile-menu-open"), true));
+    novaClose?.addEventListener("click", () => setMobileOpen(false, true));
+
     if (mobileBackdrop) {
       mobileBackdrop.addEventListener("click", (event) => {
         event.preventDefault();
@@ -355,6 +385,14 @@
     });
 
     document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (event.key === "Tab" && document.documentElement.dataset.layout === "nova" && mobile() && document.body.classList.contains("wg-mobile-menu-open")) {
+        const items = [...sidebar.querySelectorAll('a[href],button:not([disabled]),summary,[tabindex="0"]')].filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && el.tabIndex >= 0);
+        const first = items[0], last = items[items.length-1];
+        if (first && last && (event.shiftKey ? document.activeElement === first || !sidebar.contains(document.activeElement) : document.activeElement === last || !sidebar.contains(document.activeElement))) {
+          event.preventDefault(); (event.shiftKey ? last : first).focus();
+        }
+      }
       if (
         event.key === "Escape" &&
         document.body.classList.contains("wg-mobile-menu-open")
@@ -417,7 +455,7 @@
       (event) => {
         if (!mobile()) return;
         const target = event.target?.closest?.(closeForForegroundControl);
-        if (target) queueMicrotask(() => setMobileOpen(false, false));
+        if (target && !(document.documentElement.dataset.layout === "nova" && sidebar.contains(target) && target.closest("#theme-switcher,[data-theme-choice]"))) queueMicrotask(() => setMobileOpen(false, false));
       },
       true,
     );
@@ -438,6 +476,11 @@
       mq.addEventListener("change", applyMode);
     else mq.addListener?.(applyMode);
 
+    // Foreground studios also close the drawer directly. Observe only state
+    // attributes, not the inventory DOM, so offscreen navigation cannot retain focus.
+    const drawerState = new MutationObserver(syncDrawerAccess);
+    drawerState.observe(document.body, {attributes:true,attributeFilter:["class"]});
+    drawerState.observe(document.documentElement, {attributes:true,attributeFilter:["data-layout"]});
     applyMode();
   }
 

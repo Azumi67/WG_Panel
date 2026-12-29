@@ -15,10 +15,6 @@
     if(token&&!headers.has('X-CSRFToken')&&!headers.has('X-CSRF-Token')){
       headers.set('X-CSRFToken',token);headers.set('X-CSRF-Token',token);
     }
-    const key=document.querySelector('meta[name="api-key"]')?.content||'';
-    if(key&&!document.documentElement.hasAttribute('data-reseller-workspace')&&!headers.has('Authorization')&&!headers.has('X-API-KEY')){
-      headers.set('Authorization',`Bearer ${key}`);headers.set('X-API-KEY',key);
-    }
     return original(input,{...init,credentials:init.credentials??request?.credentials??'same-origin',headers});
   };
 })();

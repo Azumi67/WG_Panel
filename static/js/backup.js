@@ -6,11 +6,6 @@
     const h = typeof window.csrfHeaders === "function" ? window.csrfHeaders(json) : {};
     if (json) h["Content-Type"] = "application/json";
 
-    const apiKey = document.querySelector('meta[name="api-key"]')?.content?.trim();
-    if (apiKey && !h["Authorization"]) {
-      h["Authorization"] = `Bearer ${apiKey}`;
-      h["X-API-KEY"] = apiKey;
-    }
     return h;
   };
 
@@ -342,7 +337,9 @@
       card("Node AWG", j.has_node_awg ? "Included" : "Not detected", `${(j.node_awg_interfaces || []).reduce((n,r)=>n+r.managed.length+r.test.length,0)} interface(s) · offline review only`, j.has_node_awg ? "warn" : "muted", "fa-shield-halved"),
       card("Node configs", hasNode ? "Node configs" : "No node configs", `${counts.node_wg_files || 0} file(s) · ${counts.node_wg_nodes || 0} node(s)`, hasNode ? "ok" : "warn", "fa-server"),
       card("Node .env", hasNodeEnv ? "Included" : "Missing", `${counts.node_env_files || 0} env file(s) · ${nodeEnvNodes} node(s)`, hasNodeEnv ? "ok" : "warn", "fa-shield-halved"),
-      card("Short links", contains.short_links ? "Included" : "Not detected", "Public user links/settings", contains.short_links ? "ok" : "warn", "fa-link"),
+      card("Short links", contains.short_links_storage === "database" ? "Database-backed" : contains.short_links ? "Legacy file" : "Not detected", contains.short_links_storage === "database" ? (Number.isInteger(contains.short_links_reported_count) ? `${contains.short_links_reported_count} reported at export · table not inspected` : "Expected in full dump · table not inspected") : "Peer access links", contains.short_links ? "ok" : "warn", "fa-link"),
+      card("Account credentials", contains.password_hashes_expected ? "Database-backed" : "Not verified", contains.password_hashes_expected ? "Password hashes expected; encrypted fields need original keys" : "No supported database dump detected", contains.password_hashes_expected ? "ok" : "warn", "fa-user-lock"),
+      card("Backup password", "Stored separately", "Required to unlock encrypted exports; never exported by this panel", "muted", "fa-lock"),
     ].join("");
 
     const grid = target === "backup"
@@ -611,7 +608,9 @@
       }
       downloadBlob(blob, filename);
       const telegramResult = resp.headers.get("X-Backup-Telegram-Sent");
-      if (kind === "full" && optTG?.checked && telegramResult !== "1") {
+      if (resp.headers.get("X-Backup-Partial") === "1") {
+        toast.warn("Backup downloaded, but one or more remote node backups were unavailable. Review the manifest.");
+      } else if (kind === "full" && optTG?.checked && telegramResult !== "1") {
         toast.warn("Backup downloaded, but Telegram delivery was not confirmed.");
       } else {
         toast.success(`${kind === "full" ? "Full" : kind === "db" ? "Database" : "Settings"} backup downloaded.`);
@@ -1475,6 +1474,7 @@
         ? "bk-btn danger"
         : "bk-btn primary";
 
+      if(document.documentElement.dataset.layout==='nova')window.WGNovaReview?.decorate(modal.querySelector('.bk-modal-card-restore'),'backup',title,confirmText,danger);
       modal.hidden = false;
       modal.addEventListener("click", onModalClick);
       okBtn.addEventListener("click", onConfirm);
@@ -1505,6 +1505,7 @@
         document.removeEventListener("keydown", onKey);
       };
       body.innerHTML = htmlMessage;
+      if(document.documentElement.dataset.layout==='nova')window.WGNovaReview?.decorate(modal.querySelector('.bk-modal-card-restore'),'backup','Restore backup','Restore',true);
       modal.hidden = false;
       modal.addEventListener("click", onClick);
       okBtn.addEventListener("click", onOk);
@@ -1558,21 +1559,21 @@
     const managed = postgresBackend && kind !== "settings";
     const dbOnly = kind === "db";
     const localRecovery = kind === "full" && !!(inspected?.has_wg || inspected?.has_awg || inspected?.contains?.local_wireguard_conf) && !(inspected?.has_node_wg || inspected?.has_node_awg || inspected?.contains?.remote_node_wireguard_conf);
-    if (managed) {
+    if (postgresBackend) {
       const keep = serverModeInputs.find(input => input.value === "keep");
       if (keep) keep.checked = true;
     }
-    serverModeInputs.forEach(input => { input.disabled = managed && input.value !== "keep"; });
+    serverModeInputs.forEach(input => { input.disabled = postgresBackend && input.value !== "keep"; });
     if (restoreWGBox) {
-      restoreWGBox.disabled = dbOnly || !!inspected?.has_node_awg || (managed && !localRecovery);
+      restoreWGBox.disabled = dbOnly || kind === "settings" || !!inspected?.has_node_awg || (managed && !localRecovery);
       if (restoreWGBox.disabled) restoreWGBox.checked = false;
     }
     const title = $("#restore-scope-title");
     const text = $("#restore-scope-text");
     const help = $("#restore-wg-help");
     if (title) title.textContent = managed ? "Managed database restore" : kind === "settings" ? "Settings restore" : "Database restore scope";
-    if (text) text.textContent = managed ? "Replaces all database records, including reseller accounts and purchases. Current server settings are kept. Full restore can recover compatible local WG/AWG configs after PostgreSQL. Stop AWG interfaces first; keep their records and matching runtime. Recovery copies are automatic." : kind === "settings" ? "Restores panel files without replacing database records. Network files are optional and can affect active access." : "Database restores replace all customer and reseller records, not individual accounts. Review the archive and keep a recovery copy.";
-    if (help) help.textContent = managed ? (dbOnly ? "Database-only restore keeps network files unchanged." : localRecovery ? "Optional: recover compatible local WG/AWG files after PostgreSQL verification. Stop AWG interfaces first; they stay stopped." : "Select a Full backup containing local WG/AWG configs and no remote node configs.") : dbOnly ? "Database-only restore does not replace WireGuard files." : "Optional. Use matching trusted configs and review active interfaces before applying changes.";
+    if (text) text.textContent = managed ? "Replaces all database records, including reseller accounts and purchases. Current server settings are kept. Full restore can recover compatible local WG/AWG configs after PostgreSQL. Stop AWG interfaces first; keep their records and matching runtime. Recovery copies are automatic." : kind === "settings" ? "Restores portable profiles, templates and endpoint presets only. Server settings, encryption keys, bot tokens and network files remain unchanged." : "Database restores replace all customer and reseller records, not individual accounts. Review the archive and keep a recovery copy.";
+    if (help) help.textContent = managed ? (dbOnly ? "Database-only restore keeps network files unchanged." : localRecovery ? "Optional: recover compatible local WG/AWG files after PostgreSQL verification. Stop AWG interfaces first; they stay stopped." : "Select a Full backup containing local WG/AWG configs and no remote node configs.") : dbOnly ? "Database-only restore does not replace WireGuard files." : "Network recovery requires a compatible Full PostgreSQL backup.";
     updateServerModeUI();
   }
   let maintenanceReference = "";
@@ -1736,7 +1737,8 @@
     if (!maintenanceBox) return;
     const historyResult = $("#bk-history-result"), historyEmpty = $("#bk-history-empty");
     if (terminalRestoreStates.has(state) && historyResult) {
-      historyResult.hidden = false;
+      historyResult.dataset.reference = reference;
+      historyResult.hidden = $$("#bk-history-list [data-restore-reference]").some(row => row.dataset.restoreReference === reference);
       if (historyEmpty) historyEmpty.hidden = true;
       historyResult.innerHTML = `<div class="bk-result-card ${state === "completed" ? "ok" : "bad"}"><div class="bk-maintenance-summary"><div><strong>${safe(restoreStageNames[state] || state)}</strong><div class="bk-small bk-muted">${safe(message)}</div></div><button type="button" class="bk-btn" data-history-details>View operation log</button></div></div>`;
       historyResult.querySelector('[data-history-details]')?.addEventListener('click',async()=>{if(maintenanceReference)return;try{const r=await fetch('/api/backup/status?restore='+encodeURIComponent(reference),{credentials:'same-origin',cache:'no-store'});const detail=await r.json();if(!r.ok||!detail.ok||detail.reference!==reference)throw Error('History unavailable');rememberOperation(detail);updateRestoreProgress(detail.message,reference,detail.state,true);showActivity(true);}catch(_){toast.warn('Could not load restore history.');}});
@@ -1823,7 +1825,7 @@
     pollMaintenance(result.reference);
   }
 
-  async function confirmPostgresMaintenance(withWireguard = false) {
+  async function confirmPostgresMaintenance(withWireguard = false, settingsOnly = false) {
     const modal = $("#restore-confirm");
     if (!modal) return null;
     return new Promise(resolve => {
@@ -1832,10 +1834,11 @@
       const title = modal.querySelector(".bk-modal-head strong");
       const subtitle = modal.querySelector(".bk-modal-head .bk-small");
       if (!body || !button) { resolve(null); return; }
-      if (title) title.textContent = "Managed PostgreSQL restore";
-      if (subtitle) subtitle.textContent = "The panel will handle the maintenance window automatically.";
+      if (title) title.textContent = settingsOnly ? "Restore portable settings" : "Managed PostgreSQL restore";
+      if (subtitle) subtitle.textContent = settingsOnly ? "Existing server settings and credentials are protected." : "The panel will handle the maintenance window automatically.";
       body.innerHTML = `
         <div class="bk-restore-dialog">
+          ${settingsOnly ? `<div class="bk-restore-info-card"><h3>Restore portable settings</h3><p>Only supported profiles, templates, subscription settings and endpoint presets will be replaced. Previous files are retained in a private recovery snapshot. Pause other settings edits until this operation finishes.</p><p>Database records, credentials, server and network configuration are kept.</p></div>` : `
           <div class="bk-restore-dialog__hero">
             <div>
               <div class="bk-restore-dialog__eyebrow">Managed maintenance</div>
@@ -1864,6 +1867,7 @@
             </div>
           </div>
           ${withWireguard ? '<div class="bk-restore-info-card warn"><div class="bk-restore-info-card__title"><i class="fas fa-clock-rotate-left"></i> Backup date matters</div><p>This is a point-in-time restore, not a merge. Customers created after the backup are not included and may lose access. Changes to keys, limits and expiration dates made after the backup are also reverted. Create a fresh backup if you need to preserve the current state.</p></div>' : ""}
+          `}
           <div class="bk-field bk-field-restore-password">
             <label for="pg-restore-password">Current administrator password</label>
             <input id="pg-restore-password" type="password" autocomplete="current-password" maxlength="1024" placeholder="Enter your password">
@@ -1871,7 +1875,7 @@
           </div>
           <label class="bk-restore-trust">
             <input id="pg-restore-trusted" type="checkbox">
-            <span>I trust this backup, it uses this installation’s encryption keys, and I accept temporary downtime.</span>
+            <span>${settingsOnly ? "I trust this backup and accept replacement of the portable settings." : "I trust this backup, it uses this installation’s encryption keys, and I accept temporary downtime. This is a point-in-time replacement, not a merge."}</span>
           </label>
         </div>`;
       const password = $("#pg-restore-password");
@@ -1911,10 +1915,10 @@
       kind = inspected.kind;
       if (!["db", "full", "settings"].includes(kind)) throw new Error("Unknown backup type. Inspect a supported backup first.");
     }
-    if (postgresBackend && kind !== "settings") {
+    if (postgresBackend) {
       updateRestoreScope(kind, inspected);
       if (currentServerMode() !== "keep") throw new Error("For managed PostgreSQL restore, keep current server settings.");
-      password = await confirmPostgresMaintenance(!!restoreWGBox?.checked);
+      password = await confirmPostgresMaintenance(!!restoreWGBox?.checked, kind === "settings");
       if (password === null) return {cancelled:true};
     }
     const fd = new FormData();
@@ -2172,7 +2176,9 @@
 
   restoreKinds.forEach(input => input.addEventListener("change", () => updateRestoreScope()));
   updateRestoreScope();
-  syncPanelTimezone().finally(loadAll);
+  const initialLoading=$("#bk-initial-loading");
+  const initialDelay=setTimeout(()=>{if(initialLoading&&document.documentElement.dataset.layout==="nova")initialLoading.hidden=false;},350);
+  syncPanelTimezone().finally(loadAll).finally(()=>{clearTimeout(initialDelay);if(initialLoading)initialLoading.hidden=true;});
 
 
   let historyReadSequence = 0;
@@ -2181,11 +2187,27 @@
     const seq=++historyReadSequence;
     try {const response=await fetch('/api/backup/status?restore=history',{credentials:'same-origin',cache:'no-store'});const result=await response.json();if(seq!==historyReadSequence)return;
       if(!response.ok||!result.ok||!Array.isArray(result.history))return;
-      list.replaceChildren();
-      if(result.history.length){const latest=$("#bk-history-result"),empty=$("#bk-history-empty");if(latest)latest.hidden=true;if(empty)empty.hidden=true;}
-      for(const item of result.history){if(!/^[0-9a-f]{32}$/.test(item.reference||''))continue;
-        const row=document.createElement('div');row.className='bk-history-row';const content=document.createElement('div');const heading=document.createElement('strong');heading.textContent=restoreStageNames[item.state]||item.state||'Restore';const message=document.createElement('div');message.className='bk-muted bk-small';message.textContent=(item.updated_at?fmtEpoch(item.updated_at)+' · ':'')+(item.message||'');content.append(heading,message);
-        const button=document.createElement('button');button.type='button';button.className='bk-btn';button.textContent='View log';button.addEventListener('click',async()=>{if(maintenanceReference||progressDialog?.dataset.state==='uploading'){toast.warn('Wait until the active restore is resolved.');return;}const read=++historyReadSequence;button.disabled=true;try{const r=await fetch('/api/backup/status?restore='+encodeURIComponent(item.reference),{credentials:'same-origin',cache:'no-store'});const detail=await r.json();if(read!==historyReadSequence||maintenanceReference)return;if(!r.ok||!detail.ok||detail.reference!==item.reference)throw Error('Restore history unavailable');rememberOperation(detail);updateRestoreProgress(detail.message,detail.reference,detail.state,true);showActivity(true);}catch(_){toast.warn('Could not load restore history.');}finally{button.disabled=false;}});row.append(content,button);list.append(row);}
+      const fragment=document.createDocumentFragment(), seen=new Set();
+      for(const item of result.history){
+        if(!/^[0-9a-f]{32}$/.test(item.reference||'')||seen.has(item.reference))continue;
+        seen.add(item.reference);
+        const row=document.createElement('div');row.className='bk-history-row';row.dataset.restoreReference=item.reference;
+        row.dataset.state=item.state==='completed'?'completed':item.state==='failed'?'failed':item.state==='review'?'review':'other';
+        const content=document.createElement('div');content.className='bk121-history-content';
+        const heading=document.createElement('strong');heading.className='bk121-history-state';
+        const icon=document.createElement('i');icon.className='fas '+(row.dataset.state==='completed'?'fa-circle-check':row.dataset.state==='failed'?'fa-circle-xmark':row.dataset.state==='review'?'fa-triangle-exclamation':'fa-clock');icon.setAttribute('aria-hidden','true');
+        heading.append(icon,document.createTextNode(restoreStageNames[item.state]||item.state||'Restore'));
+        const date=document.createElement('span');date.className='bk121-history-date bk-muted bk-small';date.textContent=item.updated_at?fmtEpoch(item.updated_at):'Date unavailable';
+        const message=document.createElement('div');message.className='bk121-history-message bk-muted bk-small';message.textContent=item.message||'';
+        content.append(heading,date);if(message.textContent)content.append(message);
+        const button=document.createElement('button');button.type='button';button.className='bk-btn';button.textContent='View log';
+        button.addEventListener('click',async()=>{if(maintenanceReference||progressDialog?.dataset.state==='uploading'){toast.warn('Wait until the active restore is resolved.');return;}const read=++historyReadSequence;button.disabled=true;try{const r=await fetch('/api/backup/status?restore='+encodeURIComponent(item.reference),{credentials:'same-origin',cache:'no-store'});const detail=await r.json();if(read!==historyReadSequence||maintenanceReference)return;if(!r.ok||!detail.ok||detail.reference!==item.reference)throw Error('Restore history unavailable');rememberOperation(detail);updateRestoreProgress(detail.message,detail.reference,detail.state,true);showActivity(true);}catch(_){toast.warn('Could not load restore history.');}finally{button.disabled=false;}});
+        row.append(content,button);fragment.append(row);
+      }
+      list.replaceChildren(fragment);
+      const latest=$("#bk-history-result"),empty=$("#bk-history-empty");
+      if(latest?.dataset.reference&&seen.has(latest.dataset.reference))latest.hidden=true;
+      if(empty){empty.hidden=seen.size>0||Boolean(latest&&!latest.hidden);empty.textContent='No managed restore history yet.';}
     }catch(_){}
   }
   function initBackupTabs(){

@@ -157,7 +157,15 @@
       email: [`mailto:${clean}`, 'fas fa-envelope', clean],
       phone: [`tel:${clean.replace(/\s/g, '')}`, 'fas fa-phone', clean]
     };
-    return map[kind];
+    const result = map[kind];
+    if (!result) return null;
+    try {
+      const parsed = new URL(result[0]);
+      const allowed = kind === 'phone' ? ['tel:'] : kind === 'email' ? ['mailto:'] : ['https:', 'http:'];
+      if (!allowed.includes(parsed.protocol) || parsed.username || parsed.password) return null;
+      result[0] = parsed.href;
+      return result;
+    } catch (_) { return null; }
   }
 
   function renderSupport() {
@@ -172,7 +180,7 @@
       a.className = 'support-chip';
       a.href = data[0];
       a.target = data[0].startsWith('http') ? '_blank' : '_self';
-      a.rel = 'noopener';
+      a.rel = 'noopener noreferrer';
       a.innerHTML = `<i class="${data[1]}"></i><span></span>`;
       a.querySelector('span').textContent = data[2];
       host.appendChild(a);

@@ -1047,6 +1047,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "qos_enabled": {
+                      "type": "boolean"
+                    },
+                    "qos_permitted": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -1165,6 +1171,9 @@
                             "type": "string"
                           },
                           "remote": {
+                            "type": "boolean"
+                          },
+                          "qos_available": {
                             "type": "boolean"
                           },
                           "protocol": {
@@ -1409,7 +1418,7 @@
           "workspace"
         ],
         "summary": "Read customer details",
-        "description": "Contact and network settings require additional edit/account permissions.",
+        "description": "Contact and network settings require additional edit/account permissions. Speed controls require globally enabled QoS, the account QoS grant and all-local connections.",
         "security": [
           {
             "ApplicationKey": []
@@ -1531,7 +1540,7 @@
           "workspace"
         ],
         "summary": "Create customers",
-        "description": "Peers use one interface; subscriptions require count=1. Manual address and custom network settings require additional account permissions.",
+        "description": "Peers use one interface; subscriptions require count=1. Manual address and custom network settings require additional account permissions. Both speed rates are optional as a pair and require the account QoS grant, globally enabled QoS and local interfaces; rates must not exceed the reseller ceiling.",
         "security": [
           {
             "ApplicationKey": []
@@ -1732,7 +1741,7 @@
           "workspace"
         ],
         "summary": "Change owned customer",
-        "description": "edit→edit (complete settings required); enable/disable→control_access; delete→delete; reset_data→reset_data; reset_timer→reset_timer; rotate→rotate_link (subscriptions only). Options only for edit.",
+        "description": "edit→edit (complete settings required); enable/disable→control_access; delete→delete; reset_data→reset_data; reset_timer→reset_timer; rotate→rotate_link (subscriptions only). Options only for edit. Both rates or neither; the account QoS grant, global setting and all-local connection checks also apply.",
         "security": [
           {
             "ApplicationKey": []
@@ -2282,7 +2291,7 @@
           "workspace"
         ],
         "summary": "Retrieve subscription link",
-        "description": "",
+        "description": "Retrieve or restore the owned subscription public URL without rotating an existing token. Treat the URL as a credential.",
         "security": [
           {
             "ApplicationKey": []
@@ -3276,6 +3285,21 @@
             "type": "string",
             "nullable": true
           },
+          "qos_available": {
+            "type": "boolean"
+          },
+          "qos_down": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Configured Mbps; zero leaves this level uncapped."
+          },
+          "qos_up": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Configured Mbps; zero leaves this level uncapped."
+          },
           "allowed_ips": {
             "nullable": true,
             "type": "string"
@@ -3467,12 +3491,48 @@
           },
           "start_index": {
             "type": "integer"
+          },
+          "qos_down": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Configured Mbps; zero leaves this level uncapped."
+          },
+          "qos_up": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Configured Mbps; zero leaves this level uncapped."
           }
         },
         "required": [
           "name"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "qos_down"
+                  ]
+                },
+                {
+                  "required": [
+                    "qos_up"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "qos_down",
+              "qos_up"
+            ]
+          }
+        ]
       },
       "EditOptions": {
         "type": "object",
@@ -3533,6 +3593,18 @@
           },
           "peer_endpoint": {
             "type": "string"
+          },
+          "qos_down": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Configured Mbps; zero leaves this level uncapped."
+          },
+          "qos_up": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Configured Mbps; zero leaves this level uncapped."
           }
         },
         "required": [
@@ -3542,7 +3614,31 @@
           "time_limit_days",
           "start_on_first_use"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "qos_down"
+                  ]
+                },
+                {
+                  "required": [
+                    "qos_up"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "qos_down",
+              "qos_up"
+            ]
+          }
+        ]
       }
     }
   }

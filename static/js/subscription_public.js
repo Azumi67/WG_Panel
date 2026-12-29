@@ -21,8 +21,8 @@
   function engineSpeed(){return clamp(cssNumber('--engine-speed',1),.35,2.2)*motionFactor()*Math.sqrt(motionPower())}
   function density(){return clamp(cssNumber('--engine-density',cssNumber('--particle-density',.6)),0,1.2)}
   function intensity(){return clamp(cssNumber('--background-intensity',.7)*(.72+.28*motionPower()),0,1.35)}
-  function mode(){return root.dataset.background||'aurora'}
-  function active(){return !destroyed&&!paused&&root.dataset.previewPaused!=='true'&&mode()!=='none'&&motionFactor()>0}
+  function mode(){const value=root.dataset.background||'aurora';return value==='nova_room'?'orbits':value}
+  function active(){return !destroyed&&!paused&&root.dataset.previewPaused!=='true'&&mode()!=='none'&&mode()!=='nova_room'&&motionFactor()>0&&!reduceMotion.matches}
 
   function resize(){
     width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);dpr=Math.min(2,devicePixelRatio||1);
@@ -41,19 +41,19 @@
   function drawLines(t,c,k){ctx.save();ctx.translate((t*.025*engineSpeed())%180-180,0);ctx.rotate(-.24);for(let x=-height;x<width+height+360;x+=72){const grad=ctx.createLinearGradient(x,0,x+180,0);grad.addColorStop(0,rgba(c.a,0));grad.addColorStop(.5,rgba((x/72)%2?c.a:c.b,.18*k));grad.addColorStop(1,rgba(c.b,0));ctx.strokeStyle=grad;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x,-height);ctx.lineTo(x,height*2);ctx.stroke()}ctx.restore()}
   function drawParticles(t,c,k){if(mode()==='network')return;const m=root.dataset.motion||'balanced';if(m==='minimal'||m==='off')return;for(const p of points){p.x+=p.vx*.35*engineSpeed();p.y+=p.vy*.35*engineSpeed();if(p.x<-5)p.x=width+5;if(p.x>width+5)p.x=-5;if(p.y<-5)p.y=height+5;if(p.y>height+5)p.y=-5;const rgb=p.color===0?c.a:p.color===1?c.b:c.c;ctx.fillStyle=rgba(rgb,(m==='rich'?.46:.26)*k);ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}}
   function drawFrame(now,force=false){
-    if(destroyed)return; if(!force&&(!active()||document.hidden)){raf=requestAnimationFrame(drawFrame);return}
+    if(destroyed)return; if(!force&&(!active()||document.hidden)){raf=0;return}
     if(!force&&now-last<33){raf=requestAnimationFrame(drawFrame);return}last=now;time=now;ctx.clearRect(0,0,width,height);
     const c=themeColors(),k=intensity();const m=mode();
-    if(m==='aurora')drawAurora(now,c,k);else if(m==='waves')drawWaves(now,c,k);else if(m==='network')drawNetwork(now,c,k);else if(m==='orbits')drawOrbits(now,c,k);else if(m==='mesh')drawMesh(now,c,k);else if(m==='nebula'){drawAurora(now,c,k*.9);drawMesh(now,c,k*.85);}else if(m==='lines')drawLines(now,c,k);else if(m==='constellation'){drawNetwork(now,c,k*.7);drawOrbits(now,c,k*.5);}else if(m==='prism'){drawWaves(now,c,k*.9);drawLines(now,c,k*.5);}else if(m==='circuit'){drawNetwork(now,c,k*.8);drawLines(now,c,k*.7);}else if(m==='pulse'){drawAurora(now,c,k*.7);drawOrbits(now,c,k*.7);} 
+    if(m==='nova_room')return;if(m==='aurora')drawAurora(now,c,k);else if(m==='waves')drawWaves(now,c,k);else if(m==='network')drawNetwork(now,c,k);else if(m==='orbits')drawOrbits(now,c,k);else if(m==='mesh')drawMesh(now,c,k);else if(m==='nebula'){drawAurora(now,c,k*.9);drawMesh(now,c,k*.85);}else if(m==='lines')drawLines(now,c,k);else if(m==='constellation'){drawNetwork(now,c,k*.7);drawOrbits(now,c,k*.5);}else if(m==='prism'){drawWaves(now,c,k*.9);drawLines(now,c,k*.5);}else if(m==='circuit'){drawNetwork(now,c,k*.8);drawLines(now,c,k*.7);}else if(m==='pulse'){drawAurora(now,c,k*.7);drawOrbits(now,c,k*.7);}
     drawParticles(now,c,k);
     if(!force)raf=requestAnimationFrame(drawFrame);
   }
-  function refresh(){resize()}
+  function refresh(){cancelAnimationFrame(raf);raf=0;resize();if(active()&&!document.hidden)raf=requestAnimationFrame(drawFrame)}
   function pause(){paused=true;root.dataset.previewPaused='true';cancelAnimationFrame(raf);drawFrame(time||performance.now(),true)}
-  function resume(){paused=false;root.dataset.previewPaused='false';cancelAnimationFrame(raf);raf=requestAnimationFrame(drawFrame)}
+  function resume(){paused=false;root.dataset.previewPaused='false';cancelAnimationFrame(raf);if(active()&&!document.hidden)raf=requestAnimationFrame(drawFrame)}
   function destroy(){destroyed=true;cancelAnimationFrame(raf);ctx.clearRect(0,0,width,height)}
   window.SubscriptionBackgroundEngine={refresh,pause,resume,destroy,get paused(){return paused}};
-  addEventListener('resize',resize,{passive:true});
+  addEventListener('resize',refresh,{passive:true});document.addEventListener('visibilitychange',refresh);
   new MutationObserver(()=>refresh()).observe(root,{attributes:true,attributeFilter:['data-theme','data-background','data-motion','data-motion-intensity','style','data-preview-paused']});
   reduceMotion.addEventListener?.('change',refresh);
   resize();
@@ -178,7 +178,7 @@ function clientStateText(){
   const locs = DATA.locations || [];
   if (DATA.access && DATA.access.has_inbounds === false) return 'No configs';
   if(locs.some(l => String(l.status || '').toLowerCase() === 'blocked')) return 'Blocked';
-  if(DATA.ttl_seconds !== null && Number(DATA.ttl_seconds || 0) <= 0) return 'Expired';
+  if(DATA.ttl_seconds != null && Number(DATA.ttl_seconds || 0) <= 0) return 'Expired';
   return 'Ready';
 }
 function pct(n,d){return d?Math.max(0,Math.min(100,Math.round((n/d)*100))):0}
@@ -192,6 +192,16 @@ function safeConfName(value){
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function isCountryCode(cc){return /^[A-Z]{2}$/.test(String(cc||'').trim().toUpperCase())}
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (!img.matches?.('.loc-flag img.flag-img')) return;
+  const code = img.alt.slice(0, 2);
+  const marker = document.createElement('span');
+  marker.textContent = code;
+  marker.title = img.alt;
+  img.replaceWith(marker);
+}, true);
+
 function flagMarkup(cc, fallback){
   cc = String(cc || '').trim().toUpperCase();
   if(isCountryCode(cc)){
@@ -265,6 +275,7 @@ function renderStats(){
   set('cfg-count',`${n} config${n===1?'':'s'}`);
   set('hero-state',clientStateText());
   set('hero-time',unlimitedTime?(DATA.first_used_at?'Active':'No timer'):humanTTL(DATA.ttl_seconds));
+  if(timerMode && timerMode.textContent===document.getElementById("hero-time")?.textContent)timerMode.textContent="";
   set('hero-data',lim?`${fmtBytes(remaining)} left`:'Unlimited');
   set('hero-configs',`${n} config${n===1?'':'s'}`);
 }
@@ -272,13 +283,13 @@ function renderStats(){
 function renderLocations(){
   const grid=document.getElementById('loc-grid');
   if(!grid) return;
-  const locs=DATA.locations||[];
+  const locs=(Array.isArray(DATA.locations)?DATA.locations:[]).filter(l=>l&&Number.isSafeInteger(l.link_id)&&l.link_id>0);
   if(!locs.length){grid.innerHTML='<div class="empty">No configs are available.</div>';return}
   const access=accessState();
   if(!access.allowed){grid.innerHTML=`<div class="empty">${escapeHtml(access.message||'Configs are unavailable for this subscription.')}</div>`;return}
   grid.innerHTML=locs.map(l=>{
     const initialLoc=cleanLocation(l), initialFlagHtml=flagMarkup(l.country_code,l.flag||'🌐'), host=publicAddress(l), needsGeo=!!host, label=escapeHtml(l.name||'wireguard');
-    return `<article class="loc" data-link="${l.link_id}" data-host="${escapeHtml(host)}" data-geo="${needsGeo?'1':'0'}"><div class="loc-top"><div class="loc-main"><div class="loc-name"><span class="loc-flag">${initialFlagHtml}</span><span class="loc-title">${escapeHtml(l.name||'Config')}</span>${l.protocol==='awg'?'<span class="protocol-loc-label">AWG</span>':''}</div><span class="loc-country">${needsGeo?'Detecting location...':escapeHtml(initialLoc)}</span></div><span class="status ${escapeHtml(String(l.status||'').toLowerCase())}">${escapeHtml(l.status||'offline')}</span></div><div class="loc-actions"><a class="loc-btn loc-download" href="${configUrl(l.link_id)}" data-download-config="${l.link_id}" data-filename="${label}" download="${safeConfName(label)}" title="Download config" aria-label="Download config"><i class="fas fa-download"></i></a><button class="loc-btn" data-qr="${l.link_id}" data-name="${label}" data-location="${escapeHtml(initialLoc)}"><i class="fas fa-qrcode"></i></button><button class="loc-btn" data-copy="${location.origin}${configUrl(l.link_id)}"><i class="fas fa-copy"></i></button></div></article>`;
+    return `<article class="loc" data-link="${l.link_id}" data-host="${escapeHtml(host)}" data-geo="${needsGeo?'1':'0'}"><div class="loc-top"><div class="loc-main"><div class="loc-name"><span class="loc-flag">${initialFlagHtml}</span><span class="loc-title" dir="auto">${escapeHtml(l.name||'Config')}</span>${l.protocol==='awg'?'<span class="protocol-loc-label">AWG</span>':''}</div><span class="loc-country">${needsGeo?'Detecting location...':escapeHtml(initialLoc)}</span></div><span class="status ${escapeHtml(String(l.status||'').toLowerCase())}">${escapeHtml(l.status||'offline')}</span></div><div class="loc-actions"><a class="loc-btn loc-download" href="${configUrl(l.link_id)}" data-download-config="${l.link_id}" data-filename="${label}" download="${safeConfName(label)}" title="Download config" aria-label="Download config"><svg class="public-action-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></a><button class="loc-btn" title="Show QR code" aria-label="Show QR code" data-qr="${l.link_id}" data-name="${label}" data-location="${escapeHtml(initialLoc)}"><svg class="public-action-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4m-7 3h3m4-6v2m-2 5h2"/></svg></button><button class="loc-btn" title="Copy config link" aria-label="Copy config link" data-copy="${location.origin}${configUrl(l.link_id)}"><svg class="public-action-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V3H4v13h1"/></svg></button></div></article>`;
   }).join('');
   detectVisibleGeo();
 }
@@ -472,7 +483,6 @@ document.addEventListener('click', e => {
       try{localStorage.setItem('sub-theme',theme)}catch(_){}
     }
     const toLight=theme==='dark';
-    btn.innerHTML=`<i class="fas fa-${toLight?'sun':'moon'}"></i>`;
     btn.title=toLight?'Switch to light mode':'Switch to dark mode';
     btn.setAttribute('aria-label',btn.title);
     btn.setAttribute('aria-pressed',String(theme==='light'));
@@ -493,11 +503,12 @@ document.addEventListener('click', e => {
   const factor=(motion==='rich'?1:motion==='soft'?.45:.72)*configuredDensity;
   function resize(){w=Math.max(1,innerWidth);h=Math.max(1,innerHeight);dpr=Math.min(2,devicePixelRatio||1);c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);const count=Math.max(18,Math.min(85,Math.round((w*h/17000)*factor)));pts=Array.from({length:count},()=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*(.1*factor*configuredSpeed),vy:(Math.random()-.5)*(.1*factor*configuredSpeed),r:.7+Math.random()*1.4}));}
   function frame(now){if(document.hidden||now-last<33){raf=requestAnimationFrame(frame);return}last=now;ctx.clearRect(0,0,w,h);const light=document.documentElement.dataset.theme==='light';const colors=light?['49,126,236','20,168,143','126,93,220']:['183,218,255','92,226,190','174,146,255'];for(let i=0;i<pts.length;i++){const p=pts[i];p.x+=p.vx;p.y+=p.vy;if(p.x<-8)p.x=w+8;else if(p.x>w+8)p.x=-8;if(p.y<-8)p.y=h+8;else if(p.y>h+8)p.y=-8;ctx.fillStyle=`rgba(${colors[i%3]},${light?.42:.68})`;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}if(motion==='rich'||document.documentElement.dataset.background==='network'){const max=w<560?105:135;ctx.lineWidth=.65;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<max){ctx.strokeStyle=`rgba(${colors[(i+j)%3]},${(1-d/max)*(light?.16:.24)})`;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}}raf=requestAnimationFrame(frame);}
-  addEventListener('resize',resize,{passive:true});resize();raf=requestAnimationFrame(frame);
+  function refresh(){cancelAnimationFrame(raf);raf=0;last=0;resize();if(!document.hidden)raf=requestAnimationFrame(frame);}
+  addEventListener('resize',refresh,{passive:true});document.addEventListener('visibilitychange',refresh);refresh();
 })();
 try{
   const root=document.documentElement,s=PUBLIC_SETTINGS||{};
-  const attrs={statStyle:s.display_mode,motion:s.animation,entrance:s.entrance_animation,hover:s.hover_animation,toastStyle:s.toast_style,toastPosition:s.toast_position,toastMotion:s.toast_motion,toastDuration:s.toast_duration,accent:s.accent,surface:s.surface,radius:s.radius,shadow:s.shadow,density:s.density,pageWidth:s.page_width,configStyle:s.config_style,configColumns:s.config_columns,sectionOrder:s.section_order,supportStyle:s.support_style,buttonStyle:s.button_style,fontFamily:s.font_family,backgroundPattern:s.background_pattern,fontScale:s.font_scale,heroStyle:s.hero_style,background:s.background,layout:s.layout,statSize:s.stat_size,titleAlign:s.title_align,logoSize:s.logo_size};
+  const attrs={statStyle:s.display_mode,motion:s.animation,entrance:s.entrance_animation,hover:s.hover_animation,toastStyle:s.toast_style,toastPosition:s.toast_position,toastMotion:s.toast_motion,toastDuration:s.toast_duration,accent:s.accent,surface:s.surface,radius:s.radius,shadow:s.shadow,density:s.density,pageWidth:s.page_width,configStyle:s.config_style,configColumns:s.config_columns,sectionOrder:s.section_order,supportStyle:s.support_style,buttonStyle:s.button_style,fontFamily:s.font_family,backgroundPattern:s.background_pattern,fontScale:s.font_scale,heroStyle:s.hero_style,background:s.background==='nova_room'?'orbits':s.background,layout:s.layout,statSize:s.stat_size,titleAlign:s.title_align,logoSize:s.logo_size};
   Object.entries(attrs).forEach(([k,v])=>{if(v)root.dataset[k]=v});
   [['showQuick','show_quick_stats'],['showInstall','show_install'],['showSupport','show_support'],['showLive','show_live_badge'],['showPercentage','show_percentage'],['showUsedDetail','show_used_detail'],['showStatus','show_status_badge'],['showCountry','show_location_country'],['showDownload','show_download_action'],['showCopy','show_copy_action'],['showThemeAction','show_theme_action'],['showDescriptions','show_section_descriptions']].forEach(([dataKey,key])=>{if(key in s)root.dataset[dataKey]=String(!!s[key]);});
   const primary=s.primary_color||s.custom_primary;const secondary=s.secondary_color||s.custom_secondary;

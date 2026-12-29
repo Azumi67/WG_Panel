@@ -9,6 +9,28 @@
   let report = null;
   let findingsPage = 1, findingsKey = "";
   let selectedFindingId = null;
+  let novaDetailOpen=false;
+  const novaLayout=()=>document.documentElement.dataset.layout==='nova';
+  let recoveryDialog=null,recoveryHome=null,confirmHome=null,opsBusy=false;
+  function syncNovaView(){
+    const el=$('operations-workspace'),pane=$('ops-fix-pane');if(!el||!pane)return;
+    const open=novaLayout()&&novaDetailOpen&&!!selectedFindingId;
+    el.classList.toggle('ops-detail-open',open);
+    if(open){
+      if(!recoveryDialog){
+        recoveryHome=document.createComment('recovery pane home');pane.before(recoveryHome);
+        recoveryDialog=document.createElement('dialog');recoveryDialog.className='nova-ops-recovery-dialog';recoveryDialog.setAttribute('aria-labelledby','ops-fix-title');
+        recoveryHome.parentNode.append(recoveryDialog);
+        recoveryDialog.addEventListener('cancel',event=>{event.preventDefault();if(!$('ops-confirm').hidden)closeConfirm(false);else if(!opsBusy)$('ops-resolution-close').click();});
+        recoveryDialog.append(pane);
+      }
+      if(!recoveryDialog.open){$('ops-recovery-progress').hidden=true;recoveryDialog.showModal();}
+    }else if(recoveryDialog){
+      if(confirmHome)closeConfirm(false);
+      if(recoveryDialog.open)recoveryDialog.close();
+      recoveryHome.replaceWith(pane);recoveryDialog.remove();recoveryDialog=null;recoveryHome=null;const progress=$('ops-recovery-progress');if(progress)progress.hidden=true;$('ops-fix-body').inert=false;$('ops-resolution-close').disabled=false;
+    }
+  }
   let systemProfile = null;
   let historyEvents = [];
   const repairAttempts = new Map();
@@ -44,7 +66,7 @@
         position: 'fixed', left: '-9999px', top: '0', width: '1px',
         height: '1px', opacity: '0', pointerEvents: 'none'
       });
-      document.body.appendChild(area);
+      (recoveryDialog?.open ? recoveryDialog : document.body).appendChild(area);
       area.focus({ preventScroll: true });
       area.select();
       area.setSelectionRange(0, area.value.length);
@@ -94,6 +116,7 @@
     if (!root || root.hidden) return;
     root.hidden = true;
     root.setAttribute('aria-hidden', 'true');
+    if(confirmHome){confirmHome.replaceWith(root);confirmHome=null;}
     document.body.classList.remove('ops-confirm-open');
     const resolve = confirmResolver;
     confirmResolver = null;
@@ -148,8 +171,10 @@
     const icon = $('ops-confirm-icon')?.querySelector('i');
     if (icon) icon.className = `fas ${options.icon || (tone === 'danger' ? 'fa-triangle-exclamation' : tone === 'warning' ? 'fa-circle-exclamation' : 'fa-shield-halved')}`;
 
+    if(recoveryDialog?.open){confirmHome=document.createComment('confirmation home');root.before(confirmHome);recoveryDialog.append(root);}
     root.hidden = false;
     root.setAttribute('aria-hidden', 'false');
+    if(document.documentElement.dataset.layout==='nova')window.WGNovaReview?.decorate(root.querySelector('.ops-confirm__sheet'),'operations',options.title||'Confirm repair',options.confirmText||'Continue',tone==='danger');
     document.body.classList.add('ops-confirm-open');
     window.setTimeout(() => ok?.focus(), 0);
     return new Promise(resolve => { confirmResolver = resolve; });
@@ -186,6 +211,11 @@
     line.className = `ops2-status ${tone}`.trim();
     const text = line.querySelector('span:last-child');
     if (text) text.textContent = message;
+    opsBusy=tone==='busy';
+    const progress=$('ops-recovery-progress');if(progress){progress.hidden=!novaLayout()||(!opsBusy&&!recoveryDialog?.open);progress.dataset.tone=tone;progress.querySelector('span').textContent=message;}
+    const pane=$('ops-fix-body');if(pane)pane.inert=opsBusy&&novaLayout();
+    const close=$('ops-resolution-close');if(close)close.disabled=opsBusy&&novaLayout();
+    $('ops-summary')?.classList.toggle('nova-ops-running',opsBusy&&novaLayout());
   }
 
   function findingTone(finding) {
@@ -273,7 +303,7 @@
       button.disabled = !report;
       button.classList.toggle('is-active', filter === key);
       const countNode = button.querySelector('.ops2-summary-copy > b');
-      if (countNode) countNode.textContent = report ? String(c[key] ?? 0) : '—';
+      if (countNode){const next=report?String(c[key]??0):'—';if(countNode.textContent!==next){countNode.textContent=next;if(novaLayout()&&report&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&countNode.animate)countNode.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:240,easing:'ease-out'});}}
     });
     const allCount = report?.checks?.length || 0;
     const setTab = (id, value) => { const el = $(id); if (el) el.textContent = String(value ?? 0); };
@@ -367,7 +397,7 @@
     const total = report.checks?.length || 0;
     const filter = $('ops-filter')?.value || 'all';
     $('ops-findings-title').textContent = 'Findings';
-    $('ops-findings-sub').textContent = `Issues and recommendations from the diagnostic scan · ${list.length} shown of ${total}`;
+    $('ops-findings-sub').textContent = `${list.length} of ${total} findings · Select a row to review`;
 
     if (!list.length) {
       const c = counts();
@@ -407,7 +437,7 @@
   function commandBlock(command) {
     return `<div class="ops2-command-row">
       <code>${esc(command)}</code>
-      <button type="button" class="ops2-copy-command" data-command="${esc(command)}" title="Copy command" aria-label="Copy command"><i class="far fa-copy"></i></button>
+      <button type="button" class="ops2-copy-command" data-command="${esc(command)}" title="Copy command" aria-label="Copy command"><i class="far fa-copy"></i><span class="nova-copy-label">Copy</span></button>
     </div>`;
   }
 
@@ -707,12 +737,12 @@
           <div class="ops2-auto-title"><span class="ops2-auto-icon"><i class="fas fa-screwdriver-wrench"></i></span><span><strong>${safe ? 'Automatic repair (recommended)' : 'Automatic repair (review required)'}</strong><p>${esc(repair.note || 'WG Panel will run a predefined repair and verify the result.')}</p><small>Last attempt: ${esc(lastAttempt)}</small></span></div>
           <button type="button" class="btn ops2-auto-fix ${repair.risk === 'medium' ? 'medium' : ''}" data-repair-action="${esc(repair.action)}"><i class="fas fa-screwdriver-wrench"></i> ${safe ? 'Fix automatically' : 'Review & fix'}</button>
         </div>
-        <div class="ops2-auto-plan">
+        <details class="ops-repair-plan" ${novaLayout()?'':'open'}><summary>What the repair will do <i class="fas fa-chevron-down" aria-hidden="true"></i></summary><div class="ops2-auto-plan">
           <div class="ops2-plan-column"><div class="ops2-plan-title"><span>1</span><strong>Pre-checks</strong></div><ul class="ops2-plan-list">${workflow.pre.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
           <div class="ops2-plan-column"><div class="ops2-plan-title"><span>2</span><strong>Changes</strong></div><ul class="ops2-plan-list">${workflow.run.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
           <div class="ops2-plan-column"><div class="ops2-plan-title"><span>3</span><strong>Verification</strong></div><ul class="ops2-plan-list">${workflow.verify.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
         </div>
-        <div class="ops2-auto-safety"><i class="fas fa-shield-halved"></i><span>${esc(workflow.safety)}</span></div>
+        </details><div class="ops2-auto-safety"><i class="fas fa-shield-halved"></i><span>${esc(workflow.safety)}</span></div>
       </section>` : `
       <section class="ops2-guidance-banner"><span><i class="fas fa-route"></i></span><div><strong>Manual recovery recommended</strong><p>This finding depends on your deployment, so WG Panel will not make an automatic change.</p></div></section>`;
 
@@ -725,31 +755,56 @@
         <div class="ops2-resolution-tags"><span class="ops2-severity ${esc(severity)}">${esc(severityLabel(finding))} severity</span><span class="ops2-category">${esc(categoryLabel(finding.category))}</span></div>
       </section>
 
-      <section class="ops2-facts-grid ops2-facts-grid-3">
+      <details class="nova-ops-disclosure" ${document.documentElement.dataset.layout==='nova'?'':'open'}><summary>Finding details <i class="fas fa-chevron-down" aria-hidden="true"></i></summary><section class="ops2-facts-grid ops2-facts-grid-3">
         <div class="ops2-fact-card"><span><i class="fas fa-file-lines"></i></span><div><strong>What WG Panel found</strong><p>${esc(finding.evidence || 'The diagnostic found a condition that needs review.')}</p></div></div>
         <div class="ops2-fact-card"><span><i class="fas fa-circle-question"></i></span><div><strong>Likely cause</strong><p>${esc(finding.cause || finding.guide || 'The diagnostic could not establish a more specific cause.')}</p></div></div>
         <div class="ops2-fact-card"><span><i class="fas fa-shield-halved"></i></span><div><strong>Why it matters</strong><p>${esc(impactText(finding))}</p></div></div>
-      </section>
+      </section></details>
 
       ${pathReadinessMarkup(finding)}
       ${autoCard}
       ${rollbackMarkup(finding, repair)}
 
-      <section class="ops2-guide-section ops2-manual-card">
+      <details class="nova-ops-disclosure" ${document.documentElement.dataset.layout!=='nova'||!repair?'open':''}><summary>Manual recovery steps <i class="fas fa-chevron-down" aria-hidden="true"></i></summary><section class="ops2-guide-section ops2-manual-card">
         <div class="ops2-guide-title">
           <div class="ops2-guide-title-main"><i class="fas fa-book-open"></i><div><strong>Manual fix path ${repair ? '(alternative)' : ''}</strong><small>Prefer to make the change yourself? Follow these steps.</small></div></div>
         </div>
         <div class="ops2-guide-flow">${guideSteps.map((step, i) => guideStepMarkup(step, i)).join('')}</div>
-      </section>
+      </section></details>
 
       ${finding.when_ok ? `<section class="ops2-intentional-note"><i class="fas fa-circle-info"></i><div><strong>Could this be intentional?</strong><p>${esc(finding.when_ok)}</p></div></section>` : ''}
 
       ${advanced.length ? `<details class="ops2-advanced"><summary><span><i class="fas fa-terminal"></i><span><strong>Advanced commands</strong><small>For experienced administrators</small></span></span><i class="fas fa-chevron-down"></i></summary><div class="ops2-advanced-body">${advanced.map(commandBlock).join('')}</div></details>` : ''}
     `;
+    if(novaLayout()) organizeRecovery(body, !!repair);
     updateJourney(repair ? 'repair' : 'review');
   }
 
+  function organizeRecovery(body, hasRepair) {
+    const tabs=document.createElement('div');tabs.className='nova-recovery-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Recovery sections');
+    const panels=document.createElement('div');panels.className='nova-recovery-panels';
+    const details=[...body.querySelectorAll(':scope > .nova-ops-disclosure')];
+    const commands=body.querySelector(':scope > .ops2-advanced');
+    const groups=[['overview','Overview','fa-circle-info',details[0]],['guide','Manual guide','fa-book-open',details[1]],['commands','Commands','fa-terminal',commands]].filter(x=>x[3]);
+    const buttons=[];
+    for(const [key,label,icon,content] of groups){
+      const button=document.createElement('button');button.type='button';button.dataset.recoveryTab=key;button.innerHTML=`<i class="fas ${icon}" aria-hidden="true"></i> ${label}`;tabs.append(button);buttons.push(button);
+      content.open=true;content.classList.add('nova-recovery-section');content.dataset.recoveryPanel=key;panels.append(content);
+    }
+    const issue=body.querySelector(':scope > .ops2-resolution-issue');
+    const overview=panels.querySelector('[data-recovery-panel=overview]');
+    if(overview){for(const child of [...body.children])if(child!==issue){overview.append(child);}}
+    body.append(tabs,panels);
+    panels.querySelectorAll('.ops2-auto-card details').forEach(d=>d.open=false);
+    const verify=document.createElement('button');verify.type='button';verify.className='btn secondary nova-recovery-verify';verify.dataset.recoveryVerify='1';verify.innerHTML='<i class="fas fa-stethoscope"></i> Run verification';body.append(verify);
+    const activate=key=>{for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.recoveryTab===key));for(const c of panels.children)c.hidden=c.dataset.recoveryPanel!==key;};
+    for(const b of buttons)b.addEventListener('click',()=>activate(b.dataset.recoveryTab));
+    activate(hasRepair?'overview':'guide');
+  }
+
+  new MutationObserver(()=>{syncNovaView();if(selectedFindingId)renderResolution((report?.checks||[]).find(x=>x.id===selectedFindingId)||null);}).observe(document.documentElement,{attributes:true,attributeFilter:['data-layout']});
   function render() {
+    syncNovaView();
     updateSummary();
     if (!report) updateJourney('diagnose');
     else if (!selectedFindingId) updateJourney('review');
@@ -765,10 +820,12 @@
 
   function selectFinding(id, { scroll = false } = {}) {
     selectedFindingId = id;
+    novaDetailOpen=true;syncNovaView();
     renderFindings();
     const finding = (report?.checks || []).find(item => item.id === id) || null;
     renderResolution(finding);
-    if (scroll && window.matchMedia('(max-width: 920px)').matches) {
+    if(novaLayout()&&scroll){$('ops-resolution-close')?.focus({preventScroll:true});if(recoveryDialog)recoveryDialog.scrollTop=0;}
+    else if (scroll && window.matchMedia('(max-width: 920px)').matches) {
       $('ops-fix-pane')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
@@ -789,7 +846,7 @@
 
   async function runVerification({ afterRepair = false } = {}) {
     if (!report) return;
-    const button = $('ops-run-verification');
+    const button = $('ops-run-verification') || $('ops-fix-body')?.querySelector('[data-recovery-verify]');
     if (button) button.disabled = true;
     setStatus('Running read-only verification…', 'busy');
     const previousId = selectedFindingId;
@@ -863,7 +920,7 @@
     setStatus('Running read-only diagnostic checks…', 'busy');
     try {
       report = await api('/api/operations/scan', reportPayload());
-      selectedFindingId = chooseInitialFinding();
+      novaDetailOpen=false;selectedFindingId = novaLayout()?null:chooseInitialFinding();
       $('ops-export').disabled = false;
       $('ops-filter').value = 'all';
       $('ops-category').value = 'all';
@@ -887,7 +944,7 @@
 
   function resetForScope() {
     report = null;
-    selectedFindingId = null;
+    selectedFindingId = null;novaDetailOpen=false;syncNovaView();
     $('ops-export').disabled = true;
     $('ops-repair-safe').disabled = true;
     document.querySelectorAll('[data-summary-status]').forEach(button => {
@@ -1048,21 +1105,21 @@
     $('ops-prev')?.addEventListener('click',()=>{findingsPage=Math.max(1,findingsPage-1);renderFindings();});
     $('ops-next')?.addEventListener('click',()=>{findingsPage++;renderFindings();});
     $('ops-export')?.addEventListener('click', exportReport);
-    $('ops-search')?.addEventListener('input', () => { selectedFindingId = null; render(); });
+    $('ops-search')?.addEventListener('input', () => { selectedFindingId = null; novaDetailOpen=false; render(); });
     document.querySelector('.ops2-status-tabs')?.addEventListener('click', event => {
       const button = event.target.closest('[data-ops-filter]');
       if (!button || !report) return;
       $('ops-filter').value = button.dataset.opsFilter || 'all';
-      selectedFindingId = null;
+      selectedFindingId = null; novaDetailOpen=false;
       render();
     });
 
     $('ops-filter')?.addEventListener('change', () => {
-      selectedFindingId = null;
+      selectedFindingId = null; novaDetailOpen=false;
       render();
     });
     $('ops-category')?.addEventListener('change', () => {
-      selectedFindingId = null;
+      selectedFindingId = null; novaDetailOpen=false;
       render();
     });
     $('ops-sort')?.addEventListener('change', renderFindings);
@@ -1085,7 +1142,7 @@
         return;
       }
       $('ops-filter').value = key;
-      selectedFindingId = null;
+      selectedFindingId = null; novaDetailOpen=false;
       render();
     });
 
@@ -1107,12 +1164,13 @@
         const details = $('ops-fix-body')?.querySelector('.ops2-advanced');
         if (details) {
           details.open = true;
+          $('ops-fix-body')?.querySelector('[data-recovery-tab=commands]')?.click();
           details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
         return;
       }
 
-      const verify = event.target.closest('#ops-run-verification');
+      const verify = event.target.closest('#ops-run-verification,[data-recovery-verify]');
       if (verify) {
         await runVerification();
         return;
@@ -1136,6 +1194,7 @@
         });
         if (!confirmed) return;
         rollbackButton.disabled = true;
+        setStatus('Restoring previous server state…','busy');
         try {
           const result = await api('/api/operations/rollback', { ...reportPayload(), token, confirm: true });
           for (const [key, value] of rollbackAvailable.entries()) if (value?.token === token) rollbackAvailable.delete(key);
@@ -1168,9 +1227,10 @@
     });
 
     $('ops-resolution-close')?.addEventListener('click', () => {
-      selectedFindingId = null;
+      if(opsBusy)return;const previous=selectedFindingId;novaDetailOpen=false;selectedFindingId = null;syncNovaView();
       renderFindings();
       renderResolution(null);
+      if(novaLayout()){const button=[...document.querySelectorAll('[data-select-finding]')].find(b=>b.dataset.selectFinding===previous);(button||$('ops-search'))?.focus();}
     });
 
     $('ops-history')?.addEventListener('click', event => {
@@ -1179,7 +1239,7 @@
       const row = button.closest('.ops2-history-row');
       if (!row?._reportPayload) return;
       report = row._reportPayload;
-      selectedFindingId = chooseInitialFinding();
+      novaDetailOpen=false;selectedFindingId = novaLayout()?null:chooseInitialFinding();
       $('ops-filter').value = 'all';
       $('ops-category').value = 'all';
       $('ops-sort').value = 'severity';
@@ -1239,4 +1299,75 @@
   }
 
   init();
+})();
+
+// C1: explicit read-only snapshot, separate from diagnostic/repair state.
+(() => {
+  'use strict';
+  const root = document.getElementById('ops-perf');
+  if (!root) return;
+  const status = document.getElementById('ops-perf-status');
+  const grid = document.getElementById('ops-perf-grid');
+  const refresh = document.getElementById('ops-perf-refresh');
+  const download = document.getElementById('ops-perf-export');
+  let report = null, loading = false;
+  const number = (value, suffix = '') => typeof value === 'number' && Number.isFinite(value) ? `${value.toLocaleString()}${suffix}` : 'Unknown';
+  const labels = {fresh:'Fresh heartbeat',stale:'Stale',unknown:'Unknown',not_ready:'Not ready',ready:'Ready',starting:'Starting',version_mismatch:'Version mismatch',unavailable:'Unavailable',mixed_workers:'Mixed workers',needs_attention:'Needs attention',last_reconciliation_ok:'Last reconciliation OK',block:'Block mode',monitor:'Monitor mode',disabled:'Disabled'};
+  const state = x => Object.prototype.hasOwnProperty.call(labels, x) ? labels[x] : 'Unknown';
+  const yesno = x => x === true ? 'Yes' : x === false ? 'No' : 'Unknown';
+  function card(title, pairs) {
+    const section = document.createElement('section'); section.className = 'ops-perf-card';
+    const heading = document.createElement('h3'); heading.textContent = title; section.append(heading);
+    const list = document.createElement('dl');
+    for (const [label,value] of pairs) {
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = label; dd.textContent = value; row.append(dt,dd); list.append(row);
+    }
+    section.append(list); grid.append(section);
+  }
+  function render(data) {
+    const api = data.api || {}, db = data.database || {}, q = data.queue || {}, inv = data.inventory || {};
+    const bots = data.bots || {}, qos = data.qos || {}, http = data.http_protection || {};
+    grid.replaceChildren();
+    card('API timing · this worker', [['Recent p95',number(api.p95_ms,' ms')],['Samples',number(api.samples)],['HTTP 5xx',number(api.server_errors)]]);
+    card('PostgreSQL', [['Database connections',number(db.database_connections)],['Cluster client connections',number(db.cluster_connections)],['Cluster max connections',number(db.max_connections)],['Visible database lock waits',number(db.visible_lock_waits)]]);
+    card('Provisioning queue', [['Queued',number(q.queued)],['Due by timestamp',number(q.due)],['Running',number(q.running)],['Review required',number(q.review)],['Oldest queued age',q.queued===0?'No queued jobs':number(q.oldest_queued_seconds,' s')],['Worker compatibility',state(data.provision_worker?.state)]]);
+    card('Telegram heartbeats', [['Administrator',state(bots.admin?.state)],['Admin age',number(bots.admin?.age_seconds,' s')],['Reseller scheduler',state(bots.reseller?.state)],['Reseller age',number(bots.reseller?.age_seconds,' s')],['Plan shop worker',state(bots.shop?.state)],['Shop age',number(bots.shop?.age_seconds,' s')]]);
+    card('Network inventory', [['Local interfaces configured',number(inv.local_interfaces)],['Enabled remote nodes',number(inv.enabled_nodes)],['Stale enabled nodes',number(inv.stale_nodes)],['QoS',state(qos.state)],['QoS observation age',number(qos.age_seconds,' s')]]);
+    card('HTTP Protection', [['Configured policy',state(http.state)],['Host escalation configured',yesno(http.host_escalation_configured)],['Live enforcement verified','No']]);
+  }
+  async function load() {
+    if (loading) return;
+    loading = true; refresh.disabled = true; download.disabled = true;
+    status.textContent = 'Collecting local observations…';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch('/api/operations/performance',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+      if (response.status===401 || response.status===403 || response.redirected) {
+        report = null; grid.replaceChildren(); status.textContent = 'Administrator sign-in required.'; return;
+      }
+      if (!response.ok) throw new Error('unavailable');
+      const data = await response.json();
+      if (data.ok !== true || !Number.isFinite(data.observed_at)) throw new Error('invalid');
+      render(data); report = data;
+      const date = new Date(data.observed_at*1000);
+      let formatted = date.toLocaleString();
+      try { if (window.wgPanelFormatDateTime) formatted = window.wgPanelFormatDateTime(date.toISOString(), {seconds:true}); } catch (_) {}
+      status.textContent = `Snapshot: ${formatted} · refresh to update`;
+      download.disabled = false;
+    } catch (_) {
+      status.textContent = report ? 'Refresh failed · showing previous snapshot (export disabled).' : 'Performance snapshot unavailable. Try again.';
+    } finally {
+      clearTimeout(timeout); loading = false; refresh.disabled = false;
+    }
+  }
+  root.addEventListener('toggle',() => {if(root.open && !report) load();});
+  refresh.addEventListener('click',load);
+  download.addEventListener('click',() => {
+    if (!report || download.disabled) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+    const a = document.createElement('a'); a.href = url; a.download = 'wgpanel-performance.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  });
 })();

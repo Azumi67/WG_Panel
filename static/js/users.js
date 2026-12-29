@@ -104,6 +104,11 @@
     return String(p.status || p.panel_status || "offline").toLowerCase();
   }
 
+  function novaHandshakeAge(value) {
+    const n = Math.max(0, Math.floor(Number(value)));
+    const d = Math.floor(n / 86400), h = Math.floor(n % 86400 / 3600), m = Math.floor(n % 3600 / 60);
+    return d ? `${d}d ${h}h ago` : h ? `${h}h ${m}m ago` : m ? `${m}m ${n % 60}s ago` : `${n}s ago`;
+  }
   function connStatus(p) {
     return String(
       p.conn_status || p.connection_status || "offline",
@@ -1955,6 +1960,7 @@
       <div class="peer-actions peer-action-dock" role="group" aria-label="Peer actions">
         <button type="button" class="peer-action-button" data-peer-action="edit" title="Edit peer" aria-label="Edit peer" data-id="${pKey}"><i class="fas fa-edit" aria-hidden="true"></i><span class="peer-action-label">Edit</span></button>
         <button type="button" class="peer-action-button" data-peer-action="logs" title="Peer logs" aria-label="Peer logs" data-id="${pKey}"><i class="fas fa-list" aria-hidden="true"></i><span class="peer-action-label">Logs</span></button>
+        ${window.RESELLER_PERMISSIONS?.includes('manage_content_protection') && !p.subscription_id && Number.isSafeInteger(Number(p.id)) && Number(p.id)>0 ? `<a class="peer-action-button" href="/r/adguard?kind=peers&amp;customer=${Number(p.id)}" title="AdGuard protection"><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="peer-action-label">AdGuard</span></a>` : ''}
         ${window.WG_PANEL_IS_ADMIN ? `<button type="button" class="peer-action-button peer-diagnose-action" data-peer-action="diagnose" title="Diagnose connection" aria-label="Diagnose connection" data-id="${pKey}"><i class="fas fa-stethoscope" aria-hidden="true"></i><span class="peer-action-label">Diagnose</span></button>` : ""}
         <button type="button" class="peer-action-button" data-peer-action="download" title="Download config" aria-label="Download config" data-id="${pKey}"><i class="fas fa-download" aria-hidden="true"></i><span class="peer-action-label">Download</span></button>
         <button type="button" class="peer-action-button" data-peer-action="qr" title="Show QR and download" aria-label="Show QR and download" data-id="${pKey}"><i class="fas fa-qrcode" aria-hidden="true"></i><span class="peer-action-label">QR code</span></button>
@@ -2108,6 +2114,7 @@
       )
       .join("");
 
+    if(window.RESELLER_PERMISSIONS?.includes('manage_content_protection') && !peer.subscription_id && Number.isSafeInteger(Number(peer.id)) && Number(peer.id)>0){const a=document.createElement('a');a.className='peer-mobile-action-item';a.href='/r/adguard?kind=peers&customer='+Number(peer.id);a.innerHTML='<span class="peer-mobile-action-item-icon"><i class="fas fa-shield-halved" aria-hidden="true"></i></span><span class="peer-mobile-action-item-copy"><b>AdGuard</b><small>Manage customer protection</small></span>';list.prepend(a);}
     sheet.hidden = false;
     requestAnimationFrame(() => sheet.classList.add("open"));
     document.body.classList.add("peer-mobile-sheet-open");
@@ -2403,6 +2410,258 @@
     });
   }
 
+  // Nova is a separate presentation of the authorized, scoped peer inventory.
+  // Original cards, form handlers, filters and permission selectors remain authoritative.
+  const novaPeerState = {scope:null, ready:false, selected:null, tab:'overview', baseline:null, points:[], range:300, latest:null, stale:false};
+  const novaOn = () => document.documentElement.dataset.layout === 'nova';
+  const novaBytes = b => fmtAmountMiB(Number(b)/1048576, 'Mi');
+  function novaRuntime(p, direction) {
+    if (p.runtime_sample_available === false) return null;
+    const raw = p[direction+'_bytes'];
+    // Do not derive rates from rounded MiB or missing runtime counters.
+    return raw != null && raw !== '' && Number.isSafeInteger(Number(raw)) && Number(raw)>=0 ? Number(raw) : null;
+  }
+  function novaTransfer(p, dir) {
+    const v=novaRuntime(p,dir);
+    if(v!==null) return novaBytes(v);
+    const n=p[dir] ?? p[dir+'_mib'];
+    return p.runtime_sample_available!==false && n!=null && n!=='' && Number.isFinite(Number(n)) ? fmtAmountMiB(Number(n),'Mi') : '—';
+  }
+  function novaQuota(p) {
+    const used=usedBytes(p), cap=toMiB(p.data_limit,p.limit_unit)*1048576;
+    if(p.unlimited) return `<strong>${novaBytes(used)}</strong><small>No data cap</small>`;
+    if(!Number.isFinite(cap)||cap<=0) return `<strong>${novaBytes(used)}</strong><small>Limit not reported</small>`;
+    const pct=Math.min(100,Math.max(0,100*used/cap));
+    return `<strong>${novaBytes(used)} <small>/ ${novaBytes(cap)}</small></strong><progress max="100" value="${pct}" aria-label="Data used"></progress><small>${novaBytes(Math.max(0,cap-used))} left</small>`;
+  }
+  function novaStatus(p) {
+    const state=panelStatus(p), online=connStatus(p)==='online';
+    const label=state==='blocked'?'Blocked':state!=='online'?'Disabled':online?'Online':'Offline';
+    return `<span class="nova-peer-pill ${label.toLowerCase()}"><i></i>${label}</span>`;
+  }
+  function novaExpiry(p) {
+    if(p.unlimited) return 'No expiry';
+    if(!itStarted(p)) return 'On first use';
+    const exp=effectiveExpiryTs(p);
+    return p.expires_at_display || (exp?fmtLocalTs(exp):'—');
+  }
+  function novaFirst(p) {return p.first_used_at_display || (p.first_used_at_ts?fmtLocalTs(p.first_used_at_ts):p.first_used_at?fmtLocalTs(tsFrom(p.first_used_at)):'Not recorded');}
+  function novaProtocolBadge(p) {
+    const protocol = p.protocol;
+    return protocol === "amneziawg" || protocol === "awg" ? '<span class="nova-proto awg">AWG</span>' : protocol === "wireguard" || protocol === "wg" ? '<span class="nova-proto wg">WG</span>' : '';
+  }
+  function novaPeerRow(card,p) {
+    // Build for all modes so switching layouts needs no new fetch or backend state.
+    if(!document.getElementById('nova-peer-inspector')) return;
+    let row=card.querySelector('.nova-peer-row');
+    if(!row){row=document.createElement('div');row.className='nova-peer-row';card.prepend(row);}
+    const key=peerEsc(peerDomKey(p)), avatar=peerAvatarMeta(p);
+    const name=peerEsc(p.name||'Unnamed peer'), owner=peerEsc(p.reseller_owner?.username||'Administrator');
+    const markup=`<button type="button" class="nova-peer-select" data-nova-select="${key}" aria-pressed="${novaPeerState.selected===peerDomKey(p)}"><span class="nova-peer-avatar ${avatar.tone}">${peerEsc(avatar.letter)}</span><span><strong>${name}</strong><small>${owner}</small></span></button><div class="nova-peer-cell nova-row-status">${novaStatus(p)}${panelStatus(p)==='online'?'<small>Enabled</small>':''}${isDepleting(p)?'<small class="nova-near-limit">Near limit</small>':''}</div><div class="nova-peer-cell nova-row-network"><strong>${peerEsc(p.address||'—')} ${novaProtocolBadge(p)}</strong><small title="${peerEsc(endpointDisplay(p))}">${peerEsc(endpointDisplay(p)||'—')}</small></div><div class="nova-peer-cell nova-row-transfer"><span><i class="fas fa-arrow-down"></i>${novaTransfer(p,'rx')}</span><span><i class="fas fa-arrow-up"></i>${novaTransfer(p,'tx')}</span></div><div class="nova-peer-cell nova-row-quota">${novaQuota(p)}</div><div class="nova-peer-cell nova-row-expiry">${peerEsc(novaExpiry(p))}</div><button type="button" class="nova-peer-more" data-nova-tools="${key}" aria-label="Manage ${name}" title="Peer actions" aria-haspopup="dialog"><i class="fas fa-ellipsis"></i></button>`;
+    if(row.dataset.novaMarkup!==markup){if(window.WGWorkspace&&row.childNodes.length){const next=document.createElement('div');next.className=row.className;next.innerHTML=markup;window.WGWorkspace.patch(row,next);}else row.innerHTML=markup;row.dataset.novaMarkup=markup;}
+  }
+  function novaCard(key){return $$('.peers-container .peer-card').find(c=>c.dataset.id===String(key));}
+  function novaAllowed(card,act,checkPermissions=true) {
+    if(!card)return null;
+    if(window.WGTeamActionAllowed&&!window.WGTeamActionAllowed(act,'peer'))return null;
+    if(document.documentElement.hasAttribute('data-reseller-workspace')&&!window.applyResellerPermissions)return null;
+    if(checkPermissions)window.applyResellerPermissions?.(card);
+    if(!['edit','qr','enable','disable','delete','download','link','logs','diagnose','reset-data','reset-timer'].includes(act))return null;
+    const b=card.querySelector(`.peer-actions-row [data-peer-action="${act}"]`);
+    return b&&!b.hidden&&!b.disabled&&b.style.display!=='none'?b:null;
+  }
+  // The same action menu is opened from the row or the inspector. It lives
+  // outside the refreshed inventory so polling never replaces a focused item.
+  let novaMenu=null, novaMenuKey=null, novaMenuAnchor=null;
+  let novaLogView=null;
+  function novaCloseMenu() { if(novaMenu?.open)novaMenu.close(); }
+  function novaClearLogView(){novaLogView?.controller?.abort();novaLogView=null;}
+  function novaMenuItems(card,p){
+    const group=(title,items)=>{
+      const rows=items.filter(([action])=>novaAllowed(card,action,false)).map(([action,label,icon,tone=''])=>`<button type="button" class="nova-menu-item ${tone}" data-nova-action="${action}"><i class="fas ${icon}" aria-hidden="true"></i><span>${label}</span></button>`).join('');
+      return rows?`<section class="nova-menu-group"><h3>${title}</h3>${rows}</section>`:'';
+    };
+    return [window.RESELLER_PERMISSIONS?.includes('manage_content_protection') && !p.subscription_id && Number.isSafeInteger(Number(p.id)) && Number(p.id)>0 ? `<section class="nova-menu-group"><h3>Protection</h3><a class="nova-menu-item" href="/r/adguard?kind=peers&amp;customer=${Number(p.id)}"><i class="fas fa-shield-halved"></i><span>AdGuard protection</span></a></section>` : '',group('Management',[['edit','Edit peer','fa-pen'],panelStatus(p)==='online'?['disable','Disable access','fa-ban','caution']:['enable','Enable access','fa-play']]),group('Configuration',[['download','Download configuration','fa-download'],['qr','Show QR code','fa-qrcode'],['link','Copy user link','fa-link']]),group('Activity &amp; maintenance',[['logs','View activity logs','fa-list'],['diagnose','Diagnose connection','fa-stethoscope'],['reset-data','Reset data usage','fa-gauge','caution'],['reset-timer','Reset validity timer','fa-clock','caution']]),group('Danger zone',[['delete','Delete peer','fa-trash','danger']])].join('');
+  }
+  function novaOpenMenu(anchor){
+    const key=novaPeerState.selected,card=novaCard(key),p=card&&findPeer(key);
+    if(!p||card.style.display==='none'||card.dataset._match!=='1'||card.classList.contains('peer-action-busy'))return;
+    window.applyResellerPermissions?.(card);
+    const items=novaMenuItems(card,p);
+    if(!novaMenu){
+      novaMenu=document.createElement('dialog');novaMenu.id='nova-peer-action-menu';novaMenu.setAttribute('aria-labelledby','nova-peer-menu-title');document.body.append(novaMenu);
+      novaMenu.addEventListener('click',e=>{if(e.target===novaMenu||e.target.closest('[data-nova-menu-close]'))novaCloseMenu();});
+      novaMenu.addEventListener('close',()=>{if(novaMenu.open)return;const previous=novaMenuAnchor;novaMenuKey=null;novaMenuAnchor=null;if(previous?.isConnected){previous.setAttribute('aria-expanded','false');if(document.activeElement===document.body)previous.focus({preventScroll:true});}});
+    }
+    if(novaMenu.open)novaCloseMenu();
+    novaMenuKey=key;novaMenuAnchor=anchor;anchor.setAttribute('aria-expanded','true');
+    novaMenu.innerHTML=`<div class="nova-menu-shell"><header class="nova-menu-head"><div><strong id="nova-peer-menu-title">Peer actions</strong><small>${peerEsc(p.name||'Unnamed peer')} · ${peerEsc(p.address||'—')}</small></div><button type="button" data-nova-menu-close aria-label="Close peer actions"><i class="fas fa-times" aria-hidden="true"></i></button></header><div class="nova-menu-list">${items||'<p class="nova-menu-empty">No actions available in this workspace.</p>'}</div></div>`;
+    novaMenu.style.removeProperty('--na-peer-menu-max');
+    novaMenu.showModal();
+    const rect=anchor.getBoundingClientRect(),width=novaMenu.offsetWidth;
+    const below=Math.max(0,innerHeight-rect.bottom-14),above=Math.max(0,rect.top-14);
+    const up=below<novaMenu.offsetHeight&&above>below;
+    if(!matchMedia('(max-width:740px)').matches)novaMenu.style.setProperty('--na-peer-menu-max',`${Math.max(80,innerHeight-16)}px`);
+    const height=novaMenu.offsetHeight;
+    novaMenu.style.setProperty('--nova-menu-x',`${Math.max(8,Math.min(document.documentElement.clientWidth-width-8,rect.right-width))}px`);
+    novaMenu.style.setProperty('--nova-menu-y',`${Math.max(8,Math.min(innerHeight-height-8,up?rect.top-height-6:rect.bottom+6))}px`);
+    novaMenu.querySelector('[data-nova-menu-close]').focus({preventScroll:true});
+  }
+  function novaLoadLogs(card){
+    const key=novaPeerState.selected,scope=novaPeerState.scope;
+    if(!novaAllowed(card,'logs',false))return;
+    if(novaLogView?.key===key&&novaLogView.scope===scope)return;
+    novaClearLogView();
+    const controller=new AbortController(),view={key,scope,controller,state:'loading',events:[]};novaLogView=view;
+    fetch(api(apiPeerPath(key,'/logs')),{credentials:'same-origin',signal:controller.signal}).then(r=>{if(!r.ok)throw new Error('Logs unavailable');return r.json();}).then(data=>{
+      if(novaLogView!==view)return;
+      if(!Array.isArray(data?.logs))throw new Error('Invalid logs');
+      const eventTime=l=>typeof l.time==='number'?normEpoch(l.time):tsFrom(l.time)||0;view.events=data.logs.filter(l=>l&&typeof l==='object').slice().sort((a,b)=>eventTime(b)-eventTime(a)).slice(0,8);view.state='ready';
+    }).catch(()=>{if(novaLogView===view)view.state='error';}).finally(()=>{if(novaLogView===view&&novaOn()&&novaPeerState.tab==='logs'&&novaPeerState.selected===key&&novaPeerState.scope===scope)novaRenderInspector();});
+  }
+  function novaLogMarkup(card){
+    if(!novaAllowed(card,'logs',false))return '<p>Activity logs are not available in this workspace.</p>';
+    const v=novaLogView?.key===novaPeerState.selected&&novaLogView.scope===novaPeerState.scope?novaLogView:null;
+    if(!v||v.state==='loading')return '<p role="status">Loading recent events…</p>';
+    if(v.state==='error')return '<p role="status">Could not load recent events. Reopen this tab to retry.</p>';
+    if(!v.events.length)return '<p>No recorded events yet.</p>';
+    return `<ol class="nova-inspect-events">${v.events.map(l=>{const t=typeof l.time==='number'?normEpoch(l.time):tsFrom(l.time);return `<li><i class="fas fa-clock" aria-hidden="true"></i><div><strong>${peerEsc(String(l.event||'Event').replace(/_/g,' '))}</strong><small>${peerEsc(l.time_display||(t?fmtLocalTs(t):String(l.time||'—')))}</small></div></li>`;}).join('')}</ol><small class="nova-inspect-log-note">Latest recorded events. Full history and export are in Peer actions.</small>`;
+  }
+  function novaRenderInspector() {
+    const host=$('#nova-peer-inspector');if(!host||!novaOn()||!novaPeerState.ready)return;
+    const cards=$$('.peers-container .peer-card').filter(c=>c.style.display!=='none'&&c.dataset._match==='1');
+    let card=cards.find(c=>c.dataset.id===novaPeerState.selected)||cards[0];
+    novaPeerState.selected=card?.dataset.id||null;
+    if(novaMenu?.open&&novaMenuKey!==novaPeerState.selected)novaCloseMenu();
+    if(novaLogView&&(novaLogView.key!==novaPeerState.selected||novaPeerState.tab!=='logs'))novaClearLogView();
+    $$('.nova-peer-select').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.novaSelect===novaPeerState.selected)));
+    const p=card&&findPeer(card.dataset.id);
+    if(!p){host.innerHTML='<div class="nova-inspector-empty"><i class="fas fa-user"></i><strong>No peer selected</strong><small>Select an available peer to inspect its access and usage.</small></div>';return;}
+    window.applyResellerPermissions?.(card);
+    const a=peerAvatarMeta(p), kv=(k,v)=>`<div><dt>${k}</dt><dd>${peerEsc(String(v??'—'))}</dd></div>`;
+    const overview=`<section class="nova-inspect-panel"><h3>Connection status</h3><div class="nova-connection-block"><span class="nova-connection-ring ${connStatus(p)}"><i class="fas fa-wifi"></i><b>${connStatus(p)==='online'?'Online':'Offline'}</b></span><dl>${kv('Access',panelStatus(p)==='online'?'Enabled':panelStatus(p)==='blocked'?'Blocked':'Disabled')}${kv('Handshake',p.latest_handshake_age!=null&&Number.isFinite(Number(p.latest_handshake_age))?`${novaHandshakeAge(p.latest_handshake_age)}`:'Not reported')}${isBlocked(p)?kv('Reason',p.status_reason_label||p.status_reason||'Blocked'):''}${kv('Runtime sample',novaRuntime(p,'rx')!==null&&novaRuntime(p,'tx')!==null?'Available':'Unavailable')}</dl></div></section><section class="nova-inspect-panel"><h3>Usage &amp; quota</h3><div class="nova-inspect-quota">${novaQuota(p)}</div><div class="nova-inspect-transfer"><span><i class="fas fa-arrow-down"></i> ${novaTransfer(p,'rx')}<small>Server RX</small></span><span><i class="fas fa-arrow-up"></i> ${novaTransfer(p,'tx')}<small>Server TX</small></span></div></section><dl class="nova-inspect-facts">${kv('Expires',novaExpiry(p))}${kv('First use',novaFirst(p))}${kv('Endpoint',endpointDisplay(p)||'—')}${kv('Interface',p.iface||'—')}${kv('Owner',p.reseller_owner?.username||'Administrator')}${kv('Phone',p.phone_number||'—')}${kv('Telegram',p.telegram_id||'—')}${kv('Time policy',timeBadge(p))}</dl>`;
+    const config=`<section class="nova-inspect-panel"><h3>Configuration details</h3><dl>${kv('Address',p.address)}${kv('Server endpoint',endpointDisplay(p)||'—')}${kv('Interface',p.iface)}${kv('Protocol',p.protocol==='amneziawg'?'AmneziaWG':p.protocol==='wireguard'?'WireGuard':'Not reported')}</dl></section>`;
+    if(novaPeerState.tab==='logs')novaLoadLogs(card);
+    const logs=`<section class="nova-inspect-panel"><h3>Activity history</h3>${novaLogMarkup(card)}</section>`;
+    const details=`<section class="nova-inspect-panel"><h3>Peer details</h3><dl>${kv('Phone',p.phone_number||'—')}${kv('Telegram',p.telegram_id||'—')}${kv('Time policy',timeBadge(p))}${kv('Owner',p.reseller_owner?.username||'Administrator')}${kv('First use',novaFirst(p))}${kv('Expires',novaExpiry(p))}</dl></section>`;
+    const tabs=[['overview','Overview','fa-chart-simple'],['config','Config','fa-sliders'],['logs','Logs','fa-list'],['details','Details','fa-id-card']];
+    const markup=`<header class="nova-inspect-head"><span class="nova-peer-avatar ${a.tone}">${peerEsc(a.letter)}</span><div><h2>${peerEsc(p.name||'Unnamed peer')}</h2><small>${peerEsc(p.address||'—')} ${novaProtocolBadge(p)}</small></div>${novaStatus(p)}<button type="button" class="nova-peer-more nova-inspect-more" data-nova-inspect-menu aria-label="Peer actions" title="Peer actions" aria-haspopup="dialog" aria-expanded="${Boolean(novaMenu?.open&&novaMenuKey===novaPeerState.selected&&novaMenuAnchor?.hasAttribute('data-nova-inspect-menu'))}"><i class="fas fa-ellipsis" aria-hidden="true"></i></button></header><nav class="nova-inspect-tabs" aria-label="Peer information sections">${tabs.map(([k,label,icon])=>`<button type="button" data-nova-tab="${k}" aria-pressed="${novaPeerState.tab===k}"><i class="fas ${icon}" aria-hidden="true"></i>${label}</button>`).join('')}</nav><div class="nova-inspect-body" data-inspector-tab="${novaPeerState.tab}">${({overview,config,logs,details})[novaPeerState.tab]||overview}</div>`;
+    if(window.WGWorkspace)window.WGWorkspace.html(host,markup);else if(host.innerHTML!==markup)host.innerHTML=markup;
+  }
+  function novaResetScope(scope,iface) {
+    if(!$('#nova-peer-chart'))return;
+    const key=JSON.stringify([scope||'',iface??'',SELECTED_IFACE_NAME||'']);
+    if(key===novaPeerState.scope)return;
+    novaCloseMenu();novaClearLogView();
+    Object.assign(novaPeerState,{scope:key,ready:false,selected:null,tab:'overview',baseline:null,points:[],latest:null,stale:false,coverage:null,trafficNote:"Waiting for the first runtime sample"});
+    const deck=$('.nova-peer-workspace');if(deck)deck.dataset.hasOnline="false";
+    const host=$('#nova-peer-inspector');if(host)host.innerHTML='<div class="nova-inspector-empty">Loading selected interface…</div>';
+    for(const n of $$('.nova-peer-stat strong'))n.textContent='—';
+    novaDrawTraffic();
+  }
+  function novaSampleTraffic(peers,scope,iface) {
+    if(!$('#nova-peer-chart'))return;
+    novaResetScope(scope,iface);
+    novaPeerState.ready=true;
+    const c=peerTagCounts(peers), runtimeTotals=peers.map(p=>[novaRuntime(p,'rx'),novaRuntime(p,'tx')]), transfer=runtimeTotals.every(v=>v.every(n=>n!==null))?novaBytes(runtimeTotals.reduce((sum,v)=>sum+v[0]+v[1],0)):'—';
+    const values={total:c.total,online:c.online,offline:c.offline,disabled:c.disabled,transfer,access:c.total?`${Math.round(c.enabled/c.total*100)}%`:'—'};
+    const deck=$('.nova-peer-workspace'); if(deck) deck.dataset.hasOnline=String(c.online>0);
+    for(const [k,v] of Object.entries(values)){const el=$('#nova-peer-'+k);if(el)el.textContent=v;}
+    const now=Date.now(), all=new Map(peers.map(p=>[peerDomKey(p),[novaRuntime(p,'rx'),novaRuntime(p,'tx')]]));
+    // Disabled/absent peers must not blank the whole chart. Measure only peers
+    // with exact counters, report coverage and require identical sets per interval.
+    const map=new Map([...all].filter(([,values])=>values.every(n=>n!==null)));
+    const coverage=map.size+' of '+all.size+' visible peers measured';
+    novaPeerState.coverage=coverage;
+    const previous=novaPeerState.baseline, dt=previous?(now-previous.at)/1000:0;
+    // Membership changes, unavailable samples, counter resets and long polling gaps
+    // start a new baseline instead of generating artificial spikes or zeros.
+    let rx=0,tx=0,valid=!!previous&&dt>=0.5&&dt<=90&&map.size>0&&map.size===previous.map.size;
+    for(const [k,v] of map){const old=previous?.map.get(k);if(!old||v.some(x=>x===null)||old.some(x=>x===null)||v.some((x,i)=>x<old[i])){valid=false;break;}rx+=v[0]-old[0];tx+=v[1]-old[1];}
+    novaPeerState.trafficNote=!all.size?'No visible peers to measure':
+      !map.size?'Runtime counters unavailable · check interface and collector status':
+      !previous?'Baseline captured · waiting for the next runtime sample · '+coverage:
+      !valid?'Runtime baseline changed · waiting for the next comparable sample · '+coverage:'';
+    const sample=valid?{at:now,rx:rx*8/dt/1e6,tx:tx*8/dt/1e6}:{at:now,rx:null,tx:null};
+    novaPeerState.baseline={at:now,map};novaPeerState.points.push(sample);novaPeerState.points=novaPeerState.points.filter(p=>p.at>=now-900000).slice(-2000);novaPeerState.latest=valid?sample:null;novaPeerState.stale=false;novaDrawTraffic();
+  }
+  function novaTrafficStale(){const deck=$('.nova-peer-workspace');if(deck)deck.dataset.hasOnline='false';novaPeerState.stale=true;novaPeerState.baseline=null;novaPeerState.latest=null;novaDrawTraffic();}
+  function novaDrawTraffic(){
+    const svg=$('#nova-peer-chart');if(!svg)return;
+    const {points,range,latest,stale}=novaPeerState, end=points.at(-1)?.at||Date.now();
+    // Expand only to observed session history, keeping an initial ten-second scale.
+    const start=Math.max(end-range*1000,Math.min(end-10000,points[0]?.at??end-range*1000)), span=end-start;
+    const samples=points.filter(p=>p.at>=start), valid=samples.filter(p=>p.rx!==null&&p.tx!==null);
+    const max=Math.max(1,...valid.map(p=>Math.max(p.rx,p.tx))), top=Math.ceil(max*2)/2;
+    const width=Math.max(280,Math.round(svg.getBoundingClientRect().width)||640), left=40, right=width-35, plot=right-left;
+    svg.setAttribute('viewBox',`0 0 ${width} 130`);
+    const x=t=>left+plot*(t-start)/span, y=v=>105-88*v/top;
+    const fmt=v=>`${v.toFixed(v>=10?1:2)} Mbps`;
+    $('#nova-rate-rx').textContent=latest?fmt(latest.rx):'—';$('#nova-rate-tx').textContent=latest?fmt(latest.tx):'—';$('#nova-traffic-iface').textContent=SELECTED_IFACE_NAME?`(${SELECTED_IFACE_NAME})`:'';
+    $('#nova-chart-note').textContent=stale?'Refresh unavailable · waiting for a new baseline':latest?`${valid.length} observed samples · ${novaPeerState.coverage} · current browser session`:novaPeerState.trafficNote||'Waiting for the first runtime sample';
+    let markup='<defs><linearGradient id="novaRxFill" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="var(--ops-teal)" stop-opacity=".20"/><stop offset="1" stop-color="var(--ops-teal)" stop-opacity="0"/></linearGradient><linearGradient id="novaTxFill" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="var(--ops-accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--ops-accent)" stop-opacity="0"/></linearGradient></defs>';
+    for(let i=0;i<5;i++){const yy=17+22*i;markup+=`<path class="nova-chart-grid" d="M${left} ${yy}H${right}"/><text x="${left-7}" y="${yy+3}" text-anchor="end">${(top*(4-i)/4).toFixed(top<10?1:0)}</text>`;}
+    const ticks=width<440?2:4;for(let i=0;i<=ticks;i++){const xx=left+plot*i/ticks,t=new Date(start+(end-start)*i/ticks);const label= new Intl.DateTimeFormat([], {hour:'2-digit',minute:'2-digit',...(span<=120000?{second:'2-digit'}:{}),timeZone:window.WG_PANEL_TIMEZONE||'UTC'}).format(t);markup+=`<path class="nova-chart-grid" d="M${xx} 17V105"/><text x="${xx}" y="122" text-anchor="middle">${peerEsc(label)}</text>`;}
+    for(const [dir,fill] of [['rx','novaRxFill'],['tx','novaTxFill']]){let seg=[];const flush=()=>{if(seg.length){const d=seg.map((p,i)=>`${i?'L':'M'}${x(p.at).toFixed(2)} ${y(p[dir]).toFixed(2)}`).join(' ');if(seg.length>1)markup+=`<path fill="url(#${fill})" d="${d} L${x(seg.at(-1).at)} 105 L${x(seg[0].at)} 105 Z"/><path class="nova-chart-${dir}" d="${d}"/>`;else markup+=`<circle class="nova-chart-point-${dir}" cx="${x(seg[0].at)}" cy="${y(seg[0][dir])}" r="2.5"/>`;seg=[];}};for(const p of samples){if(p[dir]===null)flush();else seg.push(p);}flush();}
+    if(latest&&!stale){for(const dir of ['rx','tx'])markup+=`<circle class="nova-chart-point-${dir} nova-live-point" cx="${x(latest.at)}" cy="${y(latest[dir])}" r="3"/>`;}
+    svg.innerHTML=markup;
+  }
+  if (window.ResizeObserver && $('#nova-peer-chart')) {
+    let lastWidth=0;
+    new ResizeObserver(entries=>{const width=Math.round(entries[0].contentRect.width);if(width>0&&width!==lastWidth){lastWidth=width;if(novaOn())novaDrawTraffic();}}).observe($('#nova-peer-chart'));
+  }
+  // Delegate to the existing action controls (including server-side authorization,
+  // confirmation, and reseller permission guards); never implement a second mutation path.
+  let novaConfirmPending=false;
+  document.addEventListener('click',async e=>{
+    if(!novaOn())return;
+    const b=e.target.closest('button');if(!b)return;
+    if((b.hasAttribute('data-nova-select')||b.hasAttribute('data-nova-tools')||b.hasAttribute('data-nova-inspect-menu')||b.dataset.novaAction)&&(!novaPeerState.ready||novaPeerState.scope!==JSON.stringify([getScopeId()||'',SELECTED_IFACE_ID??'',SELECTED_IFACE_NAME||''])))return;
+    if(b.hasAttribute('data-nova-select')){novaCloseMenu();novaClearLogView();novaPeerState.selected=b.dataset.novaSelect;novaPeerState.tab='overview';novaRenderInspector();if(matchMedia('(max-width: 1390px)').matches)$('#nova-peer-inspector')?.scrollIntoView({block:'nearest'});return;}
+    if(b.hasAttribute('data-nova-tools')){novaCloseMenu();novaClearLogView();novaPeerState.selected=b.dataset.novaTools;novaPeerState.tab='overview';novaRenderInspector();novaOpenMenu(b);return;}
+    if(b.hasAttribute('data-nova-inspect-menu')){novaOpenMenu(b);return;}
+    if(b.dataset.novaTab){novaCloseMenu();if(novaPeerState.tab!==b.dataset.novaTab)novaClearLogView();novaPeerState.tab=b.dataset.novaTab;novaRenderInspector();return;}
+    if(b.dataset.novaAction){
+      if(novaConfirmPending||!novaMenu?.open||!novaMenu.contains(b)||novaMenuKey!==novaPeerState.selected)return;
+      const key=novaPeerState.selected, scope=novaPeerState.scope, action=b.dataset.novaAction;
+      novaCloseMenu();
+      const resolveAction=()=>{
+        if(!novaOn()||!novaPeerState.ready||novaPeerState.selected!==key||novaPeerState.scope!==scope||scope!==JSON.stringify([getScopeId()||'',SELECTED_IFACE_ID??'',SELECTED_IFACE_NAME||'']))return null;
+        const card=novaCard(key);
+        return card&&card.style.display!=='none'&&card.dataset._match==='1'&&!card.classList.contains('peer-action-busy')?novaAllowed(card,action):null;
+      };
+      if(!resolveAction())return;
+      const name=findPeer(key)?.name||'this peer';
+      const warnings={
+        'reset-data':['Reset data usage?','Clear accounted data usage for “'+name+'”? Runtime RX/TX counters are separate.','Reset usage'],
+        'reset-timer':['Reset validity timer?','Reset the validity timer for “'+name+'”? This may restore access or restart the shared subscription timer.','Reset timer'],
+        'enable':['Enable access?','Enable “'+name+'”? Enabling may reset accounted usage and the validity timer.','Enable access'],
+        'disable':['Disable access?','Stop VPN access for “'+name+'”?','Disable access']
+      };
+      if(warnings[action]){
+        novaConfirmPending=true;
+        try{
+          const [title,message,yesText]=warnings[action];
+          if(!await confirmBox(message,{title,yesText,noText:'Cancel',safeDefault:true}))return;
+          // Recheck identity, scope and permission after confirmation. A refresh
+          // or workspace switch must never redirect a confirmed action.
+          const current=resolveAction();
+          if(!current){toastSafe('Peer changed or action is no longer available. Review the current selection.','warning');return;}
+          current.click();
+        }finally{novaConfirmPending=false;}
+      }else resolveAction()?.click(); // Delete retains its existing confirmation.
+      return;
+    }
+    if(b.hasAttribute('data-nova-filter')){const select=$('#peer-filter-status');if(select){select.value=b.dataset.novaFilter;select.dispatchEvent(new Event('change',{bubbles:true}));}return;}
+    if(b.dataset.novaRange){novaPeerState.range=Number(b.dataset.novaRange);$$('[data-nova-range]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));novaDrawTraffic();}
+  });
+  new MutationObserver(()=>{
+    const snap=currentPeerSnapshot(), cont=$('.peers-container');
+    if(snap && cont && snap.peers.length && !novaOn()) reconcilePeerCards(cont,snap.peers.map(peerInventoryEntry));
+    if(snap && cont) applyPagi();
+    if(novaOn()){novaRenderInspector();novaDrawTraffic();}else{novaCloseMenu();novaClearLogView();}
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-layout']});
+
   function updateCard(card, p, i) {
     const cStatus = connStatus(p);
     const pStatus = panelStatus(p);
@@ -2616,6 +2875,7 @@
       if (dataText) dataText.textContent = `${pct.toFixed(0)}%`;
     }
 
+    if (typeof novaPeerRow === "function") novaPeerRow(card, p);
     hover(card);
   }
   function peerTagCounts(peers) {
@@ -2752,6 +3012,8 @@
     set("ov-disabled", c.disabled);
     set("ov-near", c.depleting);
     set("ov-blocked", c.blocked);
+    // Nova reads the exact same scoped inventory counts as the existing overview.
+    for (const [key,value] of Object.entries({total:c.total,online:c.online,enabled:c.enabled,near:c.depleting,blocked:c.blocked})) set(`nova-peer-${key}`,value);
 
     const onlinePct = pct(c.online, c.total);
     const offlinePct = pct(c.offline, c.total);
@@ -2783,6 +3045,7 @@
   }
   const filters = { q: "", status: "", sort: "default" };
   const pagination = { page: 1, pageSize: 8 };
+  let peerInventorySnapshot = null;
 
   function loadFilters() {
     try {
@@ -2813,7 +3076,14 @@
 
   function ensurePeerListHeader() {
     document.getElementById("peer-list-header")?.remove();
-    return null;
+    let header = document.getElementById("nova-peer-list-header");
+    if (!header) {
+      header = document.createElement("section");
+      header.id = "nova-peer-list-header";
+      header.className = "nova-ops-only";
+      header.innerHTML = `<div class="nova-inventory-title"><div><strong>Peer inventory</strong><small id="nova-peer-list-count">Loading peers…</small></div><i class="fas fa-list" aria-hidden="true"></i></div><div class="nova-inventory-columns" aria-hidden="true"><span>Peer</span><span>Status</span><span>IP / Endpoint</span><span>Transfer (RX / TX)</span><span>Quota / remaining</span><span>Expires</span><span></span></div>`;
+    }
+    return header;
   }
 
   function buildFilters() {
@@ -2978,9 +3248,76 @@
     return cards;
   }
 
+  // Nova only: use the same filter/sort contract on lightweight record metadata.
+  // Keep the entire authorized snapshot for totals, traffic and lookup operations;
+  // only materialize the visible page of expensive cards.
+  function peerInventoryEntry(peer, index) {
+    return {peer, index, dataset: {
+      iface: peer.iface || "", status: connStatus(peer), panelStatus: panelStatus(peer),
+      depleting: isDepleting(peer) ? "1" : "0", blocked: isBlocked(peer) ? "1" : "0",
+      name: String(peer.name || "").toLowerCase(), phone: String(peer.phone_number || "").toLowerCase(),
+      tg: String(peer.telegram_id || "").toLowerCase(), address: String(peer.address || "").toLowerCase(),
+      endpoint: String(endpointDisplay(peer) || "").toLowerCase(),
+      ownerName: peer.reseller_owner?.username || "Administrator", order: String(index),
+      created: String(peer.created_at_ts ?? tsFrom(peer.created_at) ?? 0),
+      expiry: String(effectiveExpiryTs(peer) || 0), used: String(usedBytes(peer) || 0)
+    }, querySelector: () => null};
+  }
+
+  function currentPeerSnapshot() {
+    const snap = peerInventorySnapshot;
+    return snap && String(snap.scope || "") === String(getScopeId() || "") &&
+      String(snap.iface ?? "") === String(SELECTED_IFACE_ID ?? "") &&
+      snap.name === SELECTED_IFACE_NAME ? snap : null;
+  }
+
+  function reconcilePeerCards(cont, entries) {
+    const existing = new Map($$(".peer-card", cont).map(c => [String(c.dataset.id || ""), c]));
+    cont.querySelector(".empty-peers")?.remove();
+    entries.forEach(({peer, index}, position) => {
+      const key = peerDomKey(peer);
+      let card = existing.get(key);
+      if (!card) {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = cardHTML(peer, index);
+        card = wrap.firstElementChild;
+      }
+      const expected = cont.children[position];
+      if (expected !== card) cont.insertBefore(card, expected || null);
+      card.dataset.order = String(index);
+      card.dataset._match = "1";
+      card.style.display = "";
+      updateCard(card, peer, index);
+      window.applyResellerPermissions?.(card);
+      existing.delete(key);
+    });
+    for (const card of existing.values()) card.remove();
+  }
+
+  function applyNovaPeerPage(cont, snap) {
+    const filtered = sortPeerCards(snap.peers.map(peerInventoryEntry).filter(matchPeer));
+    const total = Math.max(1, Math.ceil(filtered.length / pagination.pageSize));
+    const page = Math.max(1, Math.min(total, pagination.page));
+    if (page !== pagination.page) { pagination.page = page; savePagination(); }
+    const start = (page - 1) * pagination.pageSize;
+    if (snap.peers.length) {
+      reconcilePeerCards(cont, filtered.slice(start, start + pagination.pageSize));
+      if (!filtered.length) cont.insertAdjacentHTML('beforeend', '<div class="empty-peers empty-peers-pro peer-filter-empty"><div class="empty-peers-copy"><strong>No matching peers</strong><small>Change the search or status filter to see more peers.</small></div></div>');
+    }
+    renderPager(total, filtered.length);
+    syncPeerSummaryFilterState();
+    novaRenderInspector();
+  }
+
   function applyPagi() {
     const cont = $(".peers-container");
     if (!cont) return;
+    if (novaOn()) {
+      const snap = currentPeerSnapshot();
+      if (snap) { applyNovaPeerPage(cont, snap); return; }
+      // A scope transition has no valid new inventory yet.
+      if (peerInventorySnapshot) return;
+    }
     const cards = sortPeerCards($$(".peer-card", cont));
     cards.forEach((card, index) => { if (cont.children[index] !== card) cont.insertBefore(card, cont.children[index] || null); });
     for (const c of cards) c.dataset._match = matchPeer(c) ? "1" : "0";
@@ -3000,9 +3337,10 @@
     });
     renderPager(total);
     syncPeerSummaryFilterState();
+    if (typeof novaRenderInspector === "function") novaRenderInspector();
   }
 
-  function renderPager(total) {
+  function renderPager(total, matchedCount = null) {
     let bar = $("#peer-pagination");
 
     if (!bar) {
@@ -3054,9 +3392,11 @@
     bar.dataset.total = String(total);
 
     const cards = $$(".peer-card", $(".peers-container") || document);
-    const matched = cards.filter((c) => c.dataset._match === "1").length;
+    const matched = matchedCount ?? cards.filter((c) => c.dataset._match === "1").length;
     const from = matched ? (cur - 1) * pagination.pageSize + 1 : 0;
     const to = Math.min(matched, cur * pagination.pageSize);
+    const novaCount = document.getElementById("nova-peer-list-count");
+    if (novaCount) novaCount.textContent = matched ? `Showing ${from}–${to} of ${matched} matching peers` : "No matching peers";
 
     const sizeOptions = [5, 8, 12, 20, 50]
       .map(
@@ -3066,11 +3406,11 @@
       .join("");
 
     const markup = `
-    <div class="subx-page-info">${from}-${to} of ${matched} peers</div>
+    <div class="subx-page-info">${matched ? `${from}-${to} of ${matched} peers` : "0 peers"}</div>
     <div class="subx-page-controls" aria-label="Peer pagination">
       <button type="button" data-nav="first" ${cur <= 1 ? "disabled" : ""} title="First page" aria-label="First page"><i class="fas fa-angles-left"></i></button>
       <button type="button" data-nav="prev" ${cur <= 1 ? "disabled" : ""} title="Previous page" aria-label="Previous page"><i class="fas fa-chevron-left"></i></button>
-      <span>Page <b>${cur}</b> of <b>${total}</b></span>
+      <span>Page <b aria-current="page">${cur}</b> of <b>${total}</b></span>
       <button type="button" data-nav="next" ${cur >= total ? "disabled" : ""} title="Next page" aria-label="Next page"><i class="fas fa-chevron-right"></i></button>
       <button type="button" data-nav="last" ${cur >= total ? "disabled" : ""} title="Last page" aria-label="Last page"><i class="fas fa-angles-right"></i></button>
       <select id="peer-page-size-pager" class="input" aria-label="Peers per page">${sizeOptions}</select>
@@ -3115,14 +3455,6 @@
     if (!el.dataset.enhanced) {
       document.body.appendChild(el);
       el.dataset.enhanced = "1";
-      el.innerHTML = `
-      <div class="peers-loading-card" role="status" aria-live="polite">
-        <span class="peers-loading-orb"><i class="fas fa-circle-notch" aria-hidden="true"></i></span>
-        <span class="peers-loading-copy">
-          <b id="peers-loading-title">Loading peers…</b>
-          <small id="peers-loading-sub">Fetching latest state.</small>
-        </span>
-      </div>`;
     }
 
     const t = document.getElementById("peers-loading-title");
@@ -3142,7 +3474,7 @@
 
     const seq = peersLoadingSeq;
     const elapsed = Date.now() - peersLoadingSince;
-    const delay = Math.max(0, 520 - elapsed);
+    const delay = document.documentElement.dataset.layout === "nova" ? 0 : Math.max(0, 520 - elapsed);
 
     setTimeout(() => {
       if (seq !== peersLoadingSeq) return;
@@ -3219,6 +3551,7 @@
 
     if (opts.quiet && (document.hidden || document.querySelector('.peerx-form-modal.open, #iface-create-modal.open, dialog[open], .peer-confirm-overlay.open, .peer-action-busy, .iface-picker.is-open, .peer-scope-picker [aria-expanded="true"]') || document.activeElement?.matches('.peers-container input, .peers-container select, .peers-container textarea, #peer-pagination select'))) { window.WGWorkspace?.live(document.querySelector(".peer-hero-live"),"paused","Refresh paused"); nextSchedule(refreshDelay); return; }
     const ifaceId = opts.ifaceId ?? SELECTED_IFACE_ID;
+    const ifaceName = SELECTED_IFACE_NAME;
     const abortPrev = !!opts.abortPrev || !opts.quiet;
     const quiet = !!opts.quiet;
     if (isRefreshing && !abortPrev) return;
@@ -3233,26 +3566,33 @@
     const { signal } = ctrl;
 
     const scopeId = getScopeId();
+    if (typeof novaResetScope === "function") novaResetScope(scopeId, ifaceId);
     const container = $(".peers-container");
+    if (peerInventorySnapshot && !currentPeerSnapshot()) {
+      // Do not leave actionable cards from the old node/interface on screen.
+      peerInventorySnapshot = null;
+      window._peers = [];
+      openMore.clear();
+      container?.replaceChildren();
+    }
     const scrollAnchor = quiet ? capturePeerScrollAnchor(container) : null;
     if (container && quiet) {
       container.style.setProperty('--peer-list-min-height', `${Math.ceil(container.getBoundingClientRect().height)}px`);
     }
     const title = scopeId ? "Loading peers from node…" : "Loading peers…";
-    const sub = scopeId
-      ? "Contacting node and syncing runtime."
-      : "Fetching latest peers list.";
+    const scopeName = scopeId ? "Remote node" : "Local server";
+    const sub = document.documentElement.dataset.layout === "nova"
+      ? [scopeName, SELECTED_IFACE_NAME || "All interfaces"].join(" · ")
+      : scopeId ? "Contacting node and syncing runtime." : "Fetching latest peers list.";
 
     let showTimer = null;
 
     if (!quiet && opts.forceLoading) {
       peersLoading(true, title, sub);
-      if (container) {
-        container.innerHTML = "";
-        renderPeers(container, 2);
-      }
+      renderPeers(container, 2);
     } else if (!quiet) {
       showTimer = setTimeout(() => {
+        if (peersFetchCtrl !== ctrl || signal.aborted) return;
         peersLoading(true, title, sub);
 
         if (
@@ -3292,19 +3632,20 @@
         if (ifaceId) url.searchParams.set("iface_id", String(ifaceId));
       }
 
+      const sync = window.WGInventorySync?.prepare(url.toString(), 'peers', {fresh: !quiet, signal});
       const res = await fetch(url.toString(), {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", ...sync?.headers },
         signal,
       });
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) { sync?.invalidate(); throw new Error("HTTP " + res.status); }
 
-      const data = await res.json();
-      if(signal.aborted || peersFetchCtrl !== ctrl || getScopeId() !== scopeId || String(SELECTED_IFACE_ID??'') !== String(ifaceId??''))return;
-      if(!Array.isArray(data?.peers))throw new Error("Invalid peer response");
-      if(quiet && (document.hidden || document.querySelector('.peerx-form-modal.open, #iface-create-modal.open, dialog[open], .peer-confirm-overlay.open, .peer-action-busy')))return;
+      const data = sync ? await sync.read(res) : await res.json();
+      if(signal.aborted || peersFetchCtrl !== ctrl || getScopeId() !== scopeId || String(SELECTED_IFACE_ID??'') !== String(ifaceId??'') || SELECTED_IFACE_NAME !== ifaceName)return;
+      if(data?.error || !Array.isArray(data?.peers))throw new Error("Invalid peer response");
+      if(quiet && (document.hidden || document.querySelector('.peerx-form-modal.open, #iface-create-modal.open, dialog[open], .peer-confirm-overlay.open, .peer-action-busy, .iface-picker.is-open, .peer-scope-picker [aria-expanded="true"]') || document.activeElement?.matches('.peers-container input, .peers-container select, .peers-container textarea, #peer-pagination select')))return;
       const peers = data.peers;
       if (
         peers[0]?.display_timezone &&
@@ -3313,6 +3654,7 @@
         window.wgPanelApplyTimezone(peers[0].display_timezone, false);
       }
       window._peers = peers;
+      peerInventorySnapshot = {peers, scope: scopeId, iface: ifaceId, name: ifaceName};
       const repairParams=new URLSearchParams(location.search);
       if(repairParams.has('diagnosis_peer')&&!window.__diagnosisEditorOpened && String(scopeId||'')===String(repairParams.get('node')||'') && (!repairParams.get('interface') || SELECTED_IFACE_NAME===repairParams.get('interface'))){
         window.__diagnosisEditorOpened=true;
@@ -3324,6 +3666,7 @@
         }else window.toast?.('The requested peer is not in this interface. Select its node and interface, then run diagnosis again.','warning',{duration:8000});
       }
       renderPeerSummary(peers);
+      if (typeof novaSampleTraffic === "function") novaSampleTraffic(peers, scopeId, ifaceId);
 
       if (!container) return;
 
@@ -3334,15 +3677,17 @@
       );
 
       if (peers.length === 0) {
+        for (const card of existing.values()) card.remove();
+        container.querySelector(".peer-filter-empty")?.remove();
         if(!container.querySelector(".empty-peers"))container.innerHTML = `
         <div class="empty-peers empty-peers-pro">
-          <span class="empty-peers-icon"><i class="fas fa-user-plus" aria-hidden="true"></i></span>
+          <span class="empty-peers-icon"><i class="fas fa-user-plus" aria-hidden="true"></i><svg class="nsr-empty-peer-art" width="72" height="54" viewBox="0 0 72 54" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="54" height="36" rx="5"/><path d="M11 15h39M11 22h21m-21 7h25M25 41v6m-9 0h24" opacity=".55"/><circle cx="54" cy="35" r="14" fill="var(--nsr-surface)"/><circle cx="51" cy="31" r="3.5"/><path d="M44 40q0-5 7-5m9-4v9m-4-4h8"/><path class="nsr-pulse" d="M6 51h59" opacity=".35"/></svg></span>
           <div class="empty-peers-copy">
             <strong>No peers in this interface</strong>
-            <small>Create a peer or switch interface/scope to view existing peers.</small>
+            <small>Select another interface to view existing peers, or create one if your permissions allow.</small>
           </div>
         </div>`;
-      } else {
+      } else if (!novaOn()) {
         container.querySelector(".empty-peers")?.remove();
 
         peers.forEach((p, i) => {
@@ -3396,6 +3741,7 @@
 
       if (benignAbort && !isRefreshTimeout) return;
       window.WGWorkspace?.live(document.querySelector(".peer-hero-live"),"stale","Retrying automatically");
+      if (typeof novaTrafficStale === "function") novaTrafficStale();
 
       if (isRefreshTimeout) {
         const now = Date.now();
@@ -3433,11 +3779,10 @@
         lastErrorAt = now;
       }
 
-      const next = Math.min(
+      refreshDelay = Math.min(
         MAX_BACKOFF_MS,
         Math.max(7500, Math.round(refreshDelay * 1.7)),
       );
-      refreshDelay = next;
     } finally {
       clearTimeout(killer);
 
@@ -3446,7 +3791,7 @@
       peersLoading(false);
       if (container) {
         clearPeers(container);
-        if (quiet) setTimeout(() => container.style.removeProperty('--peer-list-min-height'), 120);
+        if (quiet) setTimeout(() => { if (!peersFetchCtrl || peersFetchCtrl === ctrl) container.style.removeProperty('--peer-list-min-height'); }, 120);
       }
 
       firstLoad = true;
@@ -3611,41 +3956,28 @@
   }
 
   async function getShortLink(idOrPeer) {
-    const peer =
-      typeof idOrPeer === "object"
-        ? idOrPeer
-        : typeof findPeer === "function"
-          ? findPeer(idOrPeer)
-          : null;
-
-    if (peer?.shortlink) {
-      return peer.shortlink;
-    }
-
-    const apiKey =
-      document.querySelector('meta[name="api-key"]')?.content?.trim() || "";
-
-    const headers = {};
-    if (apiKey) headers["X-API-KEY"] = apiKey;
-
-    const path =
-      typeof apiPeerPath === "function"
-        ? apiPeerPath(peer || idOrPeer, "/shortlink")
-        : `/api/peer/${encodeURIComponent(String(idOrPeer))}/shortlink`;
-
-    const r = await fetch(api(path), {
-      method: "GET",
-      credentials: "same-origin",
-      headers,
+    const peer=typeof idOrPeer==="object"?idOrPeer:findPeer(idOrPeer);
+    if(!peer || !Number.isSafeInteger(Number(peer.id)) || Number(peer.id)<1)
+      throw new Error("Peer inventory changed. Refresh the list and retry.");
+    const identity={};
+    if(typeof peer.public_key==="string"&&peer.public_key)identity.expected_public_key=peer.public_key;
+    const ifaceId=Number(peer.iface_id);
+    if(Number.isSafeInteger(ifaceId)&&ifaceId>0)identity.expected_iface_id=ifaceId;
+    const r=await fetch(api(`/api/peer/${encodeURIComponent(String(peer.id))}/shortlink`),{
+      method:"POST",credentials:"same-origin",cache:"no-store",
+      headers:{Accept:"application/json","Content-Type":"application/json"},
+      body:JSON.stringify(identity),signal:AbortSignal.timeout(15000)
     });
-
-    if (!r.ok) {
-      const txt = await r.text().catch(() => "");
-      throw new Error(`HTTP ${r.status}: ${txt}`);
+    const data=await r.json().catch(()=>null);
+    if(!r.ok){
+      if(r.status===404)throw new Error(data?.detail||"User link endpoint unavailable or peer no longer exists. Refresh the list and check the installed panel files.");
+      if(r.status===401||r.status===403)throw new Error("User link export permission required.");
+      throw new Error(data?.detail||`User link request failed (HTTP ${r.status}).`);
     }
-
-    const j = await r.json();
-    return j.url;
+    if(typeof data?.url!=="string"||!data.url.trim())throw new Error("No customer link returned.");
+    const url=new URL(data.url,location.href);
+    if(!["http:","https:"].includes(url.protocol)||url.username||url.password||!url.pathname.startsWith("/u/"))throw new Error("Invalid customer link returned.");
+    return url.href;
   }
 
   async function userLink(e, id) {
@@ -3664,7 +3996,7 @@
       }
     } catch (err) {
       console.error(err);
-      toastSafe("Failed to get user link", "error");
+      toastSafe(err.message || "Failed to get user link", "error");
     }
   }
   async function handleClick(e) {
@@ -3681,7 +4013,7 @@
       toastSafe("Opened user link", "success");
     } catch (err) {
       console.error(err);
-      toastSafe("Failed to get user link", "error");
+      toastSafe(err.message || "Failed to get user link", "error");
     }
   }
 
@@ -3694,6 +4026,8 @@
     if (!editForm) return;
 
     editForm.dataset.id = id;
+    editForm.dataset.cpPeerId = String(p.id || "");
+    editForm.dataset.cpPeerKey = String(p.public_key || "");
     editForm.name && (editForm.name.value = p.name || "");
     const sel = editForm.querySelector('select[name="address"]');
     if (sel)
@@ -3718,6 +4052,9 @@
       (editForm.persistent_keepalive.value = p.persistent_keepalive || "");
     editForm.mtu && (editForm.mtu.value = p.mtu || "");
     editForm.dns && (editForm.dns.value = p.dns || "");
+    window.WGContentProtection?.reset(editForm);
+    void window.WGContentProtection?.current(editForm,"peer",getScopeId()?null:editForm.dataset.cpPeerId,{key:editForm.dataset.cpPeerKey,node:getScopeId()});
+    for(const k of ['qos_down','qos_up'])if(editForm.elements[k])editForm.elements[k].value=p[k]||0;
     editForm.data_limit_value &&
       (editForm.data_limit_value.value = p.data_limit || "");
     editForm.data_limit_unit &&
@@ -3812,6 +4149,7 @@
       }
 
       toastSafe(result?.message || "Peer updated", "success");
+      await window.WGContentProtection?.review(editForm,"peer", getScopeId()?null:editForm.dataset.cpPeerId,{key:editForm.dataset.cpPeerKey,node:getScopeId()});
 
       closeModal(editModal);
 
@@ -3931,7 +4269,11 @@
       const txt = await (
         await fetch(apiPeerPath(id, "/config"), { credentials: "same-origin" })
       ).text();
-      wrap.innerHTML = `<textarea readonly style="width:100%;height:260px;border:0;outline:none;background:#f9fafb;border-radius:8px;padding:8px">${txt}</textarea>`;
+      const configText = document.createElement('textarea');
+      configText.readOnly = true;
+      configText.style.cssText = 'width:100%;height:260px;border:0;outline:none;background:var(--card,#f9fafb);color:inherit;border-radius:8px;padding:8px';
+      configText.value = txt;
+      wrap.replaceChildren(configText);
       dl.style.display = "none";
       $("#qr-copy-text", qrModal).onclick = async () => {
         await copyTo(txt);
@@ -4285,7 +4627,7 @@
         console.error("Peer logs failed:", err);
         const tbody = $in("#logs-tbody", logsModal);
         if (tbody) {
-          tbody.innerHTML = `<tr><td colspan="4" class="logs-empty error"><i class="fas fa-triangle-exclamation"></i><span>Could not load peer logs</span><small>${String(err.message || err).replace(/[<>]/g, "")}</small></td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="4" class="logs-empty error"><i class="fas fa-triangle-exclamation"></i><span>Could not load peer logs</span><small>${peerEsc(err.message || err)}</small></td></tr>`;
         }
         toastSafe("Failed to load logs", "error");
       });
@@ -4381,6 +4723,7 @@
   }
 
   function openModal(m) {
+    if(m?.id==="peer-modal"||m?.id==="bulk-modal")window.WGContentProtection?.reset(m.querySelector("#create-peer-form,#bulk-form"));
     document
       .querySelectorAll(".modal.open")
       .forEach((el) => { el.classList.remove("open"); el.setAttribute("aria-hidden", "true"); });
@@ -4430,6 +4773,7 @@
   }
 
   function confirmBox(msg, opts = {}) {
+    if(window.wgConfirm)return window.wgConfirm({title:opts.title||'Confirm action',body:String(msg||''),okText:opts.yesText||'Continue',cancelText:opts.noText||'Cancel',variant:/delete|remove|clear|blocked|stop|disable|discard|reset/i.test(String(msg||'')+' '+String(opts.title||''))?'danger':undefined});
     uiConfirm();
     return new Promise((resolve) => {
       const danger = /delete|remove|clear|blocked|stop/i.test(
@@ -4470,7 +4814,7 @@
           e.preventDefault();
           done(false);
         }
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !opts.safeDefault) {
           e.preventDefault();
           done(true);
         }
@@ -4485,11 +4829,12 @@
         },
         { once: true },
       );
-      setTimeout(() => confirmYes?.focus?.({ preventScroll: true }), 30);
+      setTimeout(() => (opts.safeDefault ? confirmNo : confirmYes)?.focus?.({ preventScroll: true }), 30);
     });
   }
 
   function confirmBoxIn(container, msg, opts = {}) {
+    if(window.wgConfirm)return window.wgConfirm({title:opts.title||'Confirm action',body:String(msg||''),okText:opts.yesText||'Continue',cancelText:opts.noText||'Cancel',variant:/delete|remove|clear|danger|disable|discard|reset/i.test(String(msg||'')+' '+String(opts.title||''))?'danger':undefined});
     const {
       title = "Confirm action",
       yesText = "Continue",
@@ -5716,6 +6061,7 @@
       finalCount = avail;
     }
 
+    if(window.WGContentProtection?.hasSelection(bulkForm)&&finalCount>128){toastSafe("Explicit DNS protection supports up to 128 peers per batch. Choose Inherit or reduce the batch.","error");return;}
     const prefixEl = document.querySelector(
       '#bulk-prefix, #bulk-modal input[name="prefix"], #bulk-modal input[name="base_name"]',
     );
@@ -5789,6 +6135,7 @@
       mtu: num('#bulk-mtu,          #bulk-modal [name="mtu"]'),
       dns: val('#bulk-dns,          #bulk-modal [name="dns"]'),
 
+      ...wgSpeedValues('bulk-form'),
       data_limit_value: num(
         '#bulk-data_limit_value, #bulk-modal [name="data_limit_value"]',
       ),
@@ -5807,6 +6154,8 @@
       unlimited: bool('#bulk-unlimited,     #bulk-modal [name="unlimited"]'),
       name: (fd.get("name") || "").trim(),
 
+      ...(window.RESELLER_SECTION==='peers'&&bulkForm.querySelector('[name="rp_protection_definition"]:not(:disabled)')?.value?{rp_protection_definition:bulkForm.querySelector('[name="rp_protection_definition"]').value,rp_protection_definition_revision:bulkForm.querySelector('[name="rp_protection_definition_revision"]')?.value||''}:{}),
+      ...(window.RESELLER_SECTION==='peers'&&bulkForm.querySelector('[name="rp_protection_preset"]:checked:not(:disabled)')?{rp_protection_preset:bulkForm.querySelector('[name="rp_protection_preset"]:checked').value,rp_protection_categories:bulkForm.querySelector('[name="rp_protection_preset"]:checked').value==='custom'?[...bulkForm.querySelectorAll('[data-rp-protection-category]:checked')].map(x=>x.value).join(','):''}:{}),
       phone_numbers: phoneNumbers,
       phones: phoneNumbers,
       telegram_ids: telegramIds,
@@ -5828,8 +6177,13 @@
       }
 
       const json = await res.json().catch(() => null);
-      toastSafe(`Created ${json?.created ?? finalCount} peers`, "success");
+      toastSafe(json?.protection?.message || `Created ${json?.created ?? finalCount} peers`, json?.protection&&json.protection.state!=="confirmed"?"info":"success");
 
+      if(window.WGContentProtection?.hasSelection(bulkForm)&&json?.created>0){
+        const ids=(json.peers||[]).map(p=>Number(p.id));
+        if(ids.length===json.created)await window.WGContentProtection.review(bulkForm,'bulk',ids);
+        else toastSafe('Peers created; protection not assigned because the saved identities were unavailable. Review AdGuard.','error');
+      }
       const bulkModal = document.getElementById("bulk-modal");
       if (bulkModal) closeModal(bulkModal);
 
@@ -6388,6 +6742,7 @@
                                                                                   
                                                                               
               const data = Object.fromEntries(fd.entries());
+              if(data.rp_protection_preset==='custom')data.rp_protection_categories=[...form.querySelectorAll('[data-rp-protection-category]:checked')].map(x=>x.value).join(',');
               delete data.csrf_token;
               delete data.rp_request_id;
               delete data.rp_expected_account;
@@ -6417,7 +6772,7 @@
                 }
                 throw new Error(message);
               }
-              toastSafe("Peer created", "success");
+              toastSafe(result.protection?.message || "Peer created", result.protection&&result.protection.state!=="confirmed"?"info":"success");
               closeModal?.(document.getElementById("peer-modal"));
               interfaceListCache.at = 0;
               try {
@@ -6448,6 +6803,7 @@
                 allowed_ips: (
                   fd.get("allowed_ips") || "0.0.0.0/0, ::/0"
                 ).trim(),
+                ...wgSpeedValues('create-peer-form'),
                 data_limit_value: Number(fd.get("data_limit") || 0),
                 data_limit_unit: fd.get("limit_unit") || "Mi",
                 time_limit_days: Number(fd.get("time_limit_days") || 0),
@@ -6464,6 +6820,8 @@
             }
 
             toastSafe("Peer created", "success");
+            const created = await r.json().catch(()=>({}));
+            await window.WGContentProtection?.review(form,"peer",null,{key:created.public_key,node:scopeId});
             if (window.afterPeerCreated) {
               await window.afterPeerCreated();
             }
@@ -6587,6 +6945,7 @@
       updateBulk: true,
     });
     document.addEventListener("click", ifaceToggle);
+
 
     if (typeof SELECTED_IFACE_ID === "undefined" || SELECTED_IFACE_ID == null) {
       if (IFACES.length) {
@@ -7717,3 +8076,8 @@
     ? document.addEventListener("DOMContentLoaded", init)
     : init();
 })();
+
+function wgSpeedValues(id){
+ const form=document.getElementById(id);
+ return Object.fromEntries(['qos_down','qos_up'].filter(k=>form?.elements[k]).map(k=>[k,form.elements[k].value]));
+}

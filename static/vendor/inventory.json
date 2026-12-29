@@ -1,0 +1,20 @@
+{
+  "note": "SHA-256 baseline from Stage 9 archive; not upstream provenance verification.",
+  "files": {
+    "static/fonts/Inter-400.woff2": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc",
+    "static/fonts/Inter-500.woff2": "f3779f1efccc4bdcdf9c0a02ab95bf6bd092ed09c48c08cedc725889edd1d19f",
+    "static/fonts/Inter-600.woff2": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a",
+    "static/fonts/Inter-700.woff2": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491",
+    "static/fonts/Inter-LICENSE.txt": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345",
+    "static/fonts/Poppins-Bold.woff2": "9338e65fc077355c7a87ae0d64cc101e23b9bf8ad78ae65f0f319c857311b526",
+    "static/fonts/Poppins-Regular.woff2": "7d93459d86585bfcdbb7e0376056226adb25821ee54b96236fe2123e9560929f",
+    "static/fonts/Poppins-SemiBold.woff2": "f4e80d9dfd374d02989b87a27b5ed4cb78fbb177c27f1478e9a8b0afb7513149",
+    "static/js/qrcode.min.js": "c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36",
+    "static/vendor/chartjs/chart.umd.min.js": "b38076762f7363bc9e912b68b8e034826798db5df26bb61f000ec2e7a3137bc7",
+    "static/vendor/fa/css/all.min.css": "e2b4c87e8e464138bfed426aa3250940acf15bc54dfd8047df5f82cbebd3663e",
+    "static/vendor/fa/webfonts/fa-brands-400.woff2": "061dd5c333459ea42dba764617793fd6ea2d316b7ab644f157e4d2354dac02af",
+    "static/vendor/fa/webfonts/fa-regular-400.woff2": "81159a6b36876a5545555ae689144f074e2fc802d57d36f2c21bc6f3a12f4e48",
+    "static/vendor/fa/webfonts/fa-solid-900.woff2": "bdd7887ef769948024a5cc37a018f19da6a9b355b4a09973836115e0d31ead55",
+    "static/vendor/fa/webfonts/fa-v4compatibility.woff2": "c18e29ec6e1d46025f8fb1cf2e636c38078598ffa9399ccc52c7df07bb4ab1d0"
+  }
+}

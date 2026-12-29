@@ -216,7 +216,11 @@ document.addEventListener('DOMContentLoaded', () => {
       this.ensureCopyToast();
       const toast = document.querySelector('.api-copy-toast');
       if (!toast) return;
-      toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+      const glyph = document.createElement('i');
+      glyph.className = 'fa-solid ' + (icon === 'fa-triangle-exclamation' ? icon : 'fa-check');
+      const label = document.createElement('span');
+      label.textContent = String(message);
+      toast.replaceChildren(glyph, label);
       toast.classList.add('show');
       clearTimeout(this.toastTimer);
       this.toastTimer = setTimeout(() => toast.classList.remove('show'), 1400);

@@ -3,7 +3,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function subToast(msg, type='success', duration=3000){
-  if(document.documentElement.dataset.design==='modern' && window.toast) return window.toast(msg,type,{duration});
+  if((document.documentElement.dataset.layout==='nova' || document.documentElement.dataset.design==='modern') && window.toast) return window.toast(msg,type,{duration});
   let box=document.getElementById('subx-toast-box');
   if(!box){
     box=document.createElement('div');
@@ -73,9 +73,9 @@ function ensureSubActionLoaderStyle(){
   style.id='subx-action-loader-style';
   style.textContent=`
     .subx-action-loader{
-      position:fixed;inset:0;z-index:2147483000;
-      display:grid;place-items:center;padding:24px;
-      background:rgba(4,8,12,.72);backdrop-filter:blur(8px);
+      position:fixed;inset:auto 16px 16px auto;z-index:1200;pointer-events:none;max-width:calc(100vw - 32px);
+      display:grid;place-items:center;padding:0;
+      background:transparent;
       opacity:0;visibility:hidden;transition:opacity .16s ease,visibility .16s ease;
     }
     .subx-action-loader.show{opacity:1;visibility:visible}
@@ -96,9 +96,9 @@ function ensureSubActionLoaderStyle(){
     .subx-action-loader-copy{min-width:0}
     .subx-action-loader-title{font-size:15px;font-weight:800;letter-spacing:.01em;color:#e3e9ee}
     .subx-action-loader-text{margin-top:5px;font-size:12.5px;line-height:1.5;color:#8f9daa}
-    body.subx-action-running{overflow:hidden!important}
+    html[data-layout=nova] .subx-action-loader-card{background:var(--nv-card);color:var(--nv-text);border-color:var(--nv-line);padding:12px 14px;grid-template-columns:32px minmax(0,1fr);gap:10px} html[data-layout=nova] .subx-action-loader-title{color:var(--nv-text)} html[data-layout=nova] .subx-action-loader-text{color:var(--nv-muted)} html[data-layout=nova] .subx-action-loader-spinner{width:26px;height:26px;border-top-color:var(--nv-accent)} @media(max-width:600px){.subx-action-loader{inset:auto 10px 10px 10px;max-width:none}.subx-action-loader-card{width:100%;box-sizing:border-box}}
     @keyframes subxActionSpin{to{transform:rotate(360deg)}}
-    @media (prefers-reduced-motion:reduce){.subx-action-loader-spinner{animation-duration:1.5s}}
+    @media (prefers-reduced-motion:reduce){.subx-action-loader-spinner{animation:none}}
   `;
   document.head.appendChild(style);
 }
@@ -121,8 +121,8 @@ function showSubActionLoader(title, text){
       </div>
     </div>`;
   document.body.appendChild(overlay);
-  document.body.classList.add('subx-action-running');
-  requestAnimationFrame(()=>overlay.classList.add('show'));
+  // The triggering subscription button remains disabled while the request runs.
+  setTimeout(()=>{if(overlay.isConnected)overlay.classList.add('show');},350);
   return overlay;
 }
 
@@ -154,6 +154,7 @@ function hiMatch(value, needle){
 }
 
 function subConfirm(opts = {}) {
+  if(window.wgConfirm)return window.wgConfirm({title:opts.title||'Confirm action',body:opts.body||'',okText:opts.yesText||'Continue',cancelText:opts.noText||'Cancel',variant:opts.danger?'danger':undefined});
   const {
     title = 'Confirm action',
     body = '',
@@ -287,14 +288,50 @@ const ttlText = sec => {
   return `${parts.join(' ')} left`;
 };
 
+let NOVA_HAVE_DATA=false, NOVA_SELECTED=null, NOVA_CLIENT=null, NOVA_TAB='overview', NOVA_SORT='default', NOVA_WORKSPACE_KEY='', NOVA_INSPECTOR_KEY='';
+let NOVA_VIEW=matchMedia('(max-width:740px)').matches?'cards':'table', NOVA_FILTERS_OPEN=document.body.classList.contains('rp-tenant-page')&&!matchMedia('(max-width:740px)').matches, NOVA_STUDIO_BASELINE='', NOVA_STUDIO_CLOSING=false, NOVA_INITIAL_ERROR=false;
+try { const savedView=localStorage.getItem('nova-sub-directory-view'); if(['cards','table'].includes(savedView)) NOVA_VIEW=savedView; } catch(_){}
 let MODE='new', SCOPE='all', STATUS_SCOPE='all', SEARCH='', NEW_ITEMS=[], CURRENT_ITEMS=[], SUBS=[], EDIT_ID=null, SUB_SETTINGS=null;
 let SUB_STUDIO_TARGET_ID=null, SUB_STUDIO_TARGET_NAME='', SUB_STUDIO_HAS_OVERRIDE=false;
 let SUBS_LIVE_TIMER=null, SUBS_LOADING=false, SUBS_LAST_JSON='';
 let SUBX_MOBILE_MANAGE_ID = null;
 let CURRENT_SELECTED = new Set();
+const newInterfaceSelection = new Set();
+const newAwgDrafts = new Map();
+let pickerRevision = 0;
+let activeEditorConfig = '';
+let activeClientConfig = '';
+
+function interfaceKey(item) {
+  return JSON.stringify([item.scope || 'local', String(item.node_id ?? ''), item.iface || String(item.iface_id ?? '')]);
+}
+function configKey(item) {
+  if (item.pick_kind === 'current') return 'peer:' + item.peer_id;
+  if (item.pick_kind !== 'new' && item.link_id != null) return 'link:' + item.link_id;
+  return interfaceKey(item);
+}
+function configProtocol(item) {
+  const value = item.network?.protocol || item.protocol;
+  if (['amneziawg', 'awg'].includes(value)) return 'AmneziaWG';
+  if (['wireguard', 'wg'].includes(value)) return 'WireGuard';
+  return 'Configuration';
+}
+function resetInterfacePicker() {
+  pickerRevision++;
+  newInterfaceSelection.clear();
+  newAwgDrafts.clear();
+  CURRENT_SELECTED.clear();
+  NEW_ITEMS = [];
+  CURRENT_ITEMS = [];
+  activeEditorConfig = '';
+  $('#nova-interface-panels')?.replaceChildren();
+  $('#awg-subscription-fields')?.replaceChildren();
+}
+
 let OPEN_SUBSCRIPTION_LOGS_SID = null;
 const SUBS_REFRESH_MS = document.documentElement.hasAttribute("data-reseller-workspace") ? 30000 : 15000;
 let SUBS_FAILURES = 0;
+let SUBS_LAST_SUCCESS = null;
 const EXISTING_GROUP_PAGE = 36;
 let EXISTING_GROUP_LIMITS = {};
 function existingLimitFor(groupKey){ return EXISTING_GROUP_LIMITS[groupKey] || EXISTING_GROUP_PAGE; }
@@ -304,9 +341,9 @@ function setLiveState(text, cls=''){
   if(st) st.textContent = text;
   if(bar) bar.className = 'subx-livebar' + (cls ? ' '+cls : '');
 }
-function nowClock(){
-  try { return new Intl.DateTimeFormat(undefined, {timeZone:String(window.WG_PANEL_TIMEZONE || 'UTC'), hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'}).format(new Date()); }
-  catch(_) { return 'now'; }
+function nowClock(value = new Date()){
+  try { return new Intl.DateTimeFormat(undefined, {timeZone:String(window.WG_PANEL_TIMEZONE || 'UTC'), hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'}).format(value); }
+  catch(_) { return value.toLocaleTimeString(); }
 }
 function detailsIsOpen(){ return $('#details-modal')?.classList.contains('open'); }
 function modalIsOpen(){ return !!document.querySelector('.subscription-menu[open]') || $('#sub-modal')?.classList.contains('open') || $('#sub-settings-modal')?.classList.contains('open'); }
@@ -390,6 +427,7 @@ function openModal(){
 
   $('#sub-modal').classList.add('open');
   $('#sub-modal').setAttribute('aria-hidden','false');
+  
   subxUpdateModalBodyState();
 }
 
@@ -398,6 +436,7 @@ function closeModal(){
   $('#sub-modal').setAttribute('aria-hidden','true');
   $('#sub-modal').classList.remove('manage-inbounds-mode');
   EDIT_ID=null;
+  pickerRevision++;
   subxUpdateModalBodyState();
 }
 
@@ -419,7 +458,7 @@ function openSettings(){
   const modal = $('#sub-settings-modal');
   if (!modal) return;
 
-  if (window.matchMedia('(max-width: 820px)').matches && modal.parentElement !== document.body) {
+  if ((novaSubActive() || window.matchMedia('(max-width: 820px)').matches) && modal.parentElement !== document.body) {
     document.body.appendChild(modal);
   }
 
@@ -430,6 +469,7 @@ function openSettings(){
 
   modal.classList.add('open');
   modal.setAttribute('aria-hidden','false');
+  NOVA_STUDIO_BASELINE=novaStudioSnapshot();
   subxUpdateModalBodyState();
 }
 
@@ -574,17 +614,23 @@ async function saveSubscriptionSettings(){
 }
 
 
-async function loadPickers(){
+async function loadPickers({includePeers = true} = {}){
+  const revision = ++pickerRevision;
   const [lr, cr] = await Promise.all([
     fetch('/api/subscriptions/locations',{credentials:'same-origin'}),
-    fetch('/api/subscriptions/inbounds_catalog',{credentials:'same-origin'})
+    includePeers ? fetch('/api/subscriptions/inbounds_catalog',{credentials:'same-origin'}) : null
   ]);
-  const lj = await lr.json().catch(()=>({}));
-  const cj = await cr.json().catch(()=>({}));
+  if (revision !== pickerRevision) return;
+  if (!lr.ok || (cr && !cr.ok)) throw Error('Could not load configuration sources.');
+  const [lj, cj] = await Promise.all([lr.json(), cr ? cr.json() : {}]);
+  if (revision !== pickerRevision) return;
   NEW_ITEMS = [];
   for(const l of (lj.local||[])) NEW_ITEMS.push({...l, pick_kind:'new'});
   for(const n of (lj.nodes||[])) for(const it of (n.interfaces||[])) NEW_ITEMS.push({...it, pick_kind:'new', node_online:n.online});
-  CURRENT_ITEMS = (cj.inbounds||[]).map((x, idx)=>({...x, pick_kind:'current', __idx: idx}));
+  const catalog = new Map(NEW_ITEMS.map(x => [interfaceKey(x), x]));
+  CURRENT_ITEMS = (cj.inbounds || []).map((x, idx) => ({
+    ...catalog.get(interfaceKey(x)), ...x, pick_kind:'current', __idx:idx
+  }));
   renderPicker();
   refreshSubscriptionInternalNetworks();
 }
@@ -603,15 +649,14 @@ function sourceItems(){
   });
 }
 function selectedItems(){
-  if(MODE === 'current') return [...CURRENT_SELECTED].map(i => CURRENT_ITEMS[Number(i)]).filter(Boolean);
-  const items=sourceItems();
-  return $$('#inbound-list input:checked').map(x=>items[Number(x.value)]).filter(Boolean);
+  if (MODE === 'current') return CURRENT_ITEMS.filter(x => CURRENT_SELECTED.has(String(x.peer_id)));
+  return NEW_ITEMS.filter(x => newInterfaceSelection.has(interfaceKey(x)));
 }
 
 function groupKey(x){
   const node = x.scope === 'node' ? (x.node_name || x.location || x.label || `Node ${x.node_id || ''}`) : 'Local server';
   const iface = x.iface || 'Interface';
-  return `${x.scope}|${node}|${iface}`;
+  return `${x.scope}|${node}|${iface}|${x.node_id ?? ''}`;
 }
 function groupTitle(parts){
   const [scope, node, iface] = parts;
@@ -706,7 +751,7 @@ function renderNewInterfaceCard(x, i, key, disabled){
   const online = isNode ? !!x.node_online : true;
   const statusText = isNode ? (online ? 'Node online' : 'Node offline') : 'This panel';
   return `<label class="subx-interface-card ${isNode ? 'node' : 'local'} ${disabled ? 'disabled' : ''} ${x.protocol==='amneziawg'?'is-awg':''}">
-    <input id="pick-${i}" type="checkbox" value="${i}" ${disabled?'disabled':''} data-group="${esc(key)}">
+    <input id="pick-${i}" type="checkbox" value="${i}" ${newInterfaceSelection.has(interfaceKey(x))?'checked':''} ${disabled?'disabled':''} data-group="${esc(key)}">
     <span class="ifc-check"><i class="fas fa-check"></i></span>
     <span class="ifc-top">
       <span class="ifc-icon"><i class="fas ${isNode ? 'fa-server' : 'fa-house-signal'}"></i></span>
@@ -743,12 +788,12 @@ function currentMainItems(){
   });
 }
 function renderSelectedCurrentTray(){
-  const arr = [...CURRENT_SELECTED].map(i => CURRENT_ITEMS[Number(i)]).filter(Boolean);
+  const arr = selectedItems();
   if(!arr.length) return '';
   return `<div class="subx-current-selected"><div class="subx-current-selected-head"><b>${arr.length} selected</b><button type="button" class="group-btn ghost" data-current-clear-all>Clear all</button></div><div class="subx-current-chips">${arr.map(x => {
     const idx = x.__idx;
     const src = x.scope === 'node' ? (x.node_name || 'Node') : 'Local';
-    return `<span class="subx-current-chip"><input type="checkbox" id="pick-current-${idx}" data-current-hidden="1" value="${idx}" checked hidden><i class="fas fa-file-shield"></i><b>${esc(x.name || 'Unnamed')}</b><small>${esc(src)} · ${esc(x.iface || '')}</small><button type="button" data-current-remove="${idx}" aria-label="Remove selected config"><i class="fas fa-times"></i></button></span>`;
+    return `<span class="subx-current-chip"><input type="checkbox" id="pick-current-${idx}" data-current-hidden="1" value="${idx}" checked hidden><i class="fas fa-file-shield"></i><b>${esc(x.name || 'Unnamed')}</b><small>${esc(src)} · ${esc(x.iface || '')}</small><button type="button" data-current-remove="${esc(x.peer_id)}" aria-label="Remove selected config"><i class="fas fa-times"></i></button></span>`;
   }).join('')}</div></div>`;
 }
 function sourceKeyFromLocation(x){
@@ -800,7 +845,7 @@ function currentSourceEntries(){
 function renderCurrentSourceCard(key, rows, source){
   const parts = key.split('|');
   const sample = source || rows[0]?.x || {};
-  const selectedCount = rows.filter(r => CURRENT_SELECTED.has(String(r.idx))).length;
+  const selectedCount = rows.filter(r => CURRENT_SELECTED.has(String(r.x.peer_id))).length;
   const isNode = sample.scope === 'node';
   const sourceName = isNode ? (sample.node_name || parts[1] || 'Node') : 'Local server';
   const iface = sample.iface || parts[2] || 'Interface';
@@ -848,7 +893,7 @@ function openCurrentPicker(group, initialSearch = ''){
   }
   function rowHtml({x, idx}){
     const disabled = x.already_linked && (!EDIT_ID || x.subscription_id !== EDIT_ID);
-    const checked = CURRENT_SELECTED.has(String(idx));
+    const checked = CURRENT_SELECTED.has(String(x.peer_id));
     return `<label class="subx-current-mini-row ${disabled ? 'disabled' : ''}">
       <input type="checkbox" data-current-pick="${idx}" ${checked?'checked':''} ${disabled?'disabled':''}>
       <span class="mini-main"><b>${hiMatch(x.name || 'Unnamed config', q)}</b><small>${hiMatch(x.address || 'no address', q)}${x.endpoint?' · '+hiMatch(x.endpoint, q):''}</small></span>
@@ -860,14 +905,16 @@ function openCurrentPicker(group, initialSearch = ''){
     list.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<div class="subx-empty" style="padding:18px"><b>No configs match this search</b><span>Try another keyword.</span></div>';
     list.querySelectorAll('[data-current-pick]').forEach(ch => ch.addEventListener('change', () => {
       const idx = String(ch.dataset.currentPick);
-      if(ch.checked) CURRENT_SELECTED.add(idx); else CURRENT_SELECTED.delete(idx);
+      const peerId = String(CURRENT_ITEMS[Number(idx)].peer_id);
+      if (ch.checked) { CURRENT_SELECTED.add(peerId); activeEditorConfig = 'peer:' + peerId; }
+      else CURRENT_SELECTED.delete(peerId);
       updateSelected();
     }));
   }
   function close(){ overlay.classList.remove('show'); setTimeout(()=>{ overlay.remove(); renderPicker(); }, 120); }
   search.addEventListener('input', () => { q = search.value; draw(); });
-  overlay.querySelector('[data-current-select-visible]').onclick = () => { filteredRows().forEach(({x,idx}) => { if(!(x.already_linked && (!EDIT_ID || x.subscription_id !== EDIT_ID))) CURRENT_SELECTED.add(String(idx)); }); draw(); updateSelected(); };
-  overlay.querySelector('[data-current-clear-visible]').onclick = () => { filteredRows().forEach(({idx}) => CURRENT_SELECTED.delete(String(idx))); draw(); updateSelected(); };
+  overlay.querySelector('[data-current-select-visible]').onclick = () => { filteredRows().forEach(({x,idx}) => { if(!(x.already_linked && (!EDIT_ID || x.subscription_id !== EDIT_ID))) CURRENT_SELECTED.add(String(x.peer_id)); }); draw(); updateSelected(); };
+  overlay.querySelector('[data-current-clear-visible]').onclick = () => { filteredRows().forEach(({x}) => CURRENT_SELECTED.delete(String(x.peer_id))); draw(); updateSelected(); };
   overlay.querySelector('[data-current-done]').onclick = close;
   overlay.querySelector('.subx-current-picker-close').onclick = close;
   overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
@@ -889,7 +936,7 @@ function renderPicker(){
     modeHelp.textContent = EDIT_ID
       ? 'Existing inbounds remain attached. Use this area only if you want to add another config to this client.'
       : (MODE === 'new'
-        ? 'Create fresh WireGuard configs for this client on the selected local or node interfaces.'
+        ? 'Choose the interfaces that will provide this client’s configurations.'
         : 'Choose existing configs to include in this client.');
   }
 
@@ -906,13 +953,6 @@ function renderPicker(){
     updateSelected();
     return;
   }
-
-  const groups = new Map();
-  items.forEach((x, i) => {
-    const key = groupKey(x);
-    if(!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({x, i});
-  });
 
   if (MODE === 'new') {
     $('#inbound-list').innerHTML = `<div class="subx-interface-grid">${items.map((x, i) => {
@@ -935,40 +975,240 @@ function renderPicker(){
       </div>`;
   }
 
-  $$('#inbound-list input').forEach(ch=>ch.addEventListener('change', updateSelected));
+  $$('#inbound-list .subx-interface-card input').forEach(box => box.addEventListener('change', () => {
+    const item = items[Number(box.value)];
+    const key = interfaceKey(item);
+    if (box.checked) {
+      newInterfaceSelection.add(key);
+      activeEditorConfig = key;
+    } else {
+      newInterfaceSelection.delete(key);
+    }
+    updateSelected();
+    if (box.checked && novaSubActive()) $('#nova-config-view').scrollIntoView({block:'nearest'});
+  }));
   $$('[data-current-group]').forEach(btn=>btn.onclick=()=>{ if(!btn.disabled) openCurrentPicker(btn.dataset.currentGroup, btn.dataset.currentInitialQ || ''); });
   $$('[data-current-remove]').forEach(btn=>btn.onclick=()=>{ CURRENT_SELECTED.delete(String(btn.dataset.currentRemove)); renderPicker(); });
   const clearAll = $('[data-current-clear-all]');
   if(clearAll) clearAll.onclick=()=>{ CURRENT_SELECTED.clear(); renderPicker(); };
-  $$('[data-group-select]').forEach(btn=>btn.onclick=()=>{
-    const group = btn.dataset.groupSelect;
-    $$(`#inbound-list input[data-group="${CSS.escape(group)}"]:not(:disabled)`).forEach(ch=>ch.checked=true);
-    updateSelected();
-  });
-  $$('[data-group-clear]').forEach(btn=>btn.onclick=()=>{
-    const group = btn.dataset.groupClear;
-    $$(`#inbound-list input[data-group="${CSS.escape(group)}"]`).forEach(ch=>ch.checked=false);
-    updateSelected();
-  });
   updateSelected();
 }
 
-function refreshAwgSubscriptionFields(items){
-  const root=document.getElementById('awg-subscription-fields');
-  if(!root) return;
-  const selected=MODE==='new'?items.filter(x=>x.protocol==='amneziawg' && x.iface_id!=null):[];
-  const keys=new Set(selected.map(x=>String(x.iface_id)));
-  for(const child of Array.from(root.children)) if(!keys.has(child.dataset.ifaceId)) child.remove();
-  for(const item of selected){
-    const key=String(item.iface_id);
-    if(Array.from(root.children).some(child=>child.dataset.ifaceId===key)) continue;
-    const host=document.createElement('section');
-    host.className='awg-fields'; host.dataset.ifaceId=key;
-    root.append(host);
-    window.WGAwgFields?.render(host,item,{},!window.RESELLER_SECTION || (window.RESELLER_PERMISSIONS||[]).includes('network_options'),`${item.iface} · Client parameters`);
+function setVisibleInterfaces(checked) {
+  for (const item of sourceItems()) {
+    const key = interfaceKey(item);
+    if (checked) newInterfaceSelection.add(key);
+    else newInterfaceSelection.delete(key);
   }
-  root.hidden=!selected.length;
+  renderPicker();
 }
+$('[data-picker-select-visible]')?.addEventListener('click', () => {
+  if (MODE === 'new') setVisibleInterfaces(true);
+  else {
+    for (const item of sourceItems()) {
+      if (!item.already_linked || String(item.subscription_id) === String(EDIT_ID)) CURRENT_SELECTED.add(String(item.peer_id));
+    }
+    renderPicker();
+  }
+});
+$('[data-picker-clear]')?.addEventListener('click', () => {
+  if (MODE === 'current') CURRENT_SELECTED.clear();
+  else newInterfaceSelection.clear();
+  renderPicker();
+});
+
+function configHeading(item) {
+  return [item.iface || item.name || 'Interface',
+          item.scope === 'node' ? item.node_name || 'Node ' + item.node_id : 'Local server',
+          item.peer_id ? item.name : ''].filter(Boolean).join(' · ');
+}
+
+function configFacts(item) {
+  const net = item.network || {};
+  const creating = item.pick_kind === 'new';
+  const form = creating ? $('#sub-form').elements : null;
+  const rows = [
+    [creating ? 'Interface address' : 'Tunnel address', item.address || item.interface_address],
+    ['Server endpoint', form?.endpoint.value || net.server_endpoint || item.endpoint || 'Automatic'],
+    ['Allowed IPs', form?.allowed_ips.value || net.allowed_ips || item.allowed_ips || 'Interface default'],
+    ['DNS', form?.dns.value || net.effective_dns || item.dns || 'Interface default'],
+    ['MTU', form?.mtu.value || net.mtu || item.mtu || 'Interface default'],
+    ['Keepalive (seconds)', form?.persistent_keepalive.value || (net.persistent_keepalive ?? item.persistent_keepalive ?? 'Interface default')]
+  ];
+  return novaSubFacts(rows);
+}
+
+function configReadout(item) {
+  const protocol = configProtocol(item);
+  const title = '<h4>' + esc(protocol) + ' settings</h4>';
+  const fields = {...(item.network?.awg_parameters || item.awg_parameters),
+                  ...(item.network?.awg_client_options || item.awg_client_options)};
+  let parameters = '';
+  if (protocol === 'AmneziaWG') {
+    parameters = '<h4>AmneziaWG parameters</h4>' + (Object.keys(fields).length
+      ? novaSubFacts(Object.entries(fields))
+      : '<p>Interface parameters are unavailable.</p>');
+  }
+  return title + configFacts(item) + parameters;
+}
+
+function configActions(client, item) {
+  const actions = [];
+  if(!client.public_url&&novaSubActive()&&novaSubAllowed('download'))actions.push('<button type="button" data-recover-sub-link="'+esc(client.id)+'" data-link-kind="restore">'+novaConfigIcon('qr')+' Restore sharing links</button>');
+  if (client.public_url && novaSubAllowed('download')) {
+    try {
+      const portal = new URL(client.public_url, location.href);
+      if (['http:', 'https:'].includes(portal.protocol) && /\/s\/[^/]+\/?$/.test(portal.pathname)) {
+        const path = portal.pathname.replace(/\/$/, '') + '/inbound/' + encodeURIComponent(item.link_id) + '/config';
+        actions.push('<a href="' + esc(path) + '" download>'+(novaSubActive()?novaConfigIcon('download'):'<i class="fas fa-download" aria-hidden="true"></i>')+' Download .conf</a>');
+        if(novaSubActive())actions.push('<button type="button" data-nova-qr="'+esc(path.replace(/\/config$/,'/qr'))+'" data-nova-qr-label="'+esc(novaConfigLabel(item))+'" data-nova-qr-context="'+esc(configProtocol(item)+' · '+novaConfigHost(item)+' · '+(item.iface||'Interface'))+'">'+novaConfigIcon('qr')+' QR code</button>');
+      }
+    } catch (_) {}
+  }
+  const defaults = item.network?.awg_parameters;
+  if (configProtocol(item) === 'AmneziaWG' && defaults && ['Jc','Jmin','Jmax'].every(key => Object.hasOwn(defaults,key)) &&
+      ['edit','manage_inbounds','network_options'].every(novaSubAllowed)) {
+    actions.push('<button type="button" data-edit-awg-link="' + esc(item.link_id) + '" data-client-id="' + esc(client.id) + '">'+(novaSubActive()?novaConfigIcon('sliders'):'')+' Edit AWG settings</button>');
+  }
+  return actions.length ? '<div class="nova-config-actions">' + actions.join('') + '</div>' : '';
+}
+
+function editAttachedConfigs() {
+  return !!EDIT_ID && $('#sub-inbound-section').classList.contains('is-edit-only');
+}
+
+const attachedAwgEditor = $('#nova-awg-attachment-editor');
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-edit-awg-link]');
+  if (!button || !novaSubActive() || attachedAwgEditor.open) return;
+  const client = novaSubFind(button.dataset.clientId);
+  const item = client && novaNetworkRows(client).find(row => String(row.link_id) === button.dataset.editAwgLink);
+  if (!item?.network?.awg_parameters) return;
+  attachedAwgEditor.dataset.client = client.id;
+  attachedAwgEditor.dataset.link = item.link_id;
+  $('#nova-awg-editor-target').textContent = configHeading(item);
+  attachedAwgEditor.querySelector('[role=alert]').hidden = true;
+  window.WGAwgFields.render(attachedAwgEditor.querySelector('.awg-fields'), item.network,
+    item.network.awg_client_options || {}, true, 'Client parameters');
+  attachedAwgEditor.showModal();
+});
+attachedAwgEditor.querySelector('[data-awg-cancel]').onclick = () => attachedAwgEditor.close();
+attachedAwgEditor.addEventListener('cancel', event => {
+  if (attachedAwgEditor.getAttribute('aria-busy') === 'true') event.preventDefault();
+});
+attachedAwgEditor.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (attachedAwgEditor.getAttribute('aria-busy') === 'true') return;
+  const {client: sid, link: lid} = attachedAwgEditor.dataset;
+  const fields = attachedAwgEditor.querySelector('.awg-fields');
+  const error = attachedAwgEditor.querySelector('[role=alert]');
+  const buttons = Array.from(attachedAwgEditor.querySelectorAll('footer button'));
+  attachedAwgEditor.setAttribute('aria-busy', 'true');
+  buttons.forEach(button => button.disabled = true);
+  error.hidden = true;
+  try {
+    const response = await fetch('/api/subscriptions/' + encodeURIComponent(sid) + '/inbounds/' + encodeURIComponent(lid), {
+      method:'PATCH', headers:csrfHeaders(true), credentials:'same-origin',
+      body:JSON.stringify({awg_client_options:window.WGAwgFields.value(fields)})
+    });
+    const result = await response.json();
+    if (!response.ok || result.ok === false) throw Error(result.detail || result.error || 'Could not save interface settings.');
+    attachedAwgEditor.close();
+    novaClearNetwork();
+    const client = novaSubFind(sid);
+    if (client) novaLoadNetwork(client);
+    toastOk('AmneziaWG settings saved for this configuration.');
+  } catch (reason) {
+    error.textContent = reason.message || 'Could not save interface settings.';
+    error.hidden = false;
+  } finally {
+    buttons.forEach(button => button.disabled = false);
+    attachedAwgEditor.removeAttribute('aria-busy');
+  }
+});
+
+function refreshAwgSubscriptionFields(items) {
+  const nova = novaSubActive();
+  const fallback = $('#awg-subscription-fields');
+  const view = $('#nova-config-view');
+  const attached = nova && editAttachedConfigs();
+  const client = attached ? novaSubFind(EDIT_ID) : null;
+  if (attached) items = client ? novaNetworkRows(client) : [];
+  const host = nova ? $('#nova-interface-panels') : fallback;
+  if (!nova) items = MODE === 'new' ? items.filter(x => configProtocol(x) === 'AmneziaWG') : [];
+  const keys = new Set(items.map(configKey));
+  if (!keys.has(activeEditorConfig)) activeEditorConfig = items.length ? configKey(items[0]) : '';
+  for (const panel of Array.from(host.children)) {
+    const key = panel.dataset.configKey;
+    if (keys.has(key)) continue;
+    if (newInterfaceSelection.has(key)) {
+      const draft = window.WGAwgFields.value(panel.querySelector('.awg-fields'));
+      if (draft) newAwgDrafts.set(key, draft);
+      else newAwgDrafts.delete(key);
+    }
+    panel.remove();
+  }
+  for (const key of newAwgDrafts.keys()) if (!newInterfaceSelection.has(key)) newAwgDrafts.delete(key);
+  fallback.hidden = nova || !items.length;
+  view.hidden = !nova || (!items.length && !attached);
+  if (nova) {
+    $('#nova-config-view-title').textContent = attached ? 'Attached configurations' : 'Selected configuration settings';
+    const choices = $('#nova-interface-choices');
+    const markup = items.map(item => {
+      const key = configKey(item);
+      return `<button type="button" class="nova-config-choice" data-config-choice="${esc(key)}" aria-pressed="${key === activeEditorConfig}"><b>${esc(configProtocol(item))}</b> ${esc(configHeading(item))}</button>`;
+    }).join('');
+    if (choices.dataset.markup !== markup) { choices.innerHTML = markup; choices.dataset.markup = markup; }
+    if (!items.length && attached) host.innerHTML = '<p>No configurations are attached to this client.</p>';
+  }
+  for (const item of items) {
+    const key = configKey(item);
+    let panel = Array.from(host.children).find(el => el.dataset.configKey === key);
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.className = 'nova-config-panel';
+      panel.dataset.configKey = key;
+      host.append(panel);
+    }
+    panel.hidden = nova && key !== activeEditorConfig;
+    if (item.pick_kind === 'new' && configProtocol(item) === 'AmneziaWG') {
+      if (!panel.querySelector('.awg-fields')) {
+        const fields = document.createElement('div');
+        fields.className = 'awg-fields';
+        panel.append(fields);
+        window.WGAwgFields.render(fields, {...item,protocol:'amneziawg'}, newAwgDrafts.get(key) || {}, novaSubAllowed('network_options'), item.iface + ' · AmneziaWG settings');
+      }
+      if (nova) {
+        let network = panel.querySelector('.nova-config-network');
+        if (!network) { network = document.createElement('div'); network.className = 'nova-config-network'; panel.append(network); }
+        network.innerHTML = configFacts(item);
+      }
+    } else {
+      const markup = configReadout(item) + (attached && client ? configActions(client, item) : '');
+      if (panel.innerHTML !== markup) panel.innerHTML = markup;
+    }
+  }
+}
+
+$('#nova-interface-choices')?.addEventListener('click', event => {
+  const choice = event.target.closest('[data-config-choice]');
+  if (!choice) return;
+  activeEditorConfig = choice.dataset.configChoice;
+  if (editAttachedConfigs() && String(EDIT_ID) === NOVA_CLIENT) activeClientConfig = activeEditorConfig;
+  refreshAwgSubscriptionFields(selectedItems());
+  $('#nova-interface-choices [aria-pressed=true]')?.focus({preventScroll:true});
+});
+$('#sub-form')?.addEventListener('input', event => {
+  if (novaSubActive() && event.target.closest('#new-defaults')) refreshAwgSubscriptionFields(selectedItems());
+});
+$('#sub-form')?.addEventListener('invalid', event => {
+  const panel = event.target.closest('.nova-config-panel[hidden]');
+  if (novaSubActive() && panel) {
+    activeEditorConfig = panel.dataset.configKey;
+    refreshAwgSubscriptionFields(selectedItems());
+  }
+}, true);
+
 function updateSelected(){
   const arr=selectedItems();
   refreshAwgSubscriptionFields(arr);
@@ -976,19 +1216,10 @@ function updateSelected(){
   $('#selected-preview').textContent = arr.length ? `${arr.length} inbound${arr.length>1?'s':''} ready for this client` : 'No inbound selected';
 
   const counts = {};
-  if(MODE === 'current') {
-    CURRENT_SELECTED.forEach(idx => {
-      const x = CURRENT_ITEMS[Number(idx)];
-      if(!x) return;
-      const g = groupKey(x);
-      counts[g] = (counts[g] || 0) + 1;
-    });
-  } else {
-    $$('#inbound-list input:checked').forEach(ch => {
-      const g = ch.dataset.group || '';
-      counts[g] = (counts[g] || 0) + 1;
-    });
-  }
+  arr.forEach(item => {
+    const key = groupKey(item);
+    counts[key] = (counts[key] || 0) + 1;
+  });
   $$('[data-group-count]').forEach(el => {
     const n = counts[el.dataset.groupCount] || 0;
     el.textContent = n ? `${n} selected` : '';
@@ -1083,112 +1314,16 @@ function modernSubscriptionActions(s){
     ['more','fa-circle-info','Client details'],
     ['del','fa-trash','Delete client']
   ];
-  return `<div class="subscription-menu-items">${actions.map(([action,icon,label])=>`<button type="button" data-${action}="${s.id}"${action==='del'?' class="danger"':''}><i class="fas ${icon}" aria-hidden="true"></i><span>${label}</span></button>`).join('')}</div>`;
+  return `<div class="subscription-menu-items">${window.RESELLER_PERMISSIONS?.includes('manage_content_protection')?`<a class="nova-client-action" href="/r/adguard?kind=subscriptions&amp;customer=${esc(s.id)}"><i class="fas fa-shield-halved"></i><span>AdGuard protection</span></a>`:''}${actions.map(([action,icon,label])=>`<button type="button" data-${action}="${s.id}"${action==='del'?' class="danger"':''}><i class="fas ${icon}" aria-hidden="true"></i><span>${label}</span></button>`).join('')}</div>`;
 }
 
-function rowHtml(s){
-  const locs=s.locations||[], pct=s.limit_bytes?Math.min(100,Number(s.usage_pct||0)):100;
-  const state = subscriptionState(s);
-  const dataLabel = s.limit_bytes ? `${fmtBytes(s.used_bytes)} / ${fmtBytes(s.limit_bytes)}` : `${fmtBytes(s.used_bytes)} · unlimited`;
-  const remaining = s.remaining_bytes == null ? 'Unlimited' : fmtBytes(s.remaining_bytes);
-  const timerLabel = subscriptionTimeLabel(s);
-  const locCount = uniqueLocationCount(s);
-  const inboundSmall = locs.length ? `${locs.length} inbound${locs.length>1?'s':''}` : 'No inbound';
-  return `<article class="subx-row state-${state.cls}" data-sub="${s.id}">
-    <div class="subx-row-main">
-      <div class="subx-client-block">
-        <div class="subx-name"><i class="fas fa-user-shield"></i><span>${esc(s.name)}</span></div>
-        <div class="subx-note">${esc(s.note||'Client subscription')}</div>
-      </div>
-
-      <div class="subx-summary-grid">
-        <div class="subx-summary-card">
-          <span><i class="fas fa-location-dot"></i> Locations</span>
-          <b>${locCount}</b>
-          <small>${inboundSmall}</small>
-        </div>
-        <div class="subx-summary-card wide">
-          <span><i class="fas fa-database"></i> Data</span>
-          <b>${dataLabel}</b>
-          <small>${remaining} remaining</small>
-          <div class="subx-progress slim"><span style="width:${Math.max(4,pct)}%"></span></div>
-        </div>
-        <div class="subx-summary-card">
-          <span><i class="fas fa-clock"></i> Time</span>
-          <b>${timerLabel}</b><small>${s.unlimited? (s.first_used_at? 'First connection recorded': 'Waiting for first connection'): (s.start_on_first_use? 'starts on first use': 'fixed expiry')}</small>
-        </div>
-        <div class="subx-summary-card status-card ${state.cls}">
-          <span><i class="fas fa-signal"></i> Client status</span>
-          <b>${esc(state.label)}</b>
-          <small>${state.sub ? esc(state.sub) : '&nbsp;'}</small>
-        </div>
-      </div>
-
-      <div class="subx-actions">
-        <button class="subx-icon-btn" title="Copy public link" data-copy="${esc(s.public_url)}"><i class="fas fa-link"></i></button>
-        <button class="subx-icon-btn" title="Copy config link" data-copy="${esc(s.config_url)}"><i class="fas fa-file-lines"></i></button>
-        <button class="subx-icon-btn" title="Reset data" data-reset-data="${s.id}"><i class="fas fa-gauge-high"></i></button>
-        <button class="subx-icon-btn" title="Reset timer" data-reset-timer="${s.id}"><i class="fas fa-clock-rotate-left"></i></button>
-        <button class="subx-icon-btn" title="Manage inbounds" data-inbounds="${s.id}"><i class="fas fa-network-wired"></i></button>
-        <button class="subx-icon-btn" title="Customize public template for this client" data-template="${s.id}"><i class="fas fa-wand-magic-sparkles"></i></button><button class="subx-icon-btn" title="Edit client" data-edit="${s.id}"><i class="fas fa-pen"></i></button>
-        <button class="subx-icon-btn" title="Diagnose access" data-sub-diagnose="${s.id}"><i class="fas fa-stethoscope"></i></button><button class="subx-icon-btn" title="More information" data-more="${s.id}"><i class="fas fa-circle-info"></i></button>
-        <button class="subx-icon-btn danger" title="Delete" data-del="${s.id}"><i class="fas fa-trash"></i></button>
-      </div>
-    </div>
-  </article>`;
-}
-
-async function loadSubs(opts={}){
-
-  if(SUBS_LOADING) return;
-  if(!opts.force && (document.hidden || modalIsOpen() || detailsIsOpen() || window.WGSubscriptionPaused || document.querySelector('#subs-list .is-busy, #subs-list .is-updating') || document.activeElement?.matches('#subs-list input, #subs-list select, #subs-list textarea, #subx-pagination select'))) return;
-  SUBS_LOADING = true;
-  if(!SUBS_LAST_JSON) setLiveState('Loading…', 'loading');
-  try {
-    const r=await fetch('/api/subscriptions',{credentials:'same-origin', cache:'no-store', signal:AbortSignal.timeout(15000)});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.detail || j.error || 'Load failed');
-    if(!Array.isArray(j.subscriptions))throw new Error("Invalid subscriptions response");
-    if(!opts.force && (modalIsOpen() || detailsIsOpen() || document.querySelector('#subs-list .is-busy, #subs-list .is-updating')))return;
-    const next = j.subscriptions;
-    if(next[0]?.display_timezone && typeof window.wgPanelApplyTimezone === 'function') window.wgPanelApplyTimezone(next[0].display_timezone, false);
-    const nextJson = JSON.stringify(next);
-    SUBS = next;
-    const repairClient=new URLSearchParams(location.search).get('diagnosis_client');
-    if(repairClient&&!window.__diagnosisClientOpened){
-      window.__diagnosisClientOpened=true;
-      const cleanURL=new URL(location.href);cleanURL.searchParams.delete('diagnosis_client');history.replaceState(history.state,'',cleanURL);
-      if(SUBS.some(s=>String(s.id)===repairClient))setTimeout(()=>openDiagnosisClient(repairClient),0);
-      else toastBad('The requested client is unavailable. It may have been removed.');
-    }
-    if(opts.force || nextJson !== SUBS_LAST_JSON){
-      $('#subs-list').innerHTML=SUBS.map(rowHtml).join('');
-      $('#subs-empty').hidden=SUBS.length>0;
-      SUBS_LAST_JSON = nextJson;
-    }
-    $('#st-total').textContent=SUBS.length;
-    $('#st-inbounds').textContent=SUBS.reduce((a,s)=>a+(s.locations||[]).length,0);
-    const blocked = SUBS.reduce((a,s)=> a + (subscriptionState(s).cls === 'blocked' ? 1 : 0), 0);
-    $('#st-blocked').textContent = blocked;
-
-    if(detailsIsOpen()){
-      const openId = $('#details-modal')?.dataset?.sid;
-      const current = SUBS.find(x=>String(x.id)===String(openId));
-      if(current) renderDetails(current, {keepOpen:true});
-    }
-    SUBS_FAILURES = 0;
-    setLiveState('Up to date');
-    const status = document.getElementById('subx-live-state');
-    if(status) status.title = `Last successful refresh: ${nowClock()}`;
-  } catch(err) {
-    SUBS_FAILURES = Math.min(SUBS_FAILURES + 1, 3);
-    setLiveState('Update unavailable · retrying', 'error');
-  } finally {
-    SUBS_LOADING = false;
+function syncResellerCreationProtection(){
+  for(const el of document.querySelectorAll("#sub-form [data-rp-create-protection]")){
+    el.hidden=!!EDIT_ID||MODE!=="new";
   }
 }
-
 function setEditLayout(isEdit, allowInboundPicker=false){
+  syncResellerCreationProtection();
   const modal = $('#sub-modal');
   const inbound = $('#sub-inbound-section');
   const clean = $('#sub-edit-clean-card');
@@ -1224,11 +1359,13 @@ function fillForm(s=null){
   $('#sub-modal-title').innerHTML = s ? '<i class="fas fa-pen"></i> Edit client subscription' : '<i class="fas fa-user-plus"></i> Create client subscription';
   const headHint = $('#sub-modal .subx-modal-head p');
   if(headHint) headHint.textContent = s
-    ? 'Update client details, shared limits, and advanced WireGuard values.'
+    ? 'Update client details, shared limits and network defaults.'
     : 'Create a client in one simple form. Only choose a name, limits, and where this client should work.';
   $('#sub-submit').innerHTML = s ? '<i class="fas fa-check"></i> Save changes' : '<i class="fas fa-check"></i> Create subscription';
   if(!s) return;
+  void window.WGContentProtection?.current(f,'subscription',s.id);
   for(const key of ['endpoint','peer_endpoint','allowed_ips','dns','mtu','persistent_keepalive']){const field=f.elements.namedItem(key);if(field && s[key]!=null)field.value=s[key];}
+  for(const key of ['qos_down','qos_up'])if(f.elements[key])f.elements[key].value=s[key]||0;
   f.name.value=s.name||''; f.note.value=s.note||''; f.data_limit_value.value=s.data_limit_value||0; f.data_limit_unit.value=s.data_limit_unit||'Gi';
   const days=Number(s.time_limit_days||0);
   const wholeDays=Math.floor(days);
@@ -1240,7 +1377,7 @@ function fillForm(s=null){
 }
 
 async function openCreate(){
-  document.getElementById('awg-subscription-fields')?.replaceChildren();
+  resetInterfacePicker();
   MODE='new'; SCOPE='all'; STATUS_SCOPE='all'; SEARCH='';
   if($('#inbound-search')) $('#inbound-search').value='';
   EDIT_ID=null; fillForm(null);
@@ -1285,20 +1422,18 @@ async function openCreate(){
 }
 
 async function openEdit(id, opts={}){
-  document.getElementById('awg-subscription-fields')?.replaceChildren();
+  resetInterfacePicker();
   const s=SUBS.find(x=>String(x.id)===String(id));
   if(!s) return;
 
   const manageInbounds = !!opts.manageInbounds;
+  if (!manageInbounds && String(id) === NOVA_CLIENT) activeEditorConfig = activeClientConfig;
 
   MODE='new';
   SCOPE='all';
   STATUS_SCOPE='all';
   SEARCH='';
 
-  NEW_ITEMS=[];
-  CURRENT_ITEMS=[];
-  CURRENT_SELECTED.clear();
 
   if($('#inbound-search')) $('#inbound-search').value='';
 
@@ -1350,9 +1485,14 @@ async function openEdit(id, opts={}){
   }
 
   openModal();
+  if (novaSubActive()) {
+    refreshAwgSubscriptionFields([]);
+    novaLoadNetwork(s);
+  }
+  if (opts.advanced) requestAnimationFrame(() => $('#sub-modal [data-nova-sub-jump="new-defaults"]')?.click());
 
   try {
-    await loadPickers();
+    await loadPickers({includePeers:false});
     refreshSubscriptionInternalNetworks();
   } catch (err) {
     console.debug('Could not refresh subscription networks while editing:', err);
@@ -1387,6 +1527,7 @@ function showSubscriptionPickerLoading(mode) {
 }
 
 function setModeButtons(){
+  syncResellerCreationProtection();
   const modal = $('#sub-modal');
   if(modal) modal.dataset.inboundMode = MODE;
   $$('.subx-mode button').forEach(b=>b.classList.toggle('active', b.dataset.mode===MODE));
@@ -1726,6 +1867,10 @@ function payloadFromForm() {
   const form = $('#sub-form');
   const fd = new FormData(form);
   const body = Object.fromEntries(fd.entries());
+  if(window.RESELLER_SECTION==='subscriptions'){
+    if(!EDIT_ID&&MODE==='new'&&body.rp_protection_preset==='custom')body.rp_protection_categories=[...form.querySelectorAll('[data-rp-protection-category]:checked')].map(x=>x.value).join(',');
+    if(EDIT_ID||MODE!=='new'){delete body.rp_protection_preset;delete body.rp_protection_categories;delete body.rp_protection_definition;delete body.rp_protection_definition_revision;}
+  }
   body.time_limit_days =Number(fd.get('time_limit_days') || 0) +(Number(fd.get('time_limit_hours') || 0) / 24) +(Number(fd.get('time_limit_minutes') || 0) / 1440);
   body.start_on_first_use = fd.has('start_on_first_use'); body.unlimited = fd.has('unlimited'); body.include_internal_network = fd.has('include_internal_network'); body.sync_existing = !!$('#sync-existing')?.checked;
   if (MODE === 'new' && document.getElementById('sub-include-internal-network')?.checked) {
@@ -1736,8 +1881,10 @@ function payloadFromForm() {
   const prefix=(fd.get('peer_name_prefix')||'').trim();
   body.targets=selectedItems().map((x,i)=>{
     if(MODE==='current') return {peer_id:x.peer_id, scope:x.scope, location_label:x.location_label||`${x.scope==='node'?x.node_name:'Local'} · ${x.iface}`, flag:x.flag, country_code:x.country_code||''};
-    const awgHost = Array.from(document.querySelectorAll('#awg-subscription-fields > .awg-fields')).find(el=>el.dataset.ifaceId===String(x.iface_id));
-    const awgOptions = x.protocol==='amneziawg' ? window.WGAwgFields?.value(awgHost) : null;
+    const host = novaSubActive() ? $('#nova-interface-panels') : $('#awg-subscription-fields');
+    const panel = Array.from(host.children).find(el => el.dataset.configKey === configKey(x));
+    const awgOptions = configProtocol(x) === 'AmneziaWG' && novaSubAllowed('network_options')
+      ? window.WGAwgFields.value(panel?.querySelector('.awg-fields')) : null;
     return {
       scope: x.scope,
       iface_id: x.iface_id,
@@ -1757,10 +1904,10 @@ $('#open-sub-modal').onclick=openCreate; $('#sub-close').onclick=closeModal; $('
 $('#details-close').onclick=closeDetails;
 
 $('#open-sub-settings').onclick=async()=>{ try{await loadSubscriptionSettings(null);openSettings();}catch(err){toastBad(err.message||String(err));} };
-$('#settings-close').onclick=closeSettings;
-$('#settings-cancel').onclick=closeSettings;
-$('#settings-save').onclick=saveSubscriptionSettings;
-$('#sub-settings-modal').addEventListener('click',e=>{if(e.target.dataset.closeSettings) closeSettings();});
+$('#settings-close').onclick=requestStudioClose;
+$('#settings-cancel').onclick=requestStudioClose;
+$('#settings-save').onclick=async function(){if(this.disabled)return;this.disabled=true;try{await saveSubscriptionSettings();}catch(err){toastBad(err.message||String(err));}finally{this.disabled=false;}};
+$('#sub-settings-modal').addEventListener('click',e=>{if(e.target.dataset.closeSettings) requestStudioClose();});
 document.querySelectorAll('input[name="sub-layout"]').forEach(r=>r.addEventListener('change',()=>updateLayoutPreview(r.value)));
 
 $('#sub-modal').addEventListener('click',e=>{if(e.target.dataset.close) closeModal();});
@@ -1830,6 +1977,7 @@ $('#sub-form').addEventListener('submit', async e=>{
   if(submitter) submitter.disabled=true;
   try {
   const body=payloadFromForm(), sid=$('#sub-sid').value;
+  if(!sid&&MODE==='new'&&!window.WGContentProtection?.covers(form,body.targets.map(t=>t.scope==='node'?t.node_id:'local'))&&window.WGContentProtection?.hasSelection(form)){toastBad('The saved definition must exist on every selected host. Choose another definition or profile.');return;}
   const fixedEndpointError = subFixedClientEndpointError(body.peer_endpoint);
   if(fixedEndpointError){
     const advanced = document.getElementById('new-defaults');
@@ -1854,7 +2002,7 @@ $('#sub-form').addEventListener('submit', async e=>{
     });
     if(!ok) return;
   }
-  let url='/api/subscriptions', method='POST';
+  let url='/api/subscriptions', method='POST', savedId=sid, protectionResult=null;
   if(sid && body.targets.length){
     let r=await fetch(`/api/subscriptions/${sid}`,{method:'PUT',headers:csrfHeaders(true),credentials:'same-origin',body:JSON.stringify(body)});
     if(!r.ok){ const j=await r.json().catch(()=>({})); toastBad(j.detail||j.error||'Update failed'); return; }
@@ -1866,8 +2014,10 @@ $('#sub-form').addEventListener('submit', async e=>{
   } else {
     const r=await fetch(url,{method,headers:csrfHeaders(true),credentials:'same-origin',body:JSON.stringify(body)});
     if(!r.ok){ const j=await r.json().catch(()=>({})); toastBad(j.detail||j.error||'Create failed'); return; }
+    const saved=await r.json().catch(()=>({}));savedId=saved.subscription?.id||saved.id;protectionResult=saved.protection;
   }
-  toastOk(sid?'Subscription updated.':'Subscription created.');
+  if(protectionResult&&protectionResult.state!=='confirmed')toastBad(protectionResult.message);else toastOk(protectionResult?.message||(sid?'Subscription updated.':'Subscription created.'));
+  await window.WGContentProtection?.review(form,'subscription',savedId);
   closeModal(); await loadSubs({force:true});
   } catch(error) { toastBad(error.message || 'Subscription request failed. Check the current state before retrying.'); }
   finally { delete form.dataset.submitting; if(submitter) submitter.disabled=false; }
@@ -2229,6 +2379,7 @@ async function openSubscriptionLogs(subscription, opts={}){
       const sourceName = subscriptionLogSourceName(loc);
       return (j.logs || []).map(row=>({...row, source_name: sourceName, peer_id: loc.peer_id}));
     }));
+    if(OPEN_SUBSCRIPTION_LOGS_SID!==String(subscription.id))return;
     const logs = compactSubscriptionLogs(responses.flat()).slice(0,500);
     panel.innerHTML = `<div class="subx-peer-log-head">
       <div><i class="fas fa-rectangle-list"></i><span><b id="subscription-logs-title">${esc(subscription.name || 'Subscription')} logs</b><small>${locations.length} attached config${locations.length===1?'':'s'} · shared subscription timeline</small></span></div>
@@ -2238,11 +2389,12 @@ async function openSubscriptionLogs(subscription, opts={}){
       </div>
     </div>${renderSubscriptionCurrentState(subscription)}${renderSubscriptionLogRows(logs)}`;
   }catch(err){
+    if(OPEN_SUBSCRIPTION_LOGS_SID!==String(subscription.id))return;
     panel.innerHTML = `<div class="subx-peer-log-head"><div><i class="fas fa-triangle-exclamation"></i><span><b id="subscription-logs-title">Could not load subscription logs</b><small>${esc(err.message || 'Request failed')}</small></span></div><button class="subx-icon-btn" data-close-subscription-logs title="Close"><i class="fas fa-xmark"></i></button></div>`;
   }
 }
 
-function renderDetails(s, opts={}){
+function subscriptionDetailMarkup(s){
   const locs = s.locations || [];
   const groups = groupedInboundLocations(locs);
   const state = subscriptionState(s);
@@ -2250,8 +2402,7 @@ function renderDetails(s, opts={}){
   const limit = s.limit_bytes ? fmtBytes(s.limit_bytes) : 'Unlimited';
   const used = fmtBytes(s.used_bytes);
   const remaining = s.remaining_bytes == null ? 'Unlimited' : fmtBytes(s.remaining_bytes);
-  $('#details-title').innerHTML=`<i class="fas fa-circle-info"></i> ${title}`;
-  $('#details-body').innerHTML=`
+  return `
     <div class="detail-hero">
       <section class="detail-panel">
         <div class="detail-panel-title"><i class="fas fa-chart-pie"></i><span>Client overview</span></div>
@@ -2268,8 +2419,8 @@ function renderDetails(s, opts={}){
       <section class="detail-panel">
         <div class="detail-panel-title"><i class="fas fa-link"></i><span>Share links</span></div>
         <div class="detail-link-actions">
-          <button class="btn secondary" data-copy="${esc(s.public_url)}"><i class="fas fa-copy"></i> Copy public page</button>
-          <button class="btn secondary" data-copy="${esc(s.config_url)}"><i class="fas fa-file-lines"></i> Copy config URL</button>
+          <button class="btn secondary" data-recover-sub-link="${esc(s.id)}"><i class="fas fa-copy"></i> Copy public page</button>
+          <button class="btn secondary" data-recover-sub-link="${esc(s.id)}" data-link-kind="config"><i class="fas fa-file-lines"></i> Copy config URL</button>
         </div>
         <div class="detail-meta-row">
           <span class="detail-meta-pill"><i class="fas fa-signal"></i> ${esc(state.label)}</span>
@@ -2336,6 +2487,11 @@ function renderDetails(s, opts={}){
         }).join('') || '<div class="detail-empty"><i class="fas fa-inbox"></i><br>No inbound is attached to this client.</div>'}
       </div>
     </section>`;
+}
+function renderDetails(s, opts={}){
+  if(novaSubActive() && !opts.keepOpen){novaOpenClient(s.id,'configurations');return;}
+  $('#details-title').innerHTML=`<i class="fas fa-circle-info"></i> ${esc(s.name || 'Subscription details')}`;
+  $('#details-body').innerHTML=subscriptionDetailMarkup(s);
     const dm = $('#details-modal');
   if(dm) dm.dataset.sid = s.id;
 
@@ -2416,7 +2572,34 @@ document.addEventListener('click', async e=>{
     mobileManage.setAttribute('aria-expanded',open?'true':'false');
     return;
   }
-  const copy=e.target.closest('[data-copy]'); if(copy){ const ok = await copyText(copy.dataset.copy); ok ? toastOk('Copied.') : toastBad('Copy failed. Open HTTPS or copy manually.'); return; }
+  const recover=e.target.closest('[data-recover-sub-link]');
+  if(recover){
+    if(recover.disabled||!novaSubAllowed('download'))return;
+    recover.disabled=true;recover.setAttribute('aria-busy','true');
+    try{
+      const sid=recover.dataset.recoverSubLink,kind=recover.dataset.linkKind||'public';
+      const r=await fetch(`/api/subscriptions/${encodeURIComponent(sid)}/shortlink`,{method:'GET',headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+      const j=await r.json().catch(()=>null);
+      if(!r.ok)throw Error(j?.detail||(r.status===404?'Subscription not found or link endpoint unavailable. Refresh the list.':`Link request failed (HTTP ${r.status}).`));
+      const valid=(value,config=false)=>{
+        if(typeof value!=='string'||!value.trim())throw Error('No customer link returned.');
+        const u=new URL(value,location.href);
+        if(!['http:','https:'].includes(u.protocol)||u.username||u.password||!(config?/^\/s\/[^/]+\/config$/:/^\/s\/[^/]+\/?$/).test(u.pathname))throw Error('Invalid customer link returned.');
+        return u.href;
+      };
+      const publicUrl=valid(j?.url),configUrl=valid(j?.config_url,true);
+      const sub=SUBS.find(x=>String(x.id)===String(sid));
+      if(sub){sub.public_url=publicUrl;sub.config_url=configUrl;}
+      if(kind==='restore')toastOk('Sharing links are ready.');
+      else if(await copyText(kind==='config'?configUrl:publicUrl)){
+        if(novaSubActive()&&window.toast)window.toast('Link copied to clipboard.','success',{title:'Link copied'});else toastOk('Customer link copied.');
+      }else toastBad('Could not copy the link. Open HTTPS or copy manually.');
+      NOVA_WORKSPACE_KEY='';NOVA_INSPECTOR_KEY='';novaRefreshViews();
+    }catch(err){toastBad(err.message||'Could not restore customer link.');}
+    finally{recover.disabled=false;recover.removeAttribute('aria-busy');}
+    return;
+  }
+  const copy=e.target.closest('[data-copy]'); if(copy){ const ok = await copyText(copy.dataset.copy); ok ? (novaSubActive()&&window.toast?window.toast('Link copied to clipboard.','success',{title:'Link copied'}):toastOk('Copied.')) : toastBad('Copy failed. Open HTTPS or copy manually.'); return; }
   const diagnose=e.target.closest('[data-sub-diagnose]');if(diagnose){const s=SUBS.find(x=>String(x.id)===String(diagnose.dataset.subDiagnose));if(s)showSubscriptionDiagnosis(s);return;}
   const more=e.target.closest('[data-more]'); if(more){ const s=SUBS.find(x=>String(x.id)===String(more.dataset.more)); if(s) renderDetails(s); return; }
   const subLogs=e.target.closest('[data-subscription-logs]'); if(subLogs){ const s=SUBS.find(x=>String(x.id)===String(subLogs.dataset.subscriptionLogs)); if(s) await openSubscriptionLogs(s); return; }
@@ -2435,7 +2618,7 @@ document.addEventListener('click', async e=>{
       yesText:'Enable & reset',
       noText:'Cancel'
     });
-    if(!ok) return;
+    if(!ok || document.getElementById('subx-action-loader')) return;
     subEnable.classList.add('is-busy');
     subEnable.disabled=true;
     showSubActionLoader(
@@ -2471,7 +2654,7 @@ document.addEventListener('click', async e=>{
       noText:'Cancel',
       danger:true
     });
-    if(!ok) return;
+    if(!ok || document.getElementById('subx-action-loader')) return;
     subDisable.classList.add('is-busy');
     subDisable.disabled=true;
     showSubActionLoader(
@@ -2505,6 +2688,11 @@ document.addEventListener('click', async e=>{
     const timer=reset.hasAttribute('data-reset-timer');
     const id=timer?reset.dataset.resetTimer:reset.dataset.resetData;
     const action=timer?'reset_timer':'reset_data';
+    if(novaSubActive()){
+      reset.disabled=true;
+      const ok=await subConfirm({title:timer?'Reset validity timer?':'Reset accounted data?',body:timer?'Reset the shared subscription timer. The validity window may restart according to the existing policy.':'Clear the shared accounted usage for this client and its attached configurations.',yesText:timer?'Reset timer':'Reset data',noText:'Cancel',danger:true});
+      reset.disabled=false;if(!ok)return;
+    }
     const card=reset.closest('.subx-row, .subscription-card');
     reset.disabled=true;reset.classList.add('is-busy');card?.classList.add('is-updating');
     try{
@@ -2546,7 +2734,6 @@ if(subFixedClientInfo){
 }
 syncSubscriptionFixedClientInfo();
 
-loadSubs({force:true});
 async function scheduleSubscriptionRefresh(){
  clearTimeout(SUBS_LIVE_TIMER);
  await loadSubs({force:false});
@@ -2560,54 +2747,6 @@ function subxDisplayMode(){ return (SUB_SETTINGS && SUB_SETTINGS.display_mode) |
 function subxClampPct(v){ v=Number(v||0); return Math.max(0, Math.min(100, Math.round(v))); }
 function subxIconForState(cls){ return cls === 'blocked' ? 'fa-ban' : cls === 'disabled' ? 'fa-pause' : cls === 'offline' ? 'fa-circle-dot' : 'fa-signal'; }
 function subxRing(p, color){ p=subxClampPct(p); return `<div class="subx-ring" style="--p:${p};--c:${color||'#3b82f6'}"><span>${p}%</span></div>`; }
-function rowHtml(s){
-  const locs=s.locations||[];
-  const usedPct=s.limit_bytes?subxClampPct(s.usage_pct||0):0;
-  const remainingPct=s.limit_bytes?Math.max(0,100-usedPct):100;
-  const state=subscriptionState(s);
-  const dataLabel=s.limit_bytes?`${fmtBytes(s.used_bytes)} / ${fmtBytes(s.limit_bytes)}`:`${fmtBytes(s.used_bytes)} · unlimited`;
-  const remaining=s.remaining_bytes==null?'Unlimited':fmtBytes(s.remaining_bytes);
-  const timerLabel=ttlText(s.ttl_seconds);
-  const locCount=uniqueLocationCount(s);
-  const inboundSmall=locs.length?`${locs.length} inbound${locs.length>1?'s':''}`:'No inbound';
-  const mode=subxDisplayMode();
-  const ringData=(mode==='rings'||mode==='hybrid')?`<div class="subx-ring-wrap">${subxRing(remainingPct,'#10b981')}<small>${remaining} remaining</small></div>`:'';
-  const barData=(mode==='bars'||mode==='hybrid')?`<div class="subx-progress slim"><span style="width:${Math.max(4,remainingPct)}%"></span></div>`:'';
-  const timePct=s.ttl_seconds==null?100:(Number(s.ttl_seconds)<=0?0:Math.min(100,Math.max(8,100)));
-  const ringTime=(mode==='rings')?`<div class="subx-ring-wrap">${subxRing(timePct,'#3b82f6')}<small>${s.start_on_first_use?'starts on first use':'fixed expiry'}</small></div>`:'';
-  return `<article class="subx-row state-${state.cls}" data-sub="${s.id}">
-    <div class="subx-row-main">
-      <div class="subx-client-block">
-        <div class="subx-name"><i class="fas fa-user-shield"></i><span>${esc(s.name)}</span></div>
-        <div class="subx-note">${esc(s.note||'Client subscription')}</div>
-      </div>
-      <div class="subx-summary-grid mode-${mode}">
-        <div class="subx-summary-card">
-          <span><i class="fas fa-location-dot"></i> Locations</span><b>${locCount}</b><small>${inboundSmall}</small>
-        </div>
-        <div class="subx-summary-card wide">
-          <span><i class="fas fa-database"></i> Data</span><b>${dataLabel}</b><small>${remaining} remaining</small>${ringData}${barData}
-        </div>
-        <div class="subx-summary-card">
-          <span><i class="fas fa-clock"></i> Time</span><b>${timerLabel}</b><small>${s.start_on_first_use?'starts on first use':'fixed expiry'}</small>${ringTime}
-        </div>
-        <div class="subx-summary-card status-card ${state.cls}">
-          <span><i class="fas ${subxIconForState(state.cls)}"></i> Client status</span><b>${esc(state.label)}</b><small>${state.sub?esc(state.sub):'Ready for public link'}</small>
-        </div>
-      </div>
-      <div class="subx-actions" aria-label="Subscription actions">
-        <button class="subx-icon-btn" title="Copy public link" data-copy="${esc(s.public_url)}"><i class="fas fa-link"></i></button>
-        <button class="subx-icon-btn" title="Copy config link" data-copy="${esc(s.config_url)}"><i class="fas fa-file-lines"></i></button>
-        <button class="subx-icon-btn" title="Reset data" data-reset-data="${s.id}"><i class="fas fa-gauge-high"></i></button>
-        <button class="subx-icon-btn" title="Reset timer" data-reset-timer="${s.id}"><i class="fas fa-clock-rotate-left"></i></button>
-        <button class="subx-icon-btn" title="Manage inbounds" data-inbounds="${s.id}"><i class="fas fa-network-wired"></i></button>
-        <button class="subx-icon-btn" title="Customize public template for this client" data-template="${s.id}"><i class="fas fa-wand-magic-sparkles"></i></button><button class="subx-icon-btn" title="Edit client" data-edit="${s.id}"><i class="fas fa-pen"></i></button>
-        <button class="subx-icon-btn" title="Diagnose access" data-sub-diagnose="${s.id}"><i class="fas fa-stethoscope"></i></button><button class="subx-icon-btn" title="More information" data-more="${s.id}"><i class="fas fa-circle-info"></i></button>
-        <button class="subx-icon-btn danger" title="Delete" data-del="${s.id}"><i class="fas fa-trash"></i></button>
-      </div>
-    </div>
-  </article>`;
-}
 function applySettingsToForm(){
   const s=SUB_SETTINGS||{layout:'aurora',support:{},display_mode:'hybrid'};
   const layout=s.layout||'aurora';
@@ -2650,12 +2789,15 @@ function updateLayoutPreview(layout){
 }
 ['portal-label','portal-title','portal-subtitle','portal-icon','portal-animation'].forEach(id=>document.getElementById(id)?.addEventListener('input',()=>updateLayoutPreview(document.querySelector('input[name="sub-layout"]:checked')?.value||'aurora')));
 document.querySelectorAll('input[name="sub-display-mode"]').forEach(r=>r.addEventListener('change',()=>updateLayoutPreview(document.querySelector('input[name="sub-layout"]:checked')?.value||'aurora')));
-try { setTimeout(() => loadSubs({force:true}), 0); } catch(_) {}
+// Initial request starts once all page declarations have initialized.
+setTimeout(() => loadSubs({force:true}), 0);
 
 const SUBX_LIST = {
   q: '',
   status: 'all',
   scope: 'all',
+  country: 'all',
+  protocol: 'all',
   page: 1,
   perPage: Number(localStorage.getItem('subx-per-page') || 8)
 };
@@ -2744,6 +2886,8 @@ function subxFilterSubs(){
   const q = (SUBX_LIST.q || '').trim().toLowerCase();
   return (SUBS || []).filter(s => {
     if(!subxStatusMatch(s, SUBX_LIST.status)) return false;
+    if(novaSubActive() && SUBX_LIST.protocol !== 'all' && novaProtocolGroup(s)!==SUBX_LIST.protocol) return false;
+    if(novaSubActive() && SUBX_LIST.country !== 'all' && !novaSubCountries(s).some(c=>c.code===SUBX_LIST.country)) return false;
     if(SUBX_LIST.scope !== 'all'){
       const scope = subxScopeOf(s);
       if(SUBX_LIST.scope === 'mixed'){
@@ -2757,7 +2901,7 @@ function subxFilterSubs(){
       s.name, s.note, s.phone_number, s.telegram_id, s.status,
       ...(s.locations || []).flatMap(l => [
         l.name, l.iface, l.address, l.endpoint, l.location_label,
-        l.node_name, l.scope, l.status, l.public_host
+        l.node_name, l.scope, l.status, l.public_host, ...(novaSubActive() ? [l.country_code,novaCountryName(novaCountryCode(l))] : [])
       ])
     ].map(v => String(v || '').toLowerCase()).join(' ');
     return blob.includes(q);
@@ -2810,7 +2954,7 @@ function subxEnsureListTools(){
     btn.addEventListener('click', () => {
       SUBX_LIST.status = btn.dataset.subFilter || 'all';
       SUBX_LIST.page = 1;
-      tools.querySelectorAll('[data-sub-filter]').forEach(b => b.classList.toggle('active', b === btn));
+      btn.parentElement.querySelectorAll('[data-sub-filter]').forEach(b => b.classList.toggle('active', b === btn));
       renderSubscriptions();
     });
   });
@@ -2819,7 +2963,7 @@ function subxEnsureListTools(){
     btn.addEventListener('click', () => {
       SUBX_LIST.scope = btn.dataset.subScope || 'all';
       SUBX_LIST.page = 1;
-      tools.querySelectorAll('[data-sub-scope]').forEach(b => b.classList.toggle('active', b === btn));
+      btn.parentElement.querySelectorAll('[data-sub-scope]').forEach(b => b.classList.toggle('active', b === btn));
       renderSubscriptions();
     });
   });
@@ -2836,11 +2980,12 @@ function subxActionButtons(s){
   const mobileOpen = String(SUBX_MOBILE_MANAGE_ID ?? '') === String(s.id);
   return `<button class="subx-mobile-manage-btn" type="button" data-sub-mobile-manage="${s.id}" aria-expanded="${mobileOpen ? 'true' : 'false'}"><span><i class="fas fa-sliders"></i><b>Manage client</b></span><i class="fas fa-chevron-down"></i></button><div class="subx-actions subx-actions-icons" aria-label="Subscription actions">
     <div class="subx-tool-row" aria-label="Subscription tools">
+      ${window.RESELLER_PERMISSIONS?.includes('manage_content_protection') ? `<a class="subx-tool-btn" href="/r/adguard?kind=subscriptions&amp;customer=${esc(s.id)}"><i class="fas fa-shield-halved"></i><span>AdGuard</span></a>` : ''}
       <button class="subx-tool-btn subx-logs-box-btn" type="button" title="Open subscription activity history" data-subscription-logs="${s.id}"><i class="fas fa-clock-rotate-left"></i><span>Logs</span></button>
       <button class="subx-tool-btn subx-theme-box-btn" type="button" title="Open Theme Studio for this client's public portal" data-template="${s.id}"><span class="subx-theme-pulse"><i class="fas fa-wand-magic-sparkles"></i></span><span>Theme</span></button>
     </div>
     <div class="subx-action-icon-grid">
-      <button class="subx-icon-btn" title="Copy public page link" data-copy="${esc(s.public_url)}"><i class="fas fa-link"></i></button>${toggleButton}
+      <button class="subx-icon-btn" title="Copy public page link" data-recover-sub-link="${esc(s.id)}"><i class="fas fa-link"></i></button>${toggleButton}
       <button class="subx-icon-btn" title="Reset used data" data-reset-data="${s.id}"><i class="fas fa-gauge-high"></i></button>
       <button class="subx-icon-btn" title="Reset time limit" data-reset-timer="${s.id}"><i class="fas fa-clock-rotate-left"></i></button>
       <button class="subx-icon-btn" title="Manage inbounds" data-inbounds="${s.id}"><i class="fas fa-network-wired"></i></button>
@@ -2884,6 +3029,7 @@ function rowHtml(s){
     scope === 'local' ? 'Local only' :
     'No location yet';
 
+  if(novaSubActive())return novaSubscriptionRow(s);
   if(document.documentElement.dataset.design === 'modern'){
     const network = locs.map(loc => subscriptionLogSourceName(loc));
     const contact = [s.phone_number, s.telegram_id ? `Telegram: ${s.telegram_id}` : ''].filter(Boolean).join(' · ');
@@ -2893,7 +3039,7 @@ function rowHtml(s){
       <div class="subscription-bar-meter"><span class="subscription-label">Data remaining</span><strong>${esc(dataHeadline)}</strong><meter min="0" max="100" value="${Math.max(0,Math.min(100,dataPct))}" aria-label="Data remaining"></meter><small>${esc(dataDetail)}</small></div>
       <div class="subscription-bar-meter"><span class="subscription-label">${esc(timeInfo.title)}</span><strong>${esc(timeHeadline)}</strong><meter min="0" max="100" value="${Math.max(0,Math.min(100,timePct))}" aria-label="Time remaining"></meter><small>${esc(timeDetail)}</small></div>
       <div class="subscription-bar-network"><span class="subscription-label">Network</span><strong>${esc(inboundText)}</strong><span>${locCount} location${locCount===1?'':'s'} · ${esc(scopeText)}</span><div class="subscription-locations">${network.length?network.map(n=>`<small>${esc(n)}</small>`).join(''):'<small>No configuration attached</small>'}</div></div>
-      <footer class="subscription-bar-actions"><button type="button" data-edit="${s.id}" class="subscription-edit"><i class="fas fa-pen"></i><span>Edit</span></button><button type="button" data-copy="${esc(s.public_url)}" title="Copy public portal link"><i class="fas fa-link"></i><span>Portal</span></button><button type="button" data-inbounds="${s.id}" title="Manage attached configurations"><i class="fas fa-network-wired"></i><span>Configs</span></button><details class="subscription-menu"><summary aria-label="More client actions"><i class="fas fa-ellipsis"></i><span>More</span></summary>${modernSubscriptionActions(s)}</details></footer>
+      <footer class="subscription-bar-actions"><button type="button" data-edit="${s.id}" class="subscription-edit"><i class="fas fa-pen"></i><span>Edit</span></button><button type="button" data-recover-sub-link="${esc(s.id)}" title="Copy public portal link"><i class="fas fa-link"></i><span>Portal</span></button><button type="button" data-inbounds="${s.id}" title="Manage attached configurations"><i class="fas fa-network-wired"></i><span>Configs</span></button><details class="subscription-menu"><summary aria-label="More client actions"><i class="fas fa-ellipsis"></i><span>More</span></summary>${modernSubscriptionActions(s)}</details></footer>
     </article>`;
   }
 
@@ -2977,6 +3123,20 @@ function subxUpdateRows(list,html){
   for(const node of [...list.children])if(!wanted.has(node))node.remove();
 }
 
+// Nova presentation only: derived from the same authorized, owner-filtered response.
+function novaSubscriptionInsights(filteredCount){
+  const el=$('#nova-sub-filtered');if(el)el.textContent=`${filteredCount} of ${SUBS.length}`;
+  const used=$('#nova-sub-total-usage');if(used)used.textContent=fmtBytes(SUBS.reduce((a,s)=>a+Math.max(0,Number(s.used_bytes)||0),0));
+  if(!novaSubActive())return;
+  $$('#nova-sub-filter-host [data-sub-filter]').forEach(btn=>{
+    let count=btn.querySelector('.nova-sub-filter-count');if(!count){count=document.createElement('span');count.className='nova-sub-filter-count';btn.append(count);}
+    count.textContent=String(SUBS.filter(s=>subxStatusMatch(s,btn.dataset.subFilter)).length);
+    btn.setAttribute('aria-pressed',String(btn.dataset.subFilter===SUBX_LIST.status));
+  });
+  $$('#nova-sub-scope-host [data-sub-scope]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.subScope===SUBX_LIST.scope)));
+  novaCountryFilters();
+  novaLifeInsights();
+}
 function renderSubscriptions(){
   subxEnsureListTools();
   const list = document.getElementById('subs-list');
@@ -2984,22 +3144,36 @@ function renderSubscriptions(){
   const pager = document.getElementById('subx-pagination');
   if(!list) return;
 
+  if(novaSubActive() && SUBX_LIST.country!=='all' && !SUBS.some(s=>novaSubCountries(s).some(c=>c.code===SUBX_LIST.country)))SUBX_LIST.country='all';
+  if(novaSubActive() && NOVA_HAVE_DATA && SUBX_LIST.protocol==='unknown' && !SUBS.some(s=>novaProtocolGroup(s)==='unknown'))SUBX_LIST.protocol='all';
   const filtered = subxFilterSubs();
+  if(novaSubActive() && NOVA_SORT==='name')filtered.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  if(novaSubActive() && NOVA_SORT==='usage')filtered.sort((a,b)=>(Number(b.used_bytes)||0)-(Number(a.used_bytes)||0));
+  if(novaSubActive() && NOVA_SORT==='expiry')filtered.sort((a,b)=>novaExpirySort(a)-novaExpirySort(b));
+  if(novaSubActive() && NOVA_SORT==='created')filtered.sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
   const total = filtered.length;
+  novaArrangeDirectory();
+  novaSubscriptionInsights(total);
   const perPage = Math.max(1, Number(SUBX_LIST.perPage || 8));
   const pages = Math.max(1, Math.ceil(total / perPage));
   SUBX_LIST.page = Math.max(1, Math.min(Number(SUBX_LIST.page || 1), pages));
   const start = (SUBX_LIST.page - 1) * perPage;
   const rows = filtered.slice(start, start + perPage);
 
+  if(novaSubActive()&&!rows.some(s=>String(s.id)===NOVA_SELECTED))NOVA_SELECTED=rows.length?String(rows[0].id):null;
   subxUpdateRows(list,rows.map(rowHtml).join(''));
+  novaRefreshViews();
 
   if(empty){
     empty.hidden = true;
     empty.style.display = 'none';
   }
 
-  if(total <= 0){
+  if(novaSubActive() && !NOVA_HAVE_DATA){
+    list.innerHTML=novaInitialState();
+  } else if(total <= 0 && novaSubActive()){
+    list.innerHTML=`<div class="nova-life-empty"><i class="fas ${SUBS.length?'fa-filter-circle-xmark':'fa-users'}" aria-hidden="true"></i><strong>${SUBS.length?'No matching clients':'No subscriptions yet'}</strong><p>${SUBS.length?'Adjust the filters or clear your search.':'Create a client to manage access and configurations.'}</p>${SUBS.length?'<button type="button" data-nova-clear>Clear filters</button>':''}</div>`;
+  } else if(total <= 0){
     list.innerHTML = `<div class="subx-empty subx-filter-empty">
       <i class="fas fa-filter-circle-xmark"></i>
       <b>No matching subscriptions</b>
@@ -3013,11 +3187,11 @@ function renderSubscriptions(){
     const markup = `
       <div class="subx-page-info">${from}-${to} of ${total} clients</div>
       <div class="subx-page-controls">
-        <button type="button" data-page-first ${SUBX_LIST.page<=1?'disabled':''}><i class="fas fa-angles-left"></i></button>
-        <button type="button" data-page-prev ${SUBX_LIST.page<=1?'disabled':''}><i class="fas fa-chevron-left"></i></button>
-        <span>Page <b>${SUBX_LIST.page}</b> of <b>${pages}</b></span>
-        <button type="button" data-page-next ${SUBX_LIST.page>=pages?'disabled':''}><i class="fas fa-chevron-right"></i></button>
-        <button type="button" data-page-last ${SUBX_LIST.page>=pages?'disabled':''}><i class="fas fa-angles-right"></i></button>
+        <button type="button" data-page-first aria-label="First page" ${SUBX_LIST.page<=1?'disabled':''}><i class="fas fa-angles-left"></i></button>
+        <button type="button" data-page-prev aria-label="Previous page" ${SUBX_LIST.page<=1?'disabled':''}><i class="fas fa-chevron-left"></i></button>
+        <span>Page <b aria-current="page">${SUBX_LIST.page}</b> of <b>${pages}</b></span>
+        <button type="button" data-page-next aria-label="Next page" ${SUBX_LIST.page>=pages?'disabled':''}><i class="fas fa-chevron-right"></i></button>
+        <button type="button" data-page-last aria-label="Last page" ${SUBX_LIST.page>=pages?'disabled':''}><i class="fas fa-angles-right"></i></button>
         <select id="subx-per-page" class="input" aria-label="Clients per page">
           ${[5,8,12,20,50].map(n=>`<option value="${n}" ${n===perPage?'selected':''}>${n} / page</option>`).join('')}
         </select>
@@ -3038,26 +3212,59 @@ function renderSubscriptions(){
 }
 
 let SUBS_FORCE_WAITERS = [];
+function subscriptionRefreshPaused(){
+  return document.hidden || modalIsOpen() || detailsIsOpen() || window.WGSubscriptionPaused ||
+    !!document.querySelector('#subs-list .is-busy, #subs-list .is-updating, #nova-client-workspace .is-busy, #nova-client-workspace .is-updating, .nova-sub-menu[open]') ||
+    !!document.activeElement?.matches('#subs-list input, #subs-list select, #subs-list textarea, #subx-pagination select');
+}
+function subscriptionRefreshError(code){
+  return Object.assign(new Error(code), {refreshCode:code});
+}
+function subscriptionRefreshStatus(code){
+  const labels={auth:'Sign in again to refresh',forbidden:'Refresh not permitted',timeout:'Refresh timed out',network:'Connection unavailable',server:'Server unavailable',rate:'Refresh rate limited',response:'Unexpected server response',render:'Display update failed'};
+  const label=labels[code]||labels.network;
+  const status=document.getElementById('subx-live-state');
+  setLiveState(label+(SUBS_LAST_SUCCESS?(code==='render'?' · refresh incomplete':' · stale data'):''), 'error');
+  if(status)status.title=label+' · '+(SUBS_LAST_SUCCESS?'Last successful refresh: '+nowClock(SUBS_LAST_SUCCESS):'No successful refresh yet');
+}
+
 async function loadSubs(opts={}){
 
   if(SUBS_LOADING){
     if(opts.force)return new Promise(resolve=>SUBS_FORCE_WAITERS.push(resolve));
     return;
   }
-  if(!opts.force && (document.hidden || modalIsOpen() || detailsIsOpen() || window.WGSubscriptionPaused || document.querySelector('#subs-list .is-busy, #subs-list .is-updating') || document.activeElement?.matches('#subs-list input, #subs-list select, #subs-list textarea, #subx-pagination select'))) return;
+  if(!opts.force && subscriptionRefreshPaused()) return;
   SUBS_LOADING = true;
-  if(!SUBS_LAST_JSON) setLiveState('Loading…', 'loading');
+  let phase='request';
+  let timeoutId;
+  let controller;
   try {
-    const r = await fetch('/api/subscriptions', {credentials:'same-origin', cache:'no-store', signal:AbortSignal.timeout(15000)});
-    const j = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.detail || j.error || 'Load failed');
-
-    if(!Array.isArray(j.subscriptions))throw new Error("Invalid subscriptions response");
-    if(!opts.force && (document.hidden || modalIsOpen() || detailsIsOpen() || document.querySelector('#subs-list .is-busy, #subs-list .is-updating')))return;
+    if(!SUBS_LAST_SUCCESS) {
+      setLiveState('Loading…', 'loading');
+      if(novaSubActive()&&!NOVA_HAVE_DATA){phase='render';NOVA_INITIAL_ERROR=false;renderSubscriptions();phase='request';}
+    }
+    controller = new AbortController();
+    timeoutId = setTimeout(()=>controller.abort(), 15000);
+    const sync = window.WGInventorySync?.prepare('/api/subscriptions','subscriptions',{fresh:!!opts.force,signal:controller.signal});
+    const r = await fetch('/api/subscriptions', {credentials:'same-origin', cache:'no-store', signal:controller.signal, headers:sync?.headers});
+    if(!r.ok)sync?.invalidate();
+    if(r.status===401 || (r.redirected && /\/(?:login|register)\/?$/.test(new URL(r.url,location.href).pathname))) throw subscriptionRefreshError('auth');
+    if(r.status===403) throw subscriptionRefreshError('forbidden');
+    if(r.status===429) throw subscriptionRefreshError('rate');
+    if(!r.ok) throw subscriptionRefreshError(r.status>=500?'server':'response');
+    let j;
+    try { j=sync?await sync.read(r):await r.json(); } catch(err) { if(controller.signal.aborted)throw err;throw subscriptionRefreshError('response'); }
+    if(!Array.isArray(j?.subscriptions) || j.subscriptions.some(s=>!s || typeof s!=='object' || s.id==null))throw subscriptionRefreshError('response');
+    clearTimeout(timeoutId);
+    if(!opts.force && subscriptionRefreshPaused())return;
+    phase='render';
     const next = j.subscriptions;
     if(next[0]?.display_timezone && typeof window.wgPanelApplyTimezone === 'function') window.wgPanelApplyTimezone(next[0].display_timezone, false);
     const nextJson = JSON.stringify(next);
     SUBS = next;
+    NOVA_HAVE_DATA=true;
+    if(novaSubActive())novaReadLocation();
     const repairClient=new URLSearchParams(location.search).get('diagnosis_client');
     if(repairClient&&!window.__diagnosisClientOpened){
       window.__diagnosisClientOpened=true;
@@ -3069,6 +3276,7 @@ async function loadSubs(opts={}){
       SUBX_MOBILE_MANAGE_ID = null;
     }
 
+    if(opts.force&&novaSubActive()){novaClearNetwork();novaClearActivity();NOVA_WORKSPACE_KEY='';}
     if(opts.force || nextJson !== SUBS_LAST_JSON){
       renderSubscriptions();
       SUBS_LAST_JSON = nextJson;
@@ -3080,15 +3288,16 @@ async function loadSubs(opts={}){
     if(totalEl) totalEl.textContent = SUBS.length;
     if(inboundEl) inboundEl.textContent = SUBS.reduce((a,s)=>a+(s.locations||[]).length,0);
     if(blockedEl) blockedEl.textContent = SUBS.reduce((a,s)=> a + (subxSubscriptionState(s).cls === 'blocked' ? 1 : 0), 0);
-    $('#st-enabled').textContent=SUBS.filter(s=>s.enabled && s.access?.allowed===true).length;
-    $('#st-disabled').textContent=SUBS.filter(s=>!s.enabled).length;
-    $('#st-unassigned').textContent=SUBS.filter(s=>!(s.locations||[]).length).length;
-    $('#st-used').textContent=fmtBytes(SUBS.reduce((sum,s)=>sum+Math.max(0,Number(s.used_bytes)||0),0));
-    $('#st-modern-total').textContent=SUBS.length;
-    $('#st-modern-inbounds').textContent=SUBS.reduce((sum,s)=>sum+(s.locations||[]).length,0);
-    $('#st-modern-blocked').textContent=SUBS.filter(s=>s.access?.allowed===false || !s.enabled).length;
-    $('#st-expired').textContent=SUBS.filter(s=>s.access?.reason==='expired').length;
-    $('#st-exhausted').textContent=SUBS.filter(s=>s.access?.reason==='data_exhausted').length;
+    const updateSummary=(selector,value)=>{const el=$(selector);if(el)el.textContent=value;};
+    updateSummary('#st-enabled',SUBS.filter(s=>s.enabled && s.access?.allowed===true).length);
+    updateSummary('#st-disabled',SUBS.filter(s=>!s.enabled).length);
+    updateSummary('#st-unassigned',SUBS.filter(s=>!(s.locations||[]).length).length);
+    updateSummary('#st-used',fmtBytes(SUBS.reduce((sum,s)=>sum+Math.max(0,Number(s.used_bytes)||0),0)));
+    updateSummary('#st-modern-total',SUBS.length);
+    updateSummary('#st-modern-inbounds',SUBS.reduce((sum,s)=>sum+(s.locations||[]).length,0));
+    updateSummary('#st-modern-blocked',SUBS.filter(s=>s.access?.allowed===false || !s.enabled).length);
+    updateSummary('#st-expired',SUBS.filter(s=>s.access?.reason==='expired').length);
+    updateSummary('#st-exhausted',SUBS.filter(s=>s.access?.reason==='data_exhausted').length);
 
     if(detailsIsOpen()){
       const openId = $('#details-modal')?.dataset?.sid;
@@ -3096,13 +3305,18 @@ async function loadSubs(opts={}){
       if(current) renderDetails(current, {keepOpen:true});
     }
     SUBS_FAILURES = 0;
+    SUBS_LAST_SUCCESS = new Date();
     setLiveState('Up to date');
     const status = document.getElementById('subx-live-state');
-    if(status) status.title = `Last successful refresh: ${nowClock()}`;
+    if(status) status.title = `Last successful refresh: ${nowClock(SUBS_LAST_SUCCESS)}`;
   } catch(err) {
     SUBS_FAILURES = Math.min(SUBS_FAILURES + 1, 3);
-    setLiveState('Update unavailable · retrying', 'error');
+    const code=err?.refreshCode || (phase==='render'?'render':controller?.signal.aborted?'timeout':'network');
+    if(code==='render') SUBS_LAST_JSON=''; // retry a failed render even if the payload is unchanged
+    subscriptionRefreshStatus(code);
+    if(novaSubActive()&&!NOVA_HAVE_DATA){NOVA_INITIAL_ERROR=true;try{renderSubscriptions();}catch(_){/* retain error indicator */}}
   } finally {
+    clearTimeout(timeoutId);
     SUBS_LOADING = false;
     if(SUBS_FORCE_WAITERS.length){
       const waiting=SUBS_FORCE_WAITERS.splice(0);
@@ -3265,8 +3479,8 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
 (() => {
   'use strict';
   const q=(s,r=document)=>r.querySelector(s), qa=(s,r=document)=>[...r.querySelectorAll(s)];
-  const defaults={font_family:'rounded',background_pattern:'none',layout:'ps5',background:'orbits',display_mode:'hybrid',animation:'cinematic',entrance_animation:'stagger',hover_animation:'lift',toast_style:'pill',toast_position:'bottom_center',toast_motion:'slide',toast_duration:2200,accent:'violet',primary_color:'#7661ed',secondary_color:'#63a5ff',online_color:'#568eff',offline_color:'#94a3b8',warning_color:'#f59e0b',danger_color:'#ef4444',pill_color:'#64748b',action_color:'#7661ed',custom_primary:'#7661ed',custom_secondary:'#63a5ff',surface:'glass',radius:'rounded',shadow:'deep',density:'comfortable',page_width:'wide',config_style:'cards',config_columns:'two',section_order:'usage_first',module_order:['configs','usage','install','support'],module_enabled:{configs:true,usage:true,install:true,support:true},module_sizes:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_mobile:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_surface:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_spacing:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_radius:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_heading:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_mobile_position:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_gap:'standard',support_style:'buttons',theme_default:'auto',hero_style:'banner',button_style:'solid',font_scale:'standard',background_intensity:86,card_opacity:82,motion_speed:125,motion_intensity:150,particle_density:90,stat_size:'standard',show_quick_stats:true,show_percentage:true,show_used_detail:true,show_install:true,show_wg_apps:true,show_awg_desktop:true,show_awg_mobile:true,show_amnezia_vpn:true,show_support:true,show_live_badge:true,show_status_badge:true,show_location_country:true,show_download_action:true,show_copy_action:true,show_theme_action:true,show_section_descriptions:true,show_admin_notice:false,notice_title:'Service notice',notice_text:'',notice_tone:'info',notice_style:'banner',notice_position:'after_summary',title_align:'left',logo_size:'medium',portal_label:'Secure WireGuard portal',portal_title:'',portal_subtitle:'Your account is ready. Install WireGuard, then scan QR or import a config.',portal_icon:'fas fa-bolt',usage_title:'Usage overview',configs_title:'Configs',install_title:'Install WireGuard',support_title:'Support',support:{telegram:'',whatsapp:'',phone:'',email:'',website:'',instagram:''}};
-  const labels={layout:{ps5:'PS5',mac:'macOS',app:'Desktop app',compact:'Compact',minimal:'Minimal',showcase:'Showcase',aurora:'PS5',cards:'macOS',console:'Desktop app',split:'Showcase',profile:'Showcase',executive:'macOS',flow:'Minimal'},background:{aurora:'Aurora',waves:'Waves',network:'Network',orbits:'Orbits',mesh:'Mesh',nebula:'Nebula',lines:'Lines',constellation:'Constellation',prism:'Prism',circuit:'Circuit',pulse:'Pulse',none:'None'},display_mode:{bars:'Progress bars',rings:'Circles',hybrid:'Hybrid',focus:'Large values',minimal:'Compact rows',segments:'Segments'},animation:{cinematic:'Cinematic',immersive:'Immersive',rich:'Rich',balanced:'Balanced',soft:'Soft',drift:'Drift',minimal:'Minimal',off:'Off'},accent:{mint:'Mint',blue:'Blue',violet:'Violet',coral:'Coral',amber:'Amber',mono:'Monochrome',custom:'Custom'}};
+  const defaults={nova_room:true,font_family:'rounded',background_pattern:'none',layout:'ps5',background:'orbits',display_mode:'hybrid',animation:'cinematic',entrance_animation:'stagger',hover_animation:'lift',toast_style:'pill',toast_position:'bottom_center',toast_motion:'slide',toast_duration:2200,accent:'violet',primary_color:'#7661ed',secondary_color:'#63a5ff',online_color:'#568eff',offline_color:'#94a3b8',warning_color:'#f59e0b',danger_color:'#ef4444',pill_color:'#64748b',action_color:'#7661ed',custom_primary:'#7661ed',custom_secondary:'#63a5ff',surface:'glass',radius:'rounded',shadow:'deep',density:'comfortable',page_width:'wide',config_style:'cards',config_columns:'two',section_order:'usage_first',module_order:['configs','usage','install','support'],module_enabled:{configs:true,usage:true,install:true,support:true},module_sizes:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_mobile:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_surface:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_spacing:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_radius:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_heading:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_mobile_position:{configs:'auto',usage:'auto',install:'auto',support:'auto'},module_gap:'standard',support_style:'buttons',theme_default:'auto',hero_style:'banner',button_style:'solid',font_scale:'standard',background_intensity:86,card_opacity:82,motion_speed:125,motion_intensity:150,particle_density:90,stat_size:'standard',show_quick_stats:true,show_percentage:true,show_used_detail:true,show_install:true,show_wg_apps:true,show_awg_desktop:true,show_awg_mobile:true,show_amnezia_vpn:true,show_support:true,show_live_badge:true,show_status_badge:true,show_location_country:true,show_download_action:true,show_copy_action:true,show_theme_action:true,show_section_descriptions:true,show_admin_notice:false,notice_title:'Service notice',notice_text:'',notice_tone:'info',notice_style:'banner',notice_position:'after_summary',title_align:'left',logo_size:'medium',portal_label:'Secure WireGuard portal',portal_title:'',portal_subtitle:'Your account is ready. Install WireGuard, then scan QR or import a config.',portal_icon:'fas fa-bolt',usage_title:'Usage overview',configs_title:'Configs',install_title:'Install WireGuard',support_title:'Support',support:{telegram:'',whatsapp:'',phone:'',email:'',website:'',instagram:''}};
+  const labels={layout:{ps5:'PS5',mac:'macOS',app:'Desktop app',compact:'Compact',minimal:'Minimal',showcase:'Showcase',aurora:'PS5',cards:'macOS',console:'Desktop app',split:'Showcase',profile:'Showcase',executive:'macOS',flow:'Minimal'},background:{aurora:'Aurora',waves:'Waves',network:'Network',orbits:'Orbits',mesh:'Mesh',nebula:'Nebula',lines:'Lines',constellation:'Constellation',prism:'Prism',circuit:'Circuit',pulse:'Pulse',nova_room:'Nova room',none:'None'},display_mode:{bars:'Progress bars',rings:'Circles',hybrid:'Hybrid',focus:'Large values',minimal:'Compact rows',segments:'Segments'},animation:{cinematic:'Cinematic',immersive:'Immersive',rich:'Rich',balanced:'Balanced',soft:'Soft',drift:'Drift',minimal:'Minimal',off:'Off'},accent:{mint:'Mint',blue:'Blue',violet:'Violet',coral:'Coral',amber:'Amber',mono:'Monochrome',custom:'Custom'}};
   let previewTheme='auto',previewDevice='desktop',previewFit='width',previewPaused=false,previewTimer=0,frameToken=0;
   function radio(name,fallback){return q(`input[name="${name}"]:checked`)?.value||fallback}
   function setRadio(name,value){const el=q(`input[name="${name}"][value="${CSS.escape(String(value))}"]`);if(el)el.checked=true}
@@ -3276,15 +3490,15 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
   function number(id,fallback){const n=Number(q('#'+id)?.value);return Number.isFinite(n)?n:fallback}
   function supportValues(){const out={};for(const key of ['telegram','whatsapp','phone','email','website','instagram'])out[key]=q('#sup-'+key)?.value||'';return out}
   function currentSettings(){
-    return {font_family:q('#portal-font-family')?.value||'rounded',background_pattern:q('#portal-background-pattern')?.value||'none',layout:radio('sub-layout',defaults.layout),background:radio('sub-background',defaults.background),display_mode:radio('sub-display-mode',defaults.display_mode),animation:radio('portal-animation-choice',q('#portal-animation')?.value||defaults.animation),entrance_animation:radio('sub-entrance-animation',defaults.entrance_animation),hover_animation:radio('sub-hover-animation',defaults.hover_animation),toast_style:radio('sub-toast-style',defaults.toast_style),toast_position:q('#portal-toast-position')?.value||defaults.toast_position,toast_motion:radio('sub-toast-motion',defaults.toast_motion),toast_duration:number('portal-toast-duration',defaults.toast_duration),accent:radio('sub-accent',defaults.accent),primary_color:q('#portal-primary-color')?.value||defaults.primary_color,secondary_color:q('#portal-secondary-color')?.value||defaults.secondary_color,online_color:q('#portal-online-color')?.value||defaults.online_color,offline_color:q('#portal-offline-color')?.value||defaults.offline_color,warning_color:q('#portal-warning-color')?.value||defaults.warning_color,danger_color:q('#portal-danger-color')?.value||defaults.danger_color,pill_color:q('#portal-pill-color')?.value||defaults.pill_color,action_color:q('#portal-action-color')?.value||defaults.action_color,custom_primary:q('#portal-primary-color')?.value||defaults.primary_color,custom_secondary:q('#portal-secondary-color')?.value||defaults.secondary_color,surface:radio('sub-surface',defaults.surface),radius:radio('sub-radius',defaults.radius),shadow:radio('sub-shadow',defaults.shadow),density:radio('sub-density',defaults.density),page_width:radio('sub-page-width',defaults.page_width),config_style:radio('sub-config-style',defaults.config_style),config_columns:radio('sub-config-columns',defaults.config_columns),section_order:radio('sub-section-order',defaults.section_order),module_order:moduleOrderFromComposer(),module_enabled:moduleEnabledFromComposer(),module_sizes:moduleSizesFromComposer(),module_mobile:moduleMobileFromComposer(),module_surface:moduleSurfaceFromComposer(),module_spacing:moduleSpacingFromComposer(),module_radius:moduleRadiusFromComposer(),module_heading:moduleHeadingFromComposer(),module_mobile_position:moduleMobilePositionFromComposer(),module_gap:q('#studio-module-gap')?.value||defaults.module_gap,support_style:radio('sub-support-style',defaults.support_style),theme_default:radio('sub-theme-default',defaults.theme_default),hero_style:radio('sub-hero-style',defaults.hero_style),button_style:radio('sub-button-style',defaults.button_style),font_scale:radio('sub-font-scale',defaults.font_scale),background_intensity:number('portal-background-intensity',defaults.background_intensity),card_opacity:number('portal-card-opacity',defaults.card_opacity),motion_speed:number('portal-motion-speed',defaults.motion_speed),motion_intensity:number('portal-motion-intensity',defaults.motion_intensity),particle_density:number('portal-particle-density',defaults.particle_density),stat_size:radio('sub-stat-size',defaults.stat_size),show_quick_stats:checked('show-quick-stats'),show_percentage:checked('show-percentage'),show_used_detail:checked('show-used-detail'),show_install:checked('show-install'),show_wg_apps:checked('portal-show-wg-apps'),show_awg_desktop:checked('portal-show-awg-desktop'),show_awg_mobile:checked('portal-show-awg-mobile'),show_amnezia_vpn:checked('portal-show-amnezia-vpn'),show_support:checked('show-support'),show_live_badge:checked('show-live-badge'),show_status_badge:checked('show-status-badge'),show_location_country:checked('show-location-country'),show_download_action:checked('show-download-action'),show_copy_action:checked('show-copy-action'),show_theme_action:checked('show-theme-action'),show_section_descriptions:checked('show-section-descriptions'),show_admin_notice:checked('show-admin-notice'),notice_title:q('#portal-notice-title')?.value||defaults.notice_title,notice_text:q('#portal-notice-text')?.value||'',notice_tone:q('#portal-notice-tone')?.value||defaults.notice_tone,notice_style:q('#portal-notice-style')?.value||defaults.notice_style,notice_position:q('#portal-notice-position')?.value||defaults.notice_position,title_align:radio('sub-title-align',defaults.title_align),logo_size:radio('sub-logo-size',defaults.logo_size),portal_label:q('#portal-label')?.value||'',portal_title:q('#portal-title')?.value||'',portal_subtitle:q('#portal-subtitle')?.value||'',portal_icon:q('#portal-icon')?.value||defaults.portal_icon,usage_title:q('#portal-usage-title')?.value||defaults.usage_title,configs_title:q('#portal-configs-title')?.value||defaults.configs_title,install_title:q('#portal-install-title')?.value||defaults.install_title,support_title:q('#portal-support-title')?.value||defaults.support_title,support:supportValues()};
+    return {nova_room:checked('portal-nova-room'),font_family:q('#portal-font-family')?.value||'rounded',background_pattern:q('#portal-background-pattern')?.value||'none',layout:radio('sub-layout',defaults.layout),background:radio('sub-background',defaults.background),display_mode:radio('sub-display-mode',defaults.display_mode),animation:radio('portal-animation-choice',q('#portal-animation')?.value||defaults.animation),entrance_animation:radio('sub-entrance-animation',defaults.entrance_animation),hover_animation:radio('sub-hover-animation',defaults.hover_animation),toast_style:radio('sub-toast-style',defaults.toast_style),toast_position:q('#portal-toast-position')?.value||defaults.toast_position,toast_motion:radio('sub-toast-motion',defaults.toast_motion),toast_duration:number('portal-toast-duration',defaults.toast_duration),accent:radio('sub-accent',defaults.accent),primary_color:q('#portal-primary-color')?.value||defaults.primary_color,secondary_color:q('#portal-secondary-color')?.value||defaults.secondary_color,online_color:q('#portal-online-color')?.value||defaults.online_color,offline_color:q('#portal-offline-color')?.value||defaults.offline_color,warning_color:q('#portal-warning-color')?.value||defaults.warning_color,danger_color:q('#portal-danger-color')?.value||defaults.danger_color,pill_color:q('#portal-pill-color')?.value||defaults.pill_color,action_color:q('#portal-action-color')?.value||defaults.action_color,custom_primary:q('#portal-primary-color')?.value||defaults.primary_color,custom_secondary:q('#portal-secondary-color')?.value||defaults.secondary_color,surface:radio('sub-surface',defaults.surface),radius:radio('sub-radius',defaults.radius),shadow:radio('sub-shadow',defaults.shadow),density:radio('sub-density',defaults.density),page_width:radio('sub-page-width',defaults.page_width),config_style:radio('sub-config-style',defaults.config_style),config_columns:radio('sub-config-columns',defaults.config_columns),section_order:radio('sub-section-order',defaults.section_order),module_order:moduleOrderFromComposer(),module_enabled:moduleEnabledFromComposer(),module_sizes:moduleSizesFromComposer(),module_mobile:moduleMobileFromComposer(),module_surface:moduleSurfaceFromComposer(),module_spacing:moduleSpacingFromComposer(),module_radius:moduleRadiusFromComposer(),module_heading:moduleHeadingFromComposer(),module_mobile_position:moduleMobilePositionFromComposer(),module_gap:q('#studio-module-gap')?.value||defaults.module_gap,support_style:radio('sub-support-style',defaults.support_style),theme_default:radio('sub-theme-default',defaults.theme_default),hero_style:radio('sub-hero-style',defaults.hero_style),button_style:radio('sub-button-style',defaults.button_style),font_scale:radio('sub-font-scale',defaults.font_scale),background_intensity:number('portal-background-intensity',defaults.background_intensity),card_opacity:number('portal-card-opacity',defaults.card_opacity),motion_speed:number('portal-motion-speed',defaults.motion_speed),motion_intensity:number('portal-motion-intensity',defaults.motion_intensity),particle_density:number('portal-particle-density',defaults.particle_density),stat_size:radio('sub-stat-size',defaults.stat_size),show_quick_stats:checked('show-quick-stats'),show_percentage:checked('show-percentage'),show_used_detail:checked('show-used-detail'),show_install:checked('show-install'),show_wg_apps:checked('portal-show-wg-apps'),show_awg_desktop:checked('portal-show-awg-desktop'),show_awg_mobile:checked('portal-show-awg-mobile'),show_amnezia_vpn:checked('portal-show-amnezia-vpn'),show_support:checked('show-support'),show_live_badge:checked('show-live-badge'),show_status_badge:checked('show-status-badge'),show_location_country:checked('show-location-country'),show_download_action:checked('show-download-action'),show_copy_action:checked('show-copy-action'),show_theme_action:checked('show-theme-action'),show_section_descriptions:checked('show-section-descriptions'),show_admin_notice:checked('show-admin-notice'),notice_title:q('#portal-notice-title')?.value||defaults.notice_title,notice_text:q('#portal-notice-text')?.value||'',notice_tone:q('#portal-notice-tone')?.value||defaults.notice_tone,notice_style:q('#portal-notice-style')?.value||defaults.notice_style,notice_position:q('#portal-notice-position')?.value||defaults.notice_position,title_align:radio('sub-title-align',defaults.title_align),logo_size:radio('sub-logo-size',defaults.logo_size),portal_label:q('#portal-label')?.value||'',portal_title:q('#portal-title')?.value||'',portal_subtitle:q('#portal-subtitle')?.value||'',portal_icon:q('#portal-icon')?.value||defaults.portal_icon,usage_title:q('#portal-usage-title')?.value||defaults.usage_title,configs_title:q('#portal-configs-title')?.value||defaults.configs_title,install_title:q('#portal-install-title')?.value||defaults.install_title,support_title:q('#portal-support-title')?.value||defaults.support_title,support:supportValues()};
   }
   function applySettings(settings={}){
     const legacyLayout={aurora:'ps5',cards:'mac',console:'app',split:'showcase',profile:'showcase',executive:'mac',flow:'minimal'};
-    const normalized={...settings,layout:legacyLayout[settings.layout]||settings.layout};
+    const normalized={...settings,layout:legacyLayout[settings.layout]||settings.layout};if(normalized.background==='nova_room')normalized.background='orbits';
     const s={...defaults,...normalized,support:{...defaults.support,...(settings.support||{})}};
     for(const key of ['font_family','background_pattern']){const el=q('#portal-'+key.replaceAll('_','-'));if(el)el.value=s[key]||defaults[key];}
     for(const [name,key] of [['sub-layout','layout'],['sub-background','background'],['sub-display-mode','display_mode'],['portal-animation-choice','animation'],['sub-entrance-animation','entrance_animation'],['sub-hover-animation','hover_animation'],['sub-toast-style','toast_style'],['sub-toast-motion','toast_motion'],['sub-accent','accent'],['sub-surface','surface'],['sub-radius','radius'],['sub-shadow','shadow'],['sub-density','density'],['sub-page-width','page_width'],['sub-config-style','config_style'],['sub-config-columns','config_columns'],['sub-section-order','section_order'],['sub-support-style','support_style'],['sub-theme-default','theme_default'],['sub-hero-style','hero_style'],['sub-button-style','button_style'],['sub-font-scale','font_scale'],['sub-stat-size','stat_size'],['sub-title-align','title_align'],['sub-logo-size','logo_size']])setRadio(name,s[key]);
-    setModuleComposer(s);syncModuleEditor(s.layout);setCheck('show-admin-notice',!!s.show_admin_notice);setValue('portal-notice-title',s.notice_title||defaults.notice_title);setValue('portal-notice-text',s.notice_text||'');setValue('portal-notice-tone',s.notice_tone||defaults.notice_tone);setValue('portal-notice-style',s.notice_style||defaults.notice_style);setValue('portal-notice-position',s.notice_position||defaults.notice_position);
+    setCheck('portal-nova-room',s.nova_room!==false);setModuleComposer(s);syncModuleEditor(s.layout);setCheck('show-admin-notice',!!s.show_admin_notice);setValue('portal-notice-title',s.notice_title||defaults.notice_title);setValue('portal-notice-text',s.notice_text||'');setValue('portal-notice-tone',s.notice_tone||defaults.notice_tone);setValue('portal-notice-style',s.notice_style||defaults.notice_style);setValue('portal-notice-position',s.notice_position||defaults.notice_position);
     setValue('portal-animation',s.animation);setValue('portal-toast-position',s.toast_position);setValue('portal-toast-duration',s.toast_duration);const primary=s.primary_color||s.custom_primary||defaults.primary_color;const secondary=s.secondary_color||s.custom_secondary||defaults.secondary_color;setValue('portal-primary-color',primary);setValue('portal-primary-text',primary);setValue('portal-secondary-color',secondary);setValue('portal-secondary-text',secondary);for(const [id,key] of [['online','online_color'],['offline','offline_color'],['warning','warning_color'],['danger','danger_color'],['pill','pill_color'],['action','action_color']]){const value=s[key]||defaults[key];setValue(`portal-${id}-color`,value);setValue(`portal-${id}-text`,value)}setValue('portal-background-intensity',s.background_intensity);setValue('portal-card-opacity',s.card_opacity);setValue('portal-motion-speed',s.motion_speed);setValue('portal-motion-intensity',s.motion_intensity);setValue('portal-particle-density',s.particle_density);updateStudioTokenPreview(s);
     for(const [id,key] of [['show-quick-stats','show_quick_stats'],['show-percentage','show_percentage'],['show-used-detail','show_used_detail'],['show-install','show_install'],['portal-show-wg-apps','show_wg_apps'],['portal-show-awg-desktop','show_awg_desktop'],['portal-show-awg-mobile','show_awg_mobile'],['portal-show-amnezia-vpn','show_amnezia_vpn'],['show-support','show_support'],['show-live-badge','show_live_badge'],['show-status-badge','show_status_badge'],['show-location-country','show_location_country'],['show-download-action','show_download_action'],['show-copy-action','show_copy_action'],['show-theme-action','show_theme_action'],['show-section-descriptions','show_section_descriptions']])setCheck(id,s[key]);
     for(const [id,key] of [['portal-label','portal_label'],['portal-title','portal_title'],['portal-subtitle','portal_subtitle'],['portal-icon','portal_icon'],['portal-usage-title','usage_title'],['portal-configs-title','configs_title'],['portal-install-title','install_title'],['portal-support-title','support_title']])setValue(id,s[key]);
@@ -3444,7 +3658,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     schedulePreview(true);
   }
   function syncModuleEditor(){updateModuleComposer()}
-  function activateTab(name){qa('[data-studio8-tab]').forEach(btn=>btn.classList.toggle('active',btn.dataset.studio8Tab===name));qa('[data-studio8-panel]').forEach(panel=>{const active=panel.dataset.studio8Panel===name;panel.classList.toggle('active',active);panel.hidden=!active})}
+  function activateTab(name){qa('[data-studio8-tab]').forEach(btn=>btn.classList.toggle('active',btn.dataset.studio8Tab===name));qa('[data-studio8-panel]').forEach(panel=>{const active=panel.dataset.studio8Panel===name;panel.classList.toggle('active',active);panel.hidden=!active});if(novaSubActive()){const panels=q('.studio8-panels');if(panels)panels.scrollTop=0;}}
   qa('[data-studio8-tab]').forEach(btn=>btn.addEventListener('click',()=>activateTab(btn.dataset.studio8Tab)));
 
   q('#studio-module-list')?.addEventListener('change',e=>{
@@ -3473,7 +3687,6 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     const base=preserveIdentity?currentSettings():defaults;
     const preset=layoutPresets[layout]||layoutPresets.ps5;
     applySettings({...base,...cleanModuleDefaults(),...preset,layout});
-    activateTab('layout');
     applyPreviewSettingsToFrame(currentSettings(),{replay:true});
   }
   function resetOnLayoutChange(){const el=q('#studio-reset-on-layout-change');return el?!!el.checked:true}
@@ -3548,18 +3761,19 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
 
   function supportMarkup(s){if(!s.show_support)return'';const icons={telegram:'fab fa-telegram',whatsapp:'fab fa-whatsapp',phone:'fas fa-phone',email:'fas fa-envelope',website:'fas fa-globe',instagram:'fab fa-instagram'};const active=Object.entries(s.support||{}).filter(([,v])=>String(v||'').trim());return `<section class="support surface" id="support-box" data-module-key="support"><div class="section-head simple"><div><h2><i class="fas fa-headset"></i>${esc(s.support_title)}</h2><p>Contact the service team.</p></div></div><div class="support-links">${active.length?active.map(([k])=>`<a href="#"><i class="${icons[k]}"></i><span>${esc(k[0].toUpperCase()+k.slice(1))}</span></a>`).join(''):'<span class="support-empty">No support channels configured.</span>'}</div></section>`}
   function previewDoc(s){
-    const theme=resolvedTheme(s),title=esc(s.portal_title||'premium-user'),label=esc(s.portal_label||defaults.portal_label),subtitle=esc(s.portal_subtitle||defaults.portal_subtitle),css=`${location.origin}/static/css/subscription_public.css?rev=28b8ec311912cf1a`,fa=`${location.origin}/static/vendor/fa/css/all.min.css`;
+    const theme=resolvedTheme(s),title=esc(s.portal_title||'premium-user'),label=esc(s.portal_label||defaults.portal_label),subtitle=esc(s.portal_subtitle||defaults.portal_subtitle),css=new URL(document.querySelector('meta[name="wg-subscription-preview-css"]')?.content||'/static/css/subscription_public.css',location.origin).href,fa=`${location.origin}/static/vendor/fa/css/all.min.css`;
     const customStyle=`:root{--custom-accent:${esc(s.primary_color||s.custom_primary)};--custom-accent2:${esc(s.secondary_color||s.custom_secondary)};--background-intensity:${s.background_intensity/100};--card-opacity:${s.card_opacity/100};--motion-speed:${100/s.motion_speed};--motion-power:${s.motion_intensity/100};--particle-density:${s.particle_density/100};--engine-speed:${s.motion_speed/100};--engine-density:${s.particle_density/100};--status-online:${esc(s.online_color)};--status-offline:${esc(s.offline_color)};--status-warning:${esc(s.warning_color)};--status-danger:${esc(s.danger_color)};--pill-color:${esc(s.pill_color)};--action-color:${esc(s.action_color)}}`;
-    return `<!doctype html><html lang="en" data-preview="true" data-preview-device="${previewDevice}" data-theme="${theme}" data-layout="${s.layout}" data-hero-style="${s.hero_style}" data-background="${s.background}" data-stat-style="${s.display_mode}" data-motion="${s.animation}" data-motion-intensity="${s.motion_intensity}" data-accent="${s.accent}" data-surface="${s.surface}" data-radius="${s.radius}" data-shadow="${s.shadow}" data-density="${s.density}" data-page-width="${s.page_width}" data-config-style="${s.config_style}" data-config-columns="${s.config_columns}" data-section-order="${s.section_order}" data-module-1="${normalizeModuleOrder(s.module_order)[0]}" data-module-2="${normalizeModuleOrder(s.module_order)[1]}" data-module-3="${normalizeModuleOrder(s.module_order)[2]}" data-module-4="${normalizeModuleOrder(s.module_order)[3]}" data-module-configs-enabled="${bool(normalizedModuleEnabled(s.module_enabled).configs)}" data-module-usage-enabled="${bool(normalizedModuleEnabled(s.module_enabled).usage)}" data-module-install-enabled="${bool(normalizedModuleEnabled(s.module_enabled).install)}" data-module-support-enabled="${bool(normalizedModuleEnabled(s.module_enabled).support)}" data-module-configs-size="${normalizedModuleSizes(s.module_sizes).configs}" data-module-usage-size="${normalizedModuleSizes(s.module_sizes).usage}" data-module-install-size="${normalizedModuleSizes(s.module_sizes).install}" data-module-support-size="${normalizedModuleSizes(s.module_sizes).support}" data-module-configs-mobile="${normalizedModuleMobile(s.module_mobile).configs}" data-module-usage-mobile="${normalizedModuleMobile(s.module_mobile).usage}" data-module-install-mobile="${normalizedModuleMobile(s.module_mobile).install}" data-module-support-mobile="${normalizedModuleMobile(s.module_mobile).support}" data-module-configs-surface="${normalizedModuleSurface(s.module_surface).configs}" data-module-usage-surface="${normalizedModuleSurface(s.module_surface).usage}" data-module-install-surface="${normalizedModuleSurface(s.module_surface).install}" data-module-support-surface="${normalizedModuleSurface(s.module_surface).support}" data-module-configs-spacing="${normalizedModuleSpacing(s.module_spacing).configs}" data-module-usage-spacing="${normalizedModuleSpacing(s.module_spacing).usage}" data-module-install-spacing="${normalizedModuleSpacing(s.module_spacing).install}" data-module-support-spacing="${normalizedModuleSpacing(s.module_spacing).support}" data-module-configs-radius="${normalizedModuleRadius(s.module_radius).configs}" data-module-usage-radius="${normalizedModuleRadius(s.module_radius).usage}" data-module-install-radius="${normalizedModuleRadius(s.module_radius).install}" data-module-support-radius="${normalizedModuleRadius(s.module_radius).support}" data-module-configs-heading="${normalizedModuleHeading(s.module_heading).configs}" data-module-usage-heading="${normalizedModuleHeading(s.module_heading).usage}" data-module-install-heading="${normalizedModuleHeading(s.module_heading).install}" data-module-support-heading="${normalizedModuleHeading(s.module_heading).support}" data-module-configs-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).configs}" data-module-usage-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).usage}" data-module-install-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).install}" data-module-support-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).support}" data-module-gap="${s.module_gap||'auto'}" data-notice-tone="${esc(s.notice_tone||'info')}" data-notice-style="${esc(s.notice_style||'banner')}" data-notice-position="${esc(s.notice_position||'after_summary')}" data-support-style="${s.support_style}" data-button-style="${s.button_style}" data-font-scale="${s.font_scale}" data-stat-size="${s.stat_size}" data-title-align="${s.title_align}" data-logo-size="${s.logo_size}" data-show-quick="${bool(s.show_quick_stats)}" data-show-install="${bool(s.show_install)}" data-show-support="${bool(s.show_support)}" data-show-live="${bool(s.show_live_badge)}" data-show-percentage="${bool(s.show_percentage)}" data-show-used-detail="${bool(s.show_used_detail)}" data-show-status="${bool(s.show_status_badge)}" data-show-country="${bool(s.show_location_country)}" data-show-download="${bool(s.show_download_action)}" data-show-copy="${bool(s.show_copy_action)}" data-show-theme-action="${bool(s.show_theme_action)}" data-show-descriptions="${bool(s.show_section_descriptions)}" data-entrance="${s.entrance_animation}" data-hover="${s.hover_animation}" data-toast-style="${s.toast_style}" data-toast-position="${s.toast_position}" data-toast-motion="${s.toast_motion}" data-toast-duration="${s.toast_duration}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${fa}"><link rel="stylesheet" href="${css}"><style>${customStyle}</style><link rel="stylesheet" href="${esc(window.WG_PUBLIC_CUSTOMIZATION_CSS || '/static/css/public-customization.css')}"></head><body class="preview-body"><div class="live-bg"><span class="bg-orb one"></span><span class="bg-orb two"></span><span class="bg-orb three"></span><span class="bg-wave one"></span><span class="bg-wave two"></span><span class="bg-grid"></span><span class="bg-orbits"></span><span class="bg-lines"></span></div><canvas id="particles" aria-hidden="true"></canvas><div class="page"><main class="portal-shell"><div class="layout-chrome" aria-hidden="true"><span class="chrome-dot one"></span><span class="chrome-dot two"></span><span class="chrome-dot three"></span><span class="chrome-brand"><i class="fas fa-shield-halved"></i></span><span class="chrome-rail"><i></i><i></i><i></i><i></i></span></div><section class="portal-hero surface"><div class="portal-id"><div class="portal-icon"><i class="${esc(s.portal_icon)}"></i></div><div class="portal-copy"><div class="portal-meta"><span class="portal-label">${label}</span><span class="hero-live"><i class="fas fa-circle"></i> Live</span></div><h1>${title}</h1><p>${subtitle}</p></div></div><div class="portal-actions"><a class="icon-action primary"><i class="fas fa-download"></i></a><button class="icon-action copy-action"><i class="fas fa-link"></i></button><button class="icon-action theme-action"><i class="fas fa-moon"></i></button><span class="auto-chip"><i class="fas fa-circle"></i><b>Auto</b></span></div></section><section class="quick-stats surface"><article><span>Status</span><b>Ready</b><small>2 configs</small></article><article><span>Data</span><b>8.4 GiB left</b><small>78% left</small></article><article><span>Time</span><b>12d 4h</b><small>Fixed expiry</small></article></section>${s.show_admin_notice&&String(s.notice_text||'').trim()?`<section class="portal-announcement surface" id="portal-announcement" data-tone="${esc(s.notice_tone||'info')}" data-style="${esc(s.notice_style||'banner')}"><span class="announcement-icon"><i class="fas fa-bullhorn"></i></span><div class="announcement-copy"><b>${esc(s.notice_title||'Service notice')}</b><p>${esc(s.notice_text||'')}</p></div></section>`:''}<div class="portal-content"><section class="usage-section" data-module-key="usage"><div class="section-head simple"><div><h2><i class="fas fa-chart-pie"></i>${esc(s.usage_title)}</h2><p>Live data and time remaining.</p></div></div><div class="stats-grid"><article class="stat-card surface data-stat"><div class="stat-head"><span><i class="fas fa-database"></i> Data remaining</span></div><div class="stat-body"><div class="ring" style="--p:78;--c:var(--accent)"><span>78%</span></div><div class="stat-copy"><div class="big">8.4 GiB</div><div class="subline">2.4 GiB used from 10.8 GiB</div><div class="meter"><span style="width:78%"></span></div><div class="segments"><i></i><i></i><i></i><i></i><i></i></div></div></div></article><article class="stat-card surface time-stat"><div class="stat-head"><span><i class="fas fa-clock"></i> Time remaining</span></div><div class="stat-body"><div class="ring" style="--p:42;--c:var(--accent2)"><span>42%</span></div><div class="stat-copy"><div class="big">12d 4h</div><div class="subline">Expires 18 Aug 2026</div><div class="meter"><span style="width:42%"></span></div><div class="segments"><i></i><i></i><i></i><i></i><i></i></div></div></div></article></div></section><section class="install-card surface" data-module-key="install"><div><h2><i class="fas fa-mobile-screen-button"></i>${esc(s.install_title)}</h2><p>Open the official app, then scan QR or import a config.</p></div><div class="client-links protocol-client-links">${s.show_wg_apps?'<div class="protocol-client-group"><b>WireGuard</b><div class="client-links"><a title="Desktop"><i class="fas fa-desktop"></i></a><a title="iPhone / iPad"><i class="fab fa-apple"></i></a><a title="Android"><i class="fab fa-android"></i></a><a title="All platforms"><i class="fas fa-arrow-up-right-from-square"></i></a></div></div>':''}${s.show_awg_desktop||s.show_awg_mobile||s.show_amnezia_vpn?'<div class="protocol-client-group"><b>AmneziaWG</b><div class="client-links">'+(s.show_awg_desktop?'<a title="AmneziaWG Windows"><i class="fas fa-desktop"></i></a>':'')+(s.show_awg_mobile?'<a title="AmneziaWG Android"><i class="fab fa-android"></i></a><a title="AmneziaWG iOS / macOS"><i class="fab fa-apple"></i></a>':'')+(s.show_amnezia_vpn?'<a title="AmneziaVPN"><i class="fas fa-shield-halved"></i></a>':'')+'</div></div>':''}</div></section><section class="configs surface" data-module-key="configs"><div class="section-head"><div><h2><i class="fas fa-location-dot"></i>${esc(s.configs_title)}</h2><p>Choose a location, download the config, or scan QR.</p></div><span>2 configs</span></div><div class="loc-grid">${['🇳🇱|Amsterdam|Netherlands','🇩🇪|Frankfurt|Germany'].map(row=>{const [flag,name,country]=row.split('|');return `<article class="loc"><div class="loc-top"><div class="loc-main"><div class="loc-name"><span class="loc-flag">${flag}</span><span class="loc-title">${name}</span></div><span class="loc-country">${country}</span></div><span class="status online">Online</span></div><div class="loc-actions"><a class="loc-btn loc-download" title="Download config" aria-label="Download config"><i class="fas fa-download"></i></a><button class="loc-btn"><i class="fas fa-qrcode"></i></button><button class="loc-btn copy-action"><i class="fas fa-copy"></i></button></div></article>`}).join('')}</div></section>${supportMarkup(s)}</div></main></div></body></html>`;
+    return `<!doctype html><html lang="en" data-preview="true" data-preview-device="${previewDevice}" data-theme="${theme}" data-layout="${s.layout}" data-hero-style="${s.hero_style}" data-nova-room="${s.nova_room!==false}" data-background="${s.background}" data-stat-style="${s.display_mode}" data-motion="${s.animation}" data-motion-intensity="${s.motion_intensity}" data-accent="${s.accent}" data-surface="${s.surface}" data-radius="${s.radius}" data-shadow="${s.shadow}" data-density="${s.density}" data-page-width="${s.page_width}" data-config-style="${s.config_style}" data-config-columns="${s.config_columns}" data-section-order="${s.section_order}" data-module-1="${normalizeModuleOrder(s.module_order)[0]}" data-module-2="${normalizeModuleOrder(s.module_order)[1]}" data-module-3="${normalizeModuleOrder(s.module_order)[2]}" data-module-4="${normalizeModuleOrder(s.module_order)[3]}" data-module-configs-enabled="${bool(normalizedModuleEnabled(s.module_enabled).configs)}" data-module-usage-enabled="${bool(normalizedModuleEnabled(s.module_enabled).usage)}" data-module-install-enabled="${bool(normalizedModuleEnabled(s.module_enabled).install)}" data-module-support-enabled="${bool(normalizedModuleEnabled(s.module_enabled).support)}" data-module-configs-size="${normalizedModuleSizes(s.module_sizes).configs}" data-module-usage-size="${normalizedModuleSizes(s.module_sizes).usage}" data-module-install-size="${normalizedModuleSizes(s.module_sizes).install}" data-module-support-size="${normalizedModuleSizes(s.module_sizes).support}" data-module-configs-mobile="${normalizedModuleMobile(s.module_mobile).configs}" data-module-usage-mobile="${normalizedModuleMobile(s.module_mobile).usage}" data-module-install-mobile="${normalizedModuleMobile(s.module_mobile).install}" data-module-support-mobile="${normalizedModuleMobile(s.module_mobile).support}" data-module-configs-surface="${normalizedModuleSurface(s.module_surface).configs}" data-module-usage-surface="${normalizedModuleSurface(s.module_surface).usage}" data-module-install-surface="${normalizedModuleSurface(s.module_surface).install}" data-module-support-surface="${normalizedModuleSurface(s.module_surface).support}" data-module-configs-spacing="${normalizedModuleSpacing(s.module_spacing).configs}" data-module-usage-spacing="${normalizedModuleSpacing(s.module_spacing).usage}" data-module-install-spacing="${normalizedModuleSpacing(s.module_spacing).install}" data-module-support-spacing="${normalizedModuleSpacing(s.module_spacing).support}" data-module-configs-radius="${normalizedModuleRadius(s.module_radius).configs}" data-module-usage-radius="${normalizedModuleRadius(s.module_radius).usage}" data-module-install-radius="${normalizedModuleRadius(s.module_radius).install}" data-module-support-radius="${normalizedModuleRadius(s.module_radius).support}" data-module-configs-heading="${normalizedModuleHeading(s.module_heading).configs}" data-module-usage-heading="${normalizedModuleHeading(s.module_heading).usage}" data-module-install-heading="${normalizedModuleHeading(s.module_heading).install}" data-module-support-heading="${normalizedModuleHeading(s.module_heading).support}" data-module-configs-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).configs}" data-module-usage-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).usage}" data-module-install-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).install}" data-module-support-mobile-position="${normalizedModuleMobilePosition(s.module_mobile_position).support}" data-module-gap="${s.module_gap||'auto'}" data-notice-tone="${esc(s.notice_tone||'info')}" data-notice-style="${esc(s.notice_style||'banner')}" data-notice-position="${esc(s.notice_position||'after_summary')}" data-support-style="${s.support_style}" data-button-style="${s.button_style}" data-font-scale="${s.font_scale}" data-stat-size="${s.stat_size}" data-title-align="${s.title_align}" data-logo-size="${s.logo_size}" data-show-quick="${bool(s.show_quick_stats)}" data-show-install="${bool(s.show_install)}" data-show-support="${bool(s.show_support)}" data-show-live="${bool(s.show_live_badge)}" data-show-percentage="${bool(s.show_percentage)}" data-show-used-detail="${bool(s.show_used_detail)}" data-show-status="${bool(s.show_status_badge)}" data-show-country="${bool(s.show_location_country)}" data-show-download="${bool(s.show_download_action)}" data-show-copy="${bool(s.show_copy_action)}" data-show-theme-action="${bool(s.show_theme_action)}" data-show-descriptions="${bool(s.show_section_descriptions)}" data-entrance="${s.entrance_animation}" data-hover="${s.hover_animation}" data-toast-style="${s.toast_style}" data-toast-position="${s.toast_position}" data-toast-motion="${s.toast_motion}" data-toast-duration="${s.toast_duration}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${fa}"><link rel="stylesheet" href="${css}"><style>${customStyle}</style><link rel="stylesheet" href="${esc(window.WG_PUBLIC_CUSTOMIZATION_CSS || '/static/css/public-customization.css')}"><link rel="stylesheet" href="${location.origin}/static/css/public-nova-room.css?v=2"><link rel="stylesheet" href="${location.origin}/static/css/public-portal-art.css?v=3"><script defer src="${location.origin}/static/js/public-nova-room.js?v=2"><\/script><script defer src="${location.origin}/static/js/nova-panoramic.js?v=seasonal-weather-4"><\/script></head><body class="preview-body"><div class="live-bg"><span class="bg-orb one"></span><span class="bg-orb two"></span><span class="bg-orb three"></span><span class="bg-wave one"></span><span class="bg-wave two"></span><span class="bg-grid"></span><span class="bg-orbits"></span><span class="bg-lines"></span></div><canvas id="particles" aria-hidden="true"></canvas><div class="page"><main class="portal-shell"><div class="layout-chrome" aria-hidden="true"><span class="chrome-dot one"></span><span class="chrome-dot two"></span><span class="chrome-dot three"></span><span class="chrome-brand"><i class="fas fa-shield-halved"></i></span><span class="chrome-rail"><i></i><i></i><i></i><i></i></span></div><section class="portal-hero surface"><div class="portal-id"><div class="portal-icon"><i class="${esc(s.portal_icon)}"></i></div><div class="portal-copy"><div class="portal-meta"><span class="portal-label">${label}</span><span class="hero-live"><i class="fas fa-circle"></i> Live</span></div><h1>${title}</h1><p>${subtitle}</p></div></div><div class="portal-actions"><a class="icon-action primary"><i class="fas fa-download"></i></a><button class="icon-action copy-action"><i class="fas fa-link"></i></button><button class="icon-action theme-action"><i class="fas fa-moon"></i></button><span class="auto-chip"><i class="fas fa-circle"></i><b>Auto</b></span></div></section>${q('#studio-nova-room-fallback')?.innerHTML||''}<section class="quick-stats surface"><article><span>Status</span><b>Ready</b><small>2 configs</small></article><article><span>Data</span><b>8.4 GiB left</b><small>78% left</small></article><article><span>Time</span><b>12d 4h</b><small>Fixed expiry</small></article></section>${s.show_admin_notice&&String(s.notice_text||'').trim()?`<section class="portal-announcement surface" id="portal-announcement" data-tone="${esc(s.notice_tone||'info')}" data-style="${esc(s.notice_style||'banner')}"><span class="announcement-icon"><i class="fas fa-bullhorn"></i></span><div class="announcement-copy"><b>${esc(s.notice_title||'Service notice')}</b><p>${esc(s.notice_text||'')}</p></div></section>`:''}<div class="portal-content"><section class="usage-section" data-module-key="usage"><div class="section-head simple"><div><h2><i class="fas fa-chart-pie"></i>${esc(s.usage_title)}</h2><p>Live data and time remaining.</p></div></div><div class="stats-grid"><article class="stat-card surface data-stat"><div class="stat-head"><span><i class="fas fa-database"></i> Data remaining</span></div><div class="stat-body"><div class="ring" style="--p:78;--c:var(--accent)"><span>78%</span></div><div class="stat-copy"><div class="big">8.4 GiB</div><div class="subline">2.4 GiB used from 10.8 GiB</div><div class="meter"><span style="width:78%"></span></div><div class="segments"><i></i><i></i><i></i><i></i><i></i></div></div></div></article><article class="stat-card surface time-stat"><div class="stat-head"><span><i class="fas fa-clock"></i> Time remaining</span></div><div class="stat-body"><div class="ring" style="--p:42;--c:var(--accent2)"><span>42%</span></div><div class="stat-copy"><div class="big">12d 4h</div><div class="subline">Expires 18 Aug 2026</div><div class="meter"><span style="width:42%"></span></div><div class="segments"><i></i><i></i><i></i><i></i><i></i></div></div></div></article></div></section><section class="install-card surface" data-module-key="install"><div><h2><i class="fas fa-mobile-screen-button"></i>${esc(s.install_title)}</h2><p>Open the official app, then scan QR or import a config.</p></div><div class="client-links protocol-client-links">${s.show_wg_apps?'<div class="protocol-client-group"><b>WireGuard</b><div class="client-links"><a title="Desktop"><i class="fas fa-desktop"></i></a><a title="iPhone / iPad"><i class="fab fa-apple"></i></a><a title="Android"><i class="fab fa-android"></i></a><a title="All platforms"><i class="fas fa-arrow-up-right-from-square"></i></a></div></div>':''}${s.show_awg_desktop||s.show_awg_mobile||s.show_amnezia_vpn?'<div class="protocol-client-group"><b>AmneziaWG</b><div class="client-links">'+(s.show_awg_desktop?'<a title="AmneziaWG Windows"><i class="fas fa-desktop"></i></a>':'')+(s.show_awg_mobile?'<a title="AmneziaWG Android"><i class="fab fa-android"></i></a><a title="AmneziaWG iOS / macOS"><i class="fab fa-apple"></i></a>':'')+(s.show_amnezia_vpn?'<a title="AmneziaVPN"><i class="fas fa-shield-halved"></i></a>':'')+'</div></div>':''}</div></section><section class="configs surface" data-module-key="configs"><div class="section-head"><div><h2><i class="fas fa-location-dot"></i>${esc(s.configs_title)}</h2><p>Choose a location, download the config, or scan QR.</p></div><span>2 configs</span></div><div class="loc-grid">${['🇳🇱|Amsterdam|Netherlands','🇩🇪|Frankfurt|Germany'].map(row=>{const [flag,name,country]=row.split('|');return `<article class="loc"><div class="loc-top"><div class="loc-main"><div class="loc-name"><span class="loc-flag">${flag}</span><span class="loc-title">${name}</span></div><span class="loc-country">${country}</span></div><span class="status online">Online</span></div><div class="loc-actions"><a class="loc-btn loc-download" title="Download config" aria-label="Download config"><i class="fas fa-download"></i></a><button class="loc-btn"><i class="fas fa-qrcode"></i></button><button class="loc-btn copy-action"><i class="fas fa-copy"></i></button></div></article>`}).join('')}</div></section>${supportMarkup(s)}</div></main></div></body></html>`;
   }
   function updateSummaries(s){const set=(id,text)=>{const el=q('#'+id);if(el)el.textContent=text};set('studio-layout-summary',labels.layout[s.layout]||s.layout);set('studio-background-summary',labels.background[s.background]||s.background);set('studio-stats-summary',labels.display_mode[s.display_mode]||s.display_mode);set('studio-motion-summary',labels.animation[s.animation]||s.animation);set('preview-layout-name',labels.layout[s.layout]||s.layout);set('preview-accent-name',labels.accent[s.accent]||s.accent);set('preview-stats-name',labels.display_mode[s.display_mode]||s.display_mode);set('preview-motion-name',labels.animation[s.animation]||s.animation);set('studio-support-summary',`${Object.values(s.support||{}).filter(v=>String(v||'').trim()).length} active`)}
   let lastVisualSignature='';
   function applyPreviewSettingsToFrame(s=currentSettings(),{replay=false}={}){
     const frame=q('#studio-preview-frame'),doc=frame?.contentDocument,root=doc?.documentElement;if(!root)return;
-    const data={preview:'true',previewDevice,layout:s.layout,heroStyle:s.hero_style,background:s.background,statStyle:s.display_mode,motion:s.animation,motionIntensity:s.motion_intensity,accent:s.accent,surface:s.surface,radius:s.radius,shadow:s.shadow,density:s.density,pageWidth:s.page_width,configStyle:s.config_style,configColumns:s.config_columns,sectionOrder:s.section_order,moduleGap:s.module_gap||'auto',supportStyle:s.support_style,buttonStyle:s.button_style,fontFamily:s.font_family,backgroundPattern:s.background_pattern,fontScale:s.font_scale,statSize:s.stat_size,titleAlign:s.title_align,logoSize:s.logo_size,entrance:s.entrance_animation,hover:s.hover_animation,toastStyle:s.toast_style,toastPosition:s.toast_position,toastMotion:s.toast_motion,toastDuration:s.toast_duration};
+    root.dataset.theme=resolvedTheme(s);root.style.colorScheme=root.dataset.theme;
+    const data={preview:'true',novaRoom:String(s.nova_room!==false),previewDevice,layout:s.layout,heroStyle:s.hero_style,background:s.background,statStyle:s.display_mode,motion:s.animation,motionIntensity:s.motion_intensity,accent:s.accent,surface:s.surface,radius:s.radius,shadow:s.shadow,density:s.density,pageWidth:s.page_width,configStyle:s.config_style,configColumns:s.config_columns,sectionOrder:s.section_order,moduleGap:s.module_gap||'auto',supportStyle:s.support_style,buttonStyle:s.button_style,fontFamily:s.font_family,backgroundPattern:s.background_pattern,fontScale:s.font_scale,statSize:s.stat_size,titleAlign:s.title_align,logoSize:s.logo_size,entrance:s.entrance_animation,hover:s.hover_animation,toastStyle:s.toast_style,toastPosition:s.toast_position,toastMotion:s.toast_motion,toastDuration:s.toast_duration};
     Object.entries(data).forEach(([k,v])=>{if(v!==undefined&&v!==null)root.dataset[k]=String(v)});
     const order=normalizeModuleOrder(s.module_order),enabled=normalizedModuleEnabled(s.module_enabled),sizes=normalizedModuleSizes(s.module_sizes),mobile=normalizedModuleMobile(s.module_mobile),surfaces=normalizedModuleSurface(s.module_surface),spacing=normalizedModuleSpacing(s.module_spacing),radii=normalizedModuleRadius(s.module_radius),headings=normalizedModuleHeading(s.module_heading),mobilePos=normalizedModuleMobilePosition(s.module_mobile_position);
-    order.forEach((v,i)=>root.dataset[`module${i+1}`]=v);
+    order.forEach((v,i)=>root.setAttribute(`data-module-${i+1}`,v));
     for(const key of MODULE_KEYS){const cap=key[0].toUpperCase()+key.slice(1);root.dataset[`module${cap}Enabled`]=String(!!enabled[key]);root.dataset[`module${cap}Size`]=sizes[key];root.dataset[`module${cap}Mobile`]=mobile[key];root.dataset[`module${cap}Surface`]=surfaces[key];root.dataset[`module${cap}Spacing`]=spacing[key];root.dataset[`module${cap}Radius`]=radii[key];root.dataset[`module${cap}Heading`]=headings[key];root.dataset[`module${cap}MobilePosition`]=mobilePos[key]}
     const visibility={showQuick:s.show_quick_stats,showInstall:s.show_install,showSupport:s.show_support,showLive:s.show_live_badge,showPercentage:s.show_percentage,showUsedDetail:s.show_used_detail,showStatus:s.show_status_badge,showCountry:s.show_location_country,showDownload:s.show_download_action,showCopy:s.show_copy_action,showThemeAction:s.show_theme_action,showDescriptions:s.show_section_descriptions};Object.entries(visibility).forEach(([k,v])=>root.dataset[k]=String(!!v));
     const primary=s.primary_color||s.custom_primary||defaults.primary_color,secondary=s.secondary_color||s.custom_secondary||defaults.secondary_color;
@@ -3585,41 +3799,41 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     const engine=frame.contentWindow?.SubscriptionBackgroundEngine;
     if(engine){previewPaused?engine.pause():engine.resume();}
     const btn=q('#studio-preview-motion-toggle');
-    if(btn){btn.classList.toggle('active',!previewPaused);btn.setAttribute('aria-pressed',String(!previewPaused));btn.innerHTML=`<i class="fas fa-${previewPaused?'play':'pause'}"></i><span>${previewPaused?'Resume motion':'Pause motion'}</span>`;}
+    if(btn){btn.classList.toggle('active',!previewPaused);btn.setAttribute('aria-pressed',String(!previewPaused));btn.querySelector('[data-studio-pause]').hidden=previewPaused;btn.querySelector('[data-studio-play]').hidden=!previewPaused;btn.querySelector('[data-studio-motion-text]').textContent=previewPaused?'Resume motion':'Pause motion';}
   }
+  let previewSizeObserver=null;
   function fitFrame(){
     const frame=q('#studio-preview-frame'),stage=q('.studio8-frame-stage'),canvas=q('.studio8-frame-canvas');
-    if(!frame||!stage||!canvas||!frame.contentDocument)return;
+    if(!frame||!stage||!canvas||!frame.contentDocument?.body||!stage.clientWidth)return;
     const baseWidth=previewDevice==='mobile'?390:1280;
     const doc=frame.contentDocument,root=doc.documentElement,body=doc.body;
-    if(!root)return;
-    frame.style.transform='none';
-    frame.style.width=baseWidth+'px';
-    frame.style.height='auto';
-    const fullHeight=Math.max(root.scrollHeight,body?.scrollHeight||0,root.offsetHeight,body?.offsetHeight||0,620);
+    frame.setAttribute('scrolling','no');
+    if(frame.style.width!==baseWidth+'px')frame.style.width=baseWidth+'px';
+    const shell=doc.querySelector('.portal-shell');
+    const bottom=shell?Math.ceil(shell.getBoundingClientRect().bottom+doc.defaultView.scrollY+(parseFloat(doc.defaultView.getComputedStyle(body).paddingBottom)||0)):Math.max(root.scrollHeight,body.scrollHeight);
+    const fullHeight=Math.max(620,Math.min(20000,bottom));
     const cs=getComputedStyle(stage);
     const padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
-    const padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
-    const availableWidth=Math.max(160,stage.clientWidth-padX-4);
-    const availableHeight=Math.max(180,stage.clientHeight-padY-4);
-    let scale=1;
-    if(previewFit==='page') scale=Math.min(1,availableWidth/baseWidth,availableHeight/fullHeight);
-    else if(previewFit==='width') scale=Math.min(1,availableWidth/baseWidth);
-    frame.style.width=baseWidth+'px';
+    const availableWidth=Math.max(1,stage.clientWidth-padX-4);
+    const widthScale=Math.min(1,availableWidth/baseWidth);
+    const scale=previewFit==='actual'?1:previewFit==='page'?widthScale*.78:widthScale;
     frame.style.height=fullHeight+'px';
     frame.style.transformOrigin='top left';
     frame.style.transform=`scale(${scale})`;
-    canvas.style.width=Math.max(1,Math.floor(baseWidth*scale))+'px';
-    canvas.style.height=Math.max(1,Math.floor(fullHeight*scale))+'px';
-    stage.style.overflow=previewFit==='page'?'hidden':'auto';
-    stage.scrollTop=0;stage.scrollLeft=0;
+    canvas.style.width=Math.ceil(baseWidth*scale)+'px';
+    canvas.style.height=Math.ceil(fullHeight*scale)+'px';
+    stage.dataset.previewFit=previewFit;
+    stage.dataset.previewDevice=previewDevice;
+    stage.style.overflow='auto';
+    qa('[data-preview-fit]').forEach(b=>{const active=b.dataset.previewFit===previewFit;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
+    qa('[data-preview-device]').forEach(b=>{const active=b.dataset.previewDevice===previewDevice;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
   }
   async function refreshPreview(){
     clearTimeout(previewTimer);
     const s=currentSettings();updateRangeLabels();updateSummaries(s);
     const frame=q('#studio-preview-frame');if(!frame)return;
     const token=++frameToken;
-    const applyFrame=()=>{if(token!==frameToken)return;frame.style.display='block';frame.style.visibility='visible';frame.style.opacity='1';applyPreviewSettingsToFrame(s,{replay:true});requestAnimationFrame(()=>requestAnimationFrame(fitFrame));setTimeout(()=>{applyPreviewSettingsToFrame(currentSettings());fitFrame()},160);setTimeout(fitFrame,480);setTimeout(fitFrame,900)};
+    const applyFrame=()=>{if(token!==frameToken)return;previewSizeObserver?.disconnect();const shell=frame.contentDocument?.querySelector('.portal-shell');if(shell&&'ResizeObserver' in window){previewSizeObserver=new ResizeObserver(()=>requestAnimationFrame(fitFrame));previewSizeObserver.observe(shell);}frame.style.display='block';frame.style.visibility='visible';frame.style.opacity='1';applyPreviewSettingsToFrame(s,{replay:true});requestAnimationFrame(()=>requestAnimationFrame(fitFrame));setTimeout(()=>{if(token===frameToken){applyPreviewSettingsToFrame(currentSettings());fitFrame()}},160);setTimeout(()=>{if(token===frameToken)fitFrame()},480);setTimeout(()=>{if(token===frameToken)fitFrame()},900)};
     frame.onload=applyFrame;
     try{
       const r=await fetch('/api/subscriptions/template-preview',{method:'POST',headers:csrfHeaders(true),credentials:'same-origin',cache:'no-store',body:JSON.stringify({settings:{...s,theme_default:resolvedTheme(s)},subscription_id:SUB_STUDIO_TARGET_ID||null})});
@@ -3636,13 +3850,13 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
 
   function schedulePreview(now=false){clearTimeout(previewTimer);previewTimer=setTimeout(refreshPreview,now?0:90)}
   q('#sub-settings-modal')?.addEventListener('input',()=>{const s=currentSettings();updateRangeLabels();updateSummaries(s);applyPreviewSettingsToFrame(s);schedulePreview()});q('#sub-settings-modal')?.addEventListener('change',e=>{if(e.target.name==='portal-animation-choice')setValue('portal-animation',e.target.value);const s=currentSettings();updateStudioTokenPreview(s);applyPreviewSettingsToFrame(s,{replay:e.target.name==='sub-entrance-animation'});schedulePreview()});
-  qa('[data-preview-theme]').forEach(btn=>btn.addEventListener('click',()=>{previewTheme=btn.dataset.previewTheme;qa('[data-preview-theme]').forEach(b=>b.classList.toggle('active',b===btn));schedulePreview(true)}));
-  qa('[data-preview-device]').forEach(btn=>btn.addEventListener('click',()=>{previewDevice=btn.dataset.previewDevice==='mobile'?'mobile':'desktop';q('.studio8-frame-stage')?.setAttribute('data-preview-device',previewDevice);qa('[data-preview-device]').forEach(b=>b.classList.toggle('active',b===btn));applyPreviewSettingsToFrame(currentSettings(),{replay:true});schedulePreview(true)}));
+  qa('[data-preview-theme]').forEach(btn=>btn.addEventListener('click',()=>{previewTheme=btn.dataset.previewTheme;qa('[data-preview-theme]').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn))});applyPreviewSettingsToFrame(currentSettings());schedulePreview(true)}));
+  qa('[data-preview-device]').forEach(btn=>btn.addEventListener('click',()=>{previewDevice=btn.dataset.previewDevice==='mobile'?'mobile':'desktop';q('.studio8-frame-stage')?.setAttribute('data-preview-device',previewDevice);qa('[data-preview-device]').forEach(b=>b.classList.toggle('active',b===btn));fitFrame();applyPreviewSettingsToFrame(currentSettings(),{replay:true});schedulePreview(true)}));
   qa('[data-preview-fit]').forEach(btn=>btn.addEventListener('click',()=>{previewFit=['page','width','actual'].includes(btn.dataset.previewFit)?btn.dataset.previewFit:'page';q('.studio8-frame-stage')?.setAttribute('data-preview-fit',previewFit);qa('[data-preview-fit]').forEach(b=>b.classList.toggle('active',b===btn));fitFrame()}));
   q('#studio-preview-motion-toggle')?.addEventListener('click',()=>{previewPaused=!previewPaused;applyPreviewPlayback()});
   new ResizeObserver(()=>fitFrame()).observe(q('.studio8-frame-stage'));
   new MutationObserver(()=>{if(previewTheme==='auto')schedulePreview()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  const settingsModal=q('#sub-settings-modal');if(settingsModal)new MutationObserver(()=>{if(settingsModal.getAttribute('aria-hidden')==='false'){activateTab('layout');setTimeout(()=>{applySettings(SUB_SETTINGS||{});schedulePreview(true);setTimeout(fitFrame,220)},0)}}).observe(settingsModal,{attributes:true,attributeFilter:['aria-hidden']});
+  const settingsModal=q('#sub-settings-modal');if(settingsModal)new MutationObserver(()=>{if(settingsModal.getAttribute('aria-hidden')==='false'){activateTab('layout');const stage=q('.studio8-frame-stage');if(stage){stage.scrollTop=0;stage.scrollLeft=0;}setTimeout(()=>{applySettings(SUB_SETTINGS||{});schedulePreview(true);setTimeout(fitFrame,220)},0)}}).observe(settingsModal,{attributes:true,attributeFilter:['aria-hidden']});
   activateTab('layout');updateRangeLabels();updateStudioTokenPreview();schedulePreview(true);
 })();
 
@@ -3791,9 +4005,12 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     const modeButton=q(`.subx-mode button[data-mode="${mode==='current'?'current':'new'}"]`);if(modeButton&&typeof MODE==='string'&&MODE!==mode){modeButton.click();await new Promise(resolve=>setTimeout(resolve,350))}
     try{if((mode==='new'&&!NEW_ITEMS.length)||(mode==='current'&&!CURRENT_ITEMS.length))await loadPickers()}catch(_){}
     if(mode==='current'){
-      CURRENT_SELECTED.clear();CURRENT_ITEMS.forEach((item,index)=>{if(descriptors.some(d=>matches(item,d)))CURRENT_SELECTED.add(String(index))});renderPicker();updateSelected();return;
+      CURRENT_SELECTED.clear();CURRENT_ITEMS.forEach((item,index)=>{if(descriptors.some(d=>matches(item,d)))CURRENT_SELECTED.add(String(item.peer_id))});renderPicker();updateSelected();return;
     }
-    SCOPE='all';SEARCH='';q('#inbound-search')&&(q('#inbound-search').value='');renderPicker();const items=sourceItems();qa('#inbound-list input[type="checkbox"]').forEach(box=>{const item=items[Number(box.value)];box.checked=descriptors.some(d=>matches(item,d))});updateSelected();
+    SCOPE='all'; SEARCH=''; if(q('#inbound-search')) q('#inbound-search').value='';
+    newInterfaceSelection.clear();
+    NEW_ITEMS.filter(item => descriptors.some(d => matches(item,d))).forEach(item => newInterfaceSelection.add(interfaceKey(item)));
+    renderPicker();
   }
   async function applyProfile(scope){const name=selectedName(scope);if(!name){notify(false,'Choose a subscription profile first.');return}try{const j=await request(`/api/subscription_profiles/${encodeURIComponent(name)}`),p=j.profile||{};if(p.client)applyClient(p.client);if(p.advanced)window.SubscriptionAdvancedV9?.applyState?.(p.advanced);if(p.template)window.SubscriptionStudio?.apply?.(p.template);if(p.interfaces)await applyInterfaces(p.interfaces,p.client?.mode||'new');notify(true,`Applied profile “${name}”.`)}catch(err){notify(false,'Profile apply failed: '+err.message)}}
 
@@ -4009,22 +4226,6 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
 
 (() => {
   'use strict';
-  const q=(s,p=document)=>p.querySelector(s), qa=(s,p=document)=>[...p.querySelectorAll(s)];
-  function setPreviewMode(mode){
-    const stage=q('.studio8-frame-stage');
-    if(stage) stage.setAttribute('data-preview-fit', mode);
-    qa('[data-preview-fit]').forEach(btn=>btn.classList.toggle('active', btn.dataset.previewFit===mode));
-  }
-  const modal=q('#sub-settings-modal');
-  if(modal){
-    new MutationObserver(()=>{
-      if(modal.getAttribute('aria-hidden')==='false') setTimeout(()=>setPreviewMode('page'),20);
-    }).observe(modal,{attributes:true,attributeFilter:['aria-hidden']});
-  }
-})();
-
-(() => {
-  'use strict';
   const q=(s,r=document)=>r.querySelector(s), qa=(s,r=document)=>[...r.querySelectorAll(s)];
   function updateFixedClientState(){
     const input=q('#sub-peer-endpoint'); const summary=q('#sub-fixed-client-summary'); const state=q('#sub-fixed-client-state'); const info=q('#sub-fixed-client-info'); const reset=q('#sub-fixed-client-clear');
@@ -4042,11 +4243,6 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     const modal=q('#sub-modal'); if(modal) new MutationObserver(()=>{ if(modal.getAttribute('aria-hidden')==='false') setTimeout(updateFixedClientState,0); }).observe(modal,{attributes:true,attributeFilter:['aria-hidden']});
     updateFixedClientState();
   }
-  function preferOverview(){
-    const stage=q('#sub-settings-modal .studio8-frame-stage'); if(stage) stage.setAttribute('data-preview-fit','page');
-    qa('#sub-settings-modal [data-preview-fit]').forEach(btn=>btn.classList.toggle('active', btn.dataset.previewFit==='page'));
-  }
-  const sm=q('#sub-settings-modal'); if(sm){ new MutationObserver(()=>{ if(sm.getAttribute('aria-hidden')==='false') setTimeout(preferOverview,25); }).observe(sm,{attributes:true,attributeFilter:['aria-hidden']}); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', wireFixed); else wireFixed();
 })();
 
@@ -4069,26 +4265,16 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     q('#sub-fixed-client-clear')?.addEventListener('click', ()=>{input.value=''; input.dispatchEvent(new Event('input',{bubbles:true})); input.focus();});
     syncFixedGuide();
   }
-  function resetPreviewStage(){
-    const stage=q('#sub-settings-modal .studio8-frame-stage'); if(stage){ stage.scrollTop=0; stage.scrollLeft=0; }
-  }
-  function bindPreviewResets(){
-    qa('#sub-settings-modal [data-preview-fit], #sub-settings-modal [data-preview-device], #sub-settings-modal [data-preview-theme], #studio-preview-motion-toggle').forEach(btn=>{
-      if(btn.dataset.fixedControlBound==='1') return; btn.dataset.fixedControlBound='1';
-      btn.addEventListener('click', ()=>setTimeout(resetPreviewStage,25));
-    });
-  }
   function onOpenWatch(modalSel, cb){
     const el=q(modalSel); if(!el) return;
     new MutationObserver(()=>{ if(el.getAttribute('aria-hidden')==='false') setTimeout(cb,20); }).observe(el,{attributes:true,attributeFilter:['aria-hidden']});
   }
-  function init(){ bindFixed(); bindPreviewResets(); }
+  function init(){ bindFixed(); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
   onOpenWatch('#sub-modal', ()=>{bindFixed(); syncFixedGuide();});
-  onOpenWatch('#sub-settings-modal', ()=>{bindPreviewResets(); resetPreviewStage();});
 })();
 
-(() => {'use strict';const q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)];function refit(){const stage=q('#sub-settings-modal .studio8-frame-stage');if(stage){stage.scrollTop=0;stage.scrollLeft=0;}window.dispatchEvent(new Event('resize'));}function bind(){qa('#sub-settings-modal [data-preview-theme],#sub-settings-modal [data-preview-device],#sub-settings-modal [data-preview-fit],#studio-preview-motion-toggle').forEach(btn=>{if(btn.dataset.optionalControlsBound==='1')return;btn.dataset.optionalControlsBound='1';btn.addEventListener('click',()=>{setTimeout(refit,40);setTimeout(refit,220);});});}const modal=q('#sub-settings-modal');if(modal)new MutationObserver(()=>{if(modal.getAttribute('aria-hidden')==='false'){setTimeout(bind,20);setTimeout(refit,100);setTimeout(refit,500);}}).observe(modal,{attributes:true,attributeFilter:['aria-hidden']});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();})();
+
 
 (() => {
   'use strict';
@@ -4136,44 +4322,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     new MutationObserver(renderPanelThemeButton).observe(root,{attributes:true,attributeFilter:['data-theme']});
   }
 
-  function resetPreviewScroll(){
-    const stage=q('#sub-settings-modal .studio8-frame-stage');
-    if(stage){stage.scrollTop=0;stage.scrollLeft=0;}
-  }
-  function directPreviewTheme(theme){
-    const frame=q('#studio-preview-frame');
-    const doc=frame?.contentDocument;
-    if(doc && (theme==='light'||theme==='dark')){
-      doc.documentElement.dataset.theme=theme;
-      doc.documentElement.style.colorScheme=theme;
-    }
-  }
-  function bindPreviewControls(){
-    qa('#sub-settings-modal [data-preview-theme]').forEach(btn=>{
-      if(btn.dataset.advancedButtonsBound==='1') return;
-      btn.dataset.advancedButtonsBound='1';
-      btn.addEventListener('click',()=>{
-        const requested=btn.dataset.previewTheme;
-        const theme=requested==='auto'?currentTheme():requested;
-        setTimeout(()=>directPreviewTheme(theme),0);
-        setTimeout(resetPreviewScroll,30);
-      });
-    });
-    qa('#sub-settings-modal [data-preview-fit],#sub-settings-modal [data-preview-device]').forEach(btn=>{
-      if(btn.dataset.advancedButtonsBound==='1') return;
-      btn.dataset.advancedButtonsBound='1';
-      btn.addEventListener('click',()=>setTimeout(resetPreviewScroll,30));
-    });
-  }
-  function observeOpen(){
-    const modal=q('#sub-settings-modal'); if(!modal) return;
-    new MutationObserver(()=>{
-      if(modal.getAttribute('aria-hidden')==='false'){
-        setTimeout(()=>{bindPreviewControls();resetPreviewScroll();},40);
-      }
-    }).observe(modal,{attributes:true,attributeFilter:['aria-hidden']});
-  }
-  function init(){bindPanelTheme();bindPreviewControls();observeOpen();}
+  function init(){bindPanelTheme();}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 
@@ -4197,20 +4346,10 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
     }
     fixedState();
   }
-  function refreshPreview(){
-    const stage=q('#sub-settings-modal .studio8-frame-stage');
-    if(stage){stage.scrollTop=0;stage.scrollLeft=0;}
-    window.dispatchEvent(new Event('resize'));
-  }
-  function bindPreview(){
-    qa('#sub-settings-modal [data-preview-theme],#sub-settings-modal [data-preview-device],#sub-settings-modal [data-preview-fit],#studio-preview-motion-toggle').forEach(btn=>{
-      if(btn.dataset.fixedGuideBound==='1')return;btn.dataset.fixedGuideBound='1';btn.addEventListener('click',()=>{setTimeout(refreshPreview,50);setTimeout(refreshPreview,250);});
-    });
-  }
   function watch(sel,cb){const el=q(sel);if(!el)return;new MutationObserver(()=>{if(el.getAttribute('aria-hidden')==='false')setTimeout(cb,30)}).observe(el,{attributes:true,attributeFilter:['aria-hidden']});}
-  function init(){bindFixed();bindPreview();}
+  function init(){bindFixed();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  watch('#sub-modal',bindFixed);watch('#sub-settings-modal',()=>{bindPreview();refreshPreview()});
+  watch('#sub-modal',bindFixed);
 })();
 
 (() => {
@@ -4234,7 +4373,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && OPEN_SUBSCRIPTI
   if(observerTarget){new MutationObserver(tidyDetectedTray).observe(observerTarget,{childList:true,subtree:true});tidyDetectedTray();}
 })();
 
-window.addEventListener('wg-design-change', () => { renderSubscriptions(); });
+window.addEventListener('wg-design-change', () => { NOVA_WORKSPACE_KEY=''; NOVA_INSPECTOR_KEY=''; if(novaSubActive())novaReadLocation(); renderSubscriptions(); });
 
 document.addEventListener('keydown', e => { if(e.key === 'Escape') document.querySelectorAll('.subscription-menu[open]').forEach(menu => {menu.open=false;menu.querySelector('summary')?.focus();}); });
 document.addEventListener('click', e => {document.querySelectorAll('.subscription-menu[open]').forEach(menu => {if(!menu.contains(e.target))menu.open=false;});});
@@ -4257,3 +4396,362 @@ async function openDiagnosisClient(id){
 window.wgOpenSubscriptionDiagnosisEditor=(id)=>{if(!SUBS.some(s=>String(s.id)===String(id)))return false;openDiagnosisClient(id);return true;};
 window.addEventListener('wgpanel:diagnosis-changed',()=>loadSubs({force:true}));
 window.addEventListener('rp-operation-completed',()=>{if(!modalIsOpen()&&!detailsIsOpen())void loadSubs({force:true});});
+
+// Read-only draft summary; never changes submitted values.
+
+
+/* Nova client directory and addressable client workspace. Uses the same authorized
+   subscription inventory, scoped API wrapper and existing mutation handlers. */
+function novaSubActive(){return document.documentElement.dataset.layout==='nova';}
+function novaSubFind(id){return SUBS.find(s=>String(s.id)===String(id));}
+function novaSubAllowed(permission){return (!window.WGTeamActionAllowed || window.WGTeamActionAllowed(permission,'sub')) && (!window.RESELLER_PERMISSIONS || window.RESELLER_PERMISSIONS.includes(permission));}
+function novaApplyPermissions(root){
+  window.applyResellerPermissions?.(root);
+  if(!novaSubAllowed('manage_inbounds'))root.querySelectorAll('[data-add-inbound],[data-edit-inbound-label],[data-up],[data-down]').forEach(el=>{el.hidden=true;el.disabled=true;el.style.setProperty('display','none','important');});
+}
+function novaArrangeDirectory(){
+  const tools=$('#subx-list-tools'), search=tools?.querySelector('.subx-search-pill')||$('#nova-sub-search-host .subx-search-pill');
+  const filters=tools?.querySelectorAll('.subx-filter-row')||[];
+  const filterHost=$('#nova-sub-filter-host'), scopeHost=$('#nova-sub-scope-host'), searchHost=$('#nova-sub-search-host');
+  if(!tools||!filterHost||!scopeHost||!searchHost)return;
+  if(novaSubActive()){
+    if(search&&search.parentNode!==searchHost)searchHost.append(search);
+    for(const filter of filters)(filter.classList.contains('subx-scope-row')?scopeHost:filterHost).append(filter);
+  }else{
+    if(search&&search.parentNode!==tools)tools.prepend(search);
+    [filterHost,scopeHost].forEach(host=>host.querySelectorAll('.subx-filter-row').forEach(el=>tools.append(el)));
+    tools.querySelectorAll('.nova-sub-filter-count,.nova-life-filter-icon').forEach(el=>el.remove());
+  }
+}
+
+const NOVA_COUNTRY_CODES=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' '));
+function novaCountryCode(l){
+  const code=String(l?.country_code||'').trim().toUpperCase();
+  if(NOVA_COUNTRY_CODES.has(code))return code;
+  const chars=Array.from(String(l?.flag||'')).map(c=>c.codePointAt(0));
+  if(chars.length===2&&chars.every(n=>n>=0x1f1e6&&n<=0x1f1ff)){
+    const cc=chars.map(n=>String.fromCharCode(65+n-0x1f1e6)).join('');if(NOVA_COUNTRY_CODES.has(cc))return cc;
+  }
+  return '';
+}
+function novaCountryName(code){if(!code)return 'No country assigned';try{return new Intl.DisplayNames(['en'],{type:'region'}).of(code)||code;}catch(_){return code;}}
+function novaCountryFlag(code){return code&&NOVA_COUNTRY_CODES.has(code)?`<span class="nova-country-flag flag-${code.toLowerCase()}" aria-hidden="true"></span>`:'<i class="fas fa-location-dot nova-country-unknown" aria-hidden="true"></i>';}
+function novaSubCountries(s){const out=new Map();for(const l of s.locations||[]){const code=novaCountryCode(l);out.set(code,{code,name:novaCountryName(code)});}return [...out.values()];}
+function novaCountryChips(s){const cs=novaSubCountries(s);if(!cs.length)return '<small class="nova-location-empty">No configs</small>';return `<span class="nova-country-chips">${cs.slice(0,3).map(c=>`<span class="nova-country-chip" title="${esc(c.name)}">${novaCountryFlag(c.code)}<span>${esc(c.code||'No country')}</span></span>`).join('')}${cs.length>3?`<small title="${esc(cs.slice(3).map(c=>c.name).join(', '))}">+${cs.length-3}</small>`:''}</span>`;}
+function novaCountryFilters(){
+  const host=$('#nova-country-filter');if(!host||!novaSubActive())return;
+  const counts=new Map();for(const s of SUBS)for(const c of novaSubCountries(s))counts.set(c.code,(counts.get(c.code)||0)+1);
+  const items=[...counts].sort((a,b)=>a[0]?b[0]?novaCountryName(a[0]).localeCompare(novaCountryName(b[0])):-1:1);
+  const markup=`<h3><i class="fas fa-location-dot" aria-hidden="true"></i> Server locations</h3><div class="nova-country-options"><button type="button" data-nova-country="all" aria-pressed="${SUBX_LIST.country==='all'}"><span><i class="fas fa-globe" aria-hidden="true"></i> All countries</span><b>${SUBS.length}</b></button>${items.map(([cc,n])=>`<button type="button" data-nova-country="${esc(cc)}" title="${cc?esc(novaCountryName(cc)): 'No recognized server-country metadata is assigned to this configuration.'}" aria-pressed="${SUBX_LIST.country===cc}"><span>${novaCountryFlag(cc)} ${esc(novaCountryName(cc))}</span><b>${n}</b></button>`).join('')}</div>`;
+  if(host.dataset.markup!==markup){host.innerHTML=markup;host.dataset.markup=markup;}
+}
+
+function novaSubBadge(s){const state=subxSubscriptionState(s);return `<span class="nova-sub-state ${esc(state.cls)}"><i aria-hidden="true"></i>${esc(state.label)}</span>`;}
+function novaSubUsage(s){
+  const capped=Number(s.limit_bytes)>0;
+  const used=fmtBytes(s.used_bytes||0),pct=subxUsagePct(s);
+  return `<div class="nova-sub-data"><strong>${esc(used)}</strong><small>${capped?` / ${esc(fmtBytes(s.limit_bytes))}`:''}</small>${capped?`<div class="nova-sub-meterline"><progress max="100" value="${pct}" aria-label="Data used"></progress><span>${pct}%</span></div>`:'<small class="nova-sub-unlimited"><i class="fas fa-infinity" aria-hidden="true"></i> No data cap</small>'}</div>`;
+}
+function novaSubAvatar(s){return `<span class="nova-sub-avatar" aria-hidden="true">${esc(String(s.name||'?').slice(0,2).toUpperCase())}</span>`;}
+function novaSubscriptionRow(s){
+  const id=esc(s.id),selected=String(s.id)===NOVA_SELECTED;
+  return `<article data-sub="${id}" class="nova-client-row${selected?' is-selected':''}"><button type="button" class="nova-client-select" data-nova-select="${id}" aria-pressed="${selected}" aria-label="Select ${esc(s.name)}">${novaSubAvatar(s)}<span><strong>${esc(s.name||'Client')}</strong><small>#${id} · ${(s.locations||[]).length} config${(s.locations||[]).length===1?'':'s'}</small>${novaProtocolChips(s)}${s.reseller_owner?`<small>Reseller · ${esc(s.reseller_owner.username)}</small>`:''}</span></button><div class="nova-client-access">${novaSubBadge(s)}<small>${esc(subscriptionConnectionPresentation(s).label)}</small></div>${novaSubUsage(s)}<div class="nova-client-countries">${novaCountryChips(s)}</div><div class="nova-client-row-actions"><button type="button" data-nova-open="${id}" title="Open client workspace" aria-label="Open ${esc(s.name)}"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></button>${novaClientMenu(s)}</div></article>`;
+}
+function novaClientMenu(s){
+  const state=subxSubscriptionState(s),enable=!s.enabled||['blocked','disabled'].includes(state.cls);
+  const action=(permission,key,label,icon,extra='')=>novaSubAllowed(permission)?novaSubAction(s,key,label,icon,extra):'';
+  const copy=(kind,label,icon)=>novaSubAllowed('download')?`<button type="button" class="nova-client-action" data-recover-sub-link="${esc(s.id)}" data-link-kind="${kind}"><i class="fas ${icon}" aria-hidden="true"></i><span>${esc(label)}</span></button>`:'';
+  const groups=[['Protection',window.RESELLER_PERMISSIONS?.includes('manage_content_protection')?`<a class="nova-client-action" href="/r/adguard?kind=subscriptions&amp;customer=${esc(s.id)}"><i class="fas fa-shield-halved"></i><span>AdGuard protection</span></a>`:''],['Management',action('edit','edit','Edit client','fa-pen')+action('control_access',enable?'sub-enable':'sub-disable',enable?(window.RESELLER_PERMISSIONS?'Enable client':'Enable & reset'):'Disable access','fa-power-off')],['Configuration & portal',action('manage_inbounds','add-inbound','Add configuration','fa-plus')+(novaSubAllowed('network_options')?action('edit','nova-advanced','Edit advanced settings','fa-sliders'):'')+copy('public','Copy public portal','fa-link')+copy('config','Copy configuration URL','fa-copy')+action('portal_design','template','Portal Studio','fa-palette')],['Activity & maintenance',action('logs','subscription-logs','View activity logs','fa-clock-rotate-left')+novaSubAction(s,'sub-diagnose','Diagnose access','fa-stethoscope')+action('reset_data','reset-data','Reset used data','fa-gauge-high','caution')+action('reset_timer','reset-timer','Reset validity timer','fa-clock','caution')],['Danger zone',action('delete','del','Delete client','fa-trash','danger')]];
+  return `<details class="subscription-menu nova-sub-menu"><summary aria-label="Client actions" title="Client actions"><i class="fas fa-ellipsis" aria-hidden="true"></i></summary><div class="subscription-menu-items nova-sub-menu-items">${groups.filter(([,body])=>body).map(([label,body])=>`<div class="nova-sub-menu-group"><small>${esc(label)}</small>${body}</div>`).join('')}</div></details>`;
+}
+function novaSubFacts(rows){return `<dl class="nova-client-facts">${rows.map(([label,val])=>`<div><dt>${esc(label)}</dt><dd>${esc(val==null||val===''?'—':val)}</dd></div>`).join('')}</dl>`;}
+function novaSubPanel(title,icon,body){return `<section class="nova-client-panel"><h2><i class="fas ${icon}" aria-hidden="true"></i>${esc(title)}</h2>${body}</section>`;}
+function novaSubAction(s,action,label,icon,extra=''){return `<button type="button" class="nova-client-action ${extra}" data-${action}="${esc(s.id)}"><i class="fas ${icon}" aria-hidden="true"></i><span>${esc(label)}</span></button>`;}
+function novaSubAccess(s){const state=subxSubscriptionState(s);return `${novaSubBadge(s)}<p class="nova-client-note">${esc(state.sub||'Access policy status. Connection is shown separately.')}</p>`;}
+function novaSubTime(s){return novaSubFacts([['Timer starts',s.start_on_first_use?'On first use':'When activated'],['Active since',s.first_used_at?subDate(s.first_used_at,s.first_used_at_display):'Not started'],['Expires',s.expires_at?subDate(s.expires_at,s.expires_at_display):'No expiry recorded'],[s.ttl_seconds==null?'Time allowance':'Time remaining',s.ttl_seconds==null?'No active countdown':subxTtlText(s.ttl_seconds)]]);}
+function novaSubInspector(s){
+  const el=$('#nova-sub-inspector');if(!el)return;
+  const key=s?JSON.stringify(s):'empty';if(key===NOVA_INSPECTOR_KEY)return;NOVA_INSPECTOR_KEY=key;
+  if(!s){el.innerHTML='<div class="nova-sub-placeholder"><i class="fas fa-user" aria-hidden="true"></i><strong>Select a client</strong><p>Review access, allowance and configurations.</p></div>';return;}
+  const access=subxSubscriptionState(s), conn=subscriptionConnectionPresentation(s), enable=!s.enabled||['blocked','disabled'].includes(access.cls);
+  const quick=(permission,key,label,icon,extra='')=>novaSubAllowed(permission)?novaSubAction(s,key,label,icon,extra):'';
+  el.innerHTML=`<div class="nova-inspector-head">${novaSubAvatar(s)}<div><strong>${esc(s.name||'Client')}</strong><small>Client #${esc(s.id)} · Subscription</small></div>${novaClientMenu(s)}</div><div class="nova-inspector-content nova-life-inspector"><section class="nova-inspector-status"><div class="nova-life-statusline">${novaSubBadge(s)}<small><i class="fas fa-wifi" aria-hidden="true"></i> ${esc(conn.label)}</small></div><p class="nova-client-note">${esc(access.sub)}</p>${novaCountryChips(s)} ${novaProtocolChips(s)}</section><section class="nova-life-usage"><h3><i class="fas fa-database" aria-hidden="true"></i> Accounted data</h3>${novaSubUsage(s)}</section><div class="nova-life-facttiles"><div><i class="fas fa-layer-group"></i><small>Configurations</small><strong>${(s.locations||[]).length}</strong></div><div><i class="fas fa-location-dot"></i><small>Locations</small><strong>${uniqueLocationCount(s)}</strong></div></div><div class="nova-life-expiry"><i class="fas fa-calendar-days" aria-hidden="true"></i><div><small>Validity</small><strong>${esc(s.expires_at?subDate(s.expires_at,s.expires_at_display):subxTimeHint(s))}</strong></div></div><div class="nova-life-quick"><small>QUICK ACTIONS</small><div class="nova-life-quickgrid">${novaPortalLink(s)}${novaSubAllowed('download')?`<button type="button" class="nova-client-action" data-recover-sub-link="${esc(s.id)}"><i class="fas fa-copy"></i><span>Copy link</span></button>`:''}${quick('edit','edit','Edit','fa-pen')}${quick('edit','nova-advanced','Advanced','fa-sliders') && novaSubAllowed('network_options')?quick('edit','nova-advanced','Advanced','fa-sliders'):''}${quick('control_access',enable?'sub-enable':'sub-disable',enable?'Enable':'Disable','fa-power-off',enable?'':'danger')}${quick('logs','subscription-logs','Activity','fa-clock-rotate-left')}</div></div><div class="nova-inspector-actions">${novaSubAction(s,'nova-open','Open client workspace','fa-arrow-right','primary')}</div></div>`;
+  novaApplyPermissions(el);
+}
+const NOVA_CLIENT_TABS=[['overview','Overview','fa-house'],['configurations','Configurations','fa-layer-group'],['limits','Access & limits','fa-shield-halved'],['advanced','Advanced','fa-sliders'],['portal','Portal','fa-link'],['activity','Activity & diagnostics','fa-clock-rotate-left']];
+let novaNetworkCache=null,novaNetworkPending=null,novaNetworkGeneration=0;
+function novaNetworkKey(s){return String(s.id)+'|'+JSON.stringify((s.locations||[]).map(l=>[l.link_id,l.peer_id,l.iface,l.endpoint,l.dns,l.allowed_ips]));}
+function novaClearNetwork(){novaNetworkGeneration++;novaNetworkCache=null;novaNetworkPending=null;}
+function novaNetworkState(s){return novaNetworkCache?.key===novaNetworkKey(s)?novaNetworkCache:null;}
+function novaNetworkRows(s){const state=novaNetworkState(s);return (s.locations||[]).map(l=>({...l,network:state?.rows?.find(n=>String(n.link_id)===String(l.link_id))||null}));}
+function novaLoadNetwork(s){
+  const inEditor = () => $('#sub-modal.open') && editAttachedConfigs() && String(EDIT_ID) === String(s.id);
+  if (!novaSubActive() || (!inEditor() && !['advanced','configurations'].includes(NOVA_TAB))) return;
+  const key=novaNetworkKey(s);if(novaNetworkCache?.key===key||novaNetworkPending===key)return;
+  novaNetworkPending=key;const generation=++novaNetworkGeneration;
+  fetch(`/api/subscriptions/${encodeURIComponent(s.id)}?network_details=1`,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)})
+    .then(async r=>{const j=await r.json();if(!r.ok||!Array.isArray(j.network_details))throw Error('Network details unavailable');return j.network_details;})
+    .then(rows=>{if(generation===novaNetworkGeneration)novaNetworkCache={key,rows};})
+    .catch(()=>{if(generation===novaNetworkGeneration)novaNetworkCache={key,rows:[],error:true};})
+    .finally(()=>{if(generation!==novaNetworkGeneration)return;novaNetworkPending=null;if(inEditor())refreshAwgSubscriptionFields([]);if(novaSubActive()&&NOVA_CLIENT===String(s.id)&&['advanced','configurations'].includes(NOVA_TAB)){NOVA_WORKSPACE_KEY='';novaRefreshViews();}});
+}
+function novaSubPolicyDecision(s){return s.access?.allowed===true?'Allowed':s.access?.allowed===false?'Blocked':'Not reported';}
+function novaSubScopeLabel(s){return ({mixed:'Local and nodes',node:'Nodes only',local:'Local only'})[subxScopeOf(s)]||'None';}
+function novaSubLimitRow(title,icon,desc,body){return `<section class="nova-limit-row"><div class="nova-limit-label"><i class="fas ${icon}" aria-hidden="true"></i><div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div></div><div class="nova-limit-values">${body}</div></section>`;}
+let novaConfigSearch='', novaConfigClient='', novaConfigScroll=0, novaConfigExpanded=new Set();
+function novaConfigIcon(name) {
+  const paths={
+    qr:'<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h3v3h3v3h-6v-3m6-6v3m-9-3v-3"/>',
+    download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+    edit:'<path d="m15 4 5 5M4 20l5-1 12-12-5-5L4 14z"/>',
+    trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+    sliders:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/>',
+    close:'<path d="m6 6 12 12M18 6 6 18"/>',
+    search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+    arrow:'<path d="m9 6 6 6-6 6"/>',
+    layers:'<path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>'
+  };
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||paths.layers)+'</svg>';
+}
+function novaConfigLabel(item){return item.location_label||item.name||item.iface||'Configuration';}
+function novaConfigHost(item){return item.scope==='node'?(item.node_name||'Node '+item.node_id):'Local server';}
+function novaConfigConnection(item){return item.connected?'Connected':item.runtime_available===false?'Awaiting runtime':'Disconnected';}
+function novaConfigDirectory(s,items,current){
+  const search=items.length>5;
+  return '<aside class="nova-config-directory" aria-label="Configuration directory">'+
+    (search?'<label class="nova-config-search">'+novaConfigIcon('search')+'<input type="search" data-nova-config-search aria-label="Find configuration" placeholder="Find configuration…" value="'+esc(novaConfigSearch)+'"></label>':'')+
+    '<div class="nova-config-directory-list" role="group" aria-label="Select configuration">'+items.map(item=>{
+      const key=configKey(item),label=novaConfigLabel(item),host=novaConfigHost(item),protocol=configProtocol(item);
+      const hay=[label,host,protocol,item.iface,item.name,item.address].join(' ').toLowerCase();
+      return '<button type="button" class="nova-config-choice" data-client-config="'+esc(key)+'" data-config-filter="'+esc(hay)+'" aria-pressed="'+(item===current)+'"><span class="nova-config-choice-symbol">'+novaConfigIcon('layers')+'</span><span class="nova-config-choice-copy"><strong>'+esc(label)+'</strong><small>'+esc(protocol)+' · '+esc(item.iface||'Interface')+'</small><small>'+esc(host)+'</small></span><span class="nova-config-choice-arrow">'+novaConfigIcon('arrow')+'</span></button>';
+    }).join('')+'</div><p class="nova-config-empty" hidden>No matching configurations.</p><small class="nova-config-count" aria-live="polite"></small></aside>';
+}
+function novaFilterConfigs(root){
+  const input=root.querySelector('[data-nova-config-search]'),q=(input?.value||'').trim().toLowerCase();
+  const buttons=[...root.querySelectorAll('[data-config-filter]')];let visible=0;
+  buttons.forEach(b=>{b.hidden=!b.dataset.configFilter.includes(q);if(!b.hidden)visible++;});
+  const empty=root.querySelector('.nova-config-empty');if(empty)empty.hidden=visible!==0;
+  const count=root.querySelector('.nova-config-count');if(count)count.textContent=visible===buttons.length?buttons.length+' configurations':visible+' of '+buttons.length+' configurations';
+}
+function novaAttachedPanel(s, tab) {
+  const items=novaNetworkRows(s);
+  if(novaConfigClient!==String(s.id)){novaConfigClient=String(s.id);novaConfigSearch='';novaConfigScroll=0;novaConfigExpanded.clear();}
+  const current=items.find(item=>configKey(item)===activeClientConfig)||items[0];
+  const canManage=novaSubAllowed('manage_inbounds');
+  const add=tab==='configurations'&&canManage?novaSubAction(s,'add-inbound','Add configuration','fa-plus'):'';
+  const edit=tab==='advanced'&&novaSubAllowed('edit')&&novaSubAllowed('network_options')?novaSubAction(s,'nova-advanced','Edit shared settings','fa-sliders'):'';
+  const header='<header><div><h3>Attached configurations <span class="nova-config-total">'+items.length+'</span></h3><p>Choose a configuration to view its settings and sharing options.</p></div>'+add+edit+'</header>';
+  if(!current)return '<section class="nova-config-sheet nova-config-workbench">'+header+'<p>No configurations are attached to this client.</p></section>';
+  const note=novaNetworkState(s),status=!note?'<p class="nova-config-status" role="status">Loading interface settings…</p>':note.error?'<p class="nova-config-status" role="status">Effective settings unavailable. Refresh to retry.</p>':'';
+  const label=novaConfigLabel(current),connection=novaConfigConnection(current);
+  const management=tab==='configurations'&&canManage?'<div class="nova-config-management"><button type="button" data-edit-inbound-label="'+esc(current.link_id)+'" data-current-label="'+esc(current.location_label)+'">'+novaConfigIcon('edit')+' Edit label</button><button type="button" class="nova-config-danger" data-remove-inbound="'+esc(current.link_id)+'">'+novaConfigIcon('trash')+' Remove</button></div>':'';
+  const protocol=configProtocol(current),fields={...(current.network?.awg_parameters||current.awg_parameters),...(current.network?.awg_client_options||current.awg_client_options)};
+  const parameters=protocol==='AmneziaWG'?'<details class="nova-config-parameters" data-nova-parameter-key="'+esc(configKey(current))+'" '+(novaConfigExpanded.has(configKey(current))?'open':'')+'><summary>'+novaConfigIcon('sliders')+' AmneziaWG parameters <span>'+Object.keys(fields).length+' fields</span></summary>'+(Object.keys(fields).length?novaSubFacts(Object.entries(fields)):'<p>Interface parameters are unavailable.</p>')+'</details>':'';
+  return '<section class="nova-config-sheet nova-config-workbench" data-sub="'+esc(s.id)+'">'+header+'<div class="nova-config-workbench-grid">'+novaConfigDirectory(s,items,current)+
+    '<article class="nova-config-panel nova-config-inspector" data-link="'+esc(current.link_id)+'"><div class="nova-config-inspector-head"><div class="nova-config-inspector-identity"><h3>'+esc(label)+'</h3><p>'+esc(novaConfigHost(current))+' · '+esc(current.iface||'Interface')+'</p><div>'+novaProtocolChips({locations:[current]})+'<span class="nova-config-connection '+(current.connected?'is-connected':'')+'">'+esc(connection)+'</span></div></div>'+configActions(s,current)+'</div><h4>Network settings</h4>'+configFacts(current)+status+parameters+management+'</article></div></section>';
+}
+function novaSubTabBody(s,tab){
+  const locs=s.locations||[],conn=subscriptionConnectionPresentation(s),state=subxSubscriptionState(s),enable=!s.enabled||['blocked','disabled'].includes(state.cls);
+  if (tab === 'configurations' || tab === 'advanced') return novaAttachedPanel(s, tab);
+  if(tab==='limits'){
+    const access=novaSubAllowed('control_access')?`<button type="button" class="nova-access-switch" role="switch" aria-checked="${!!s.enabled}" aria-label="${esc(enable?'Enable client access':'Disable client access')}" data-${enable?'sub-enable':'sub-disable'}="${esc(s.id)}"><span aria-hidden="true"></span></button>`:'';
+    // A blocked-but-admin-enabled client cannot be represented by an off toggle. Keep recovery in menu.
+    const switchMarkup=s.enabled&&enable?'':access;
+    const capped=Number(s.limit_bytes)>0;
+    const validity=s.expires_at?subDate(s.expires_at,s.expires_at_display):s.ttl_seconds==null?'No expiry recorded':subxTtlText(s.ttl_seconds);
+    return `<div class="nova-limit-compact"><section class="nova-limit-card nova-limit-policy"><header><span class="nova-limit-symbol"><i class="fas fa-shield-halved" aria-hidden="true"></i></span><div><h3>Network access</h3><span>${s.enabled?'Access enabled':'Access disabled'} · Policy: ${esc(novaSubPolicyDecision(s))}</span></div>${novaSubBadge(s)}${switchMarkup}</header><p class="nova-client-note">${esc(state.sub||'Access policy status. Connection is shown separately.')}</p></section><div class="nova-limit-compact-grid"><section class="nova-limit-card"><header><span class="nova-limit-symbol"><i class="fas fa-database" aria-hidden="true"></i></span><div><h3>Shared data allowance</h3><span>Across all configurations</span></div></header><dl class="nova-limit-metrics"><div><dt>Used</dt><dd>${esc(fmtBytes(s.used_bytes||0))}</dd></div><div><dt>Allowance</dt><dd>${capped?esc(fmtBytes(s.limit_bytes)):'Unlimited'}</dd></div><div><dt>Remaining</dt><dd>${s.remaining_bytes==null?'No cap':esc(fmtBytes(s.remaining_bytes))}</dd></div></dl>${capped?`<div class="nova-sub-meterline"><progress max="100" value="${subxUsagePct(s)}" aria-label="Data used"></progress><span>${subxUsagePct(s)}%</span></div>`:''}</section><section class="nova-limit-card"><header><span class="nova-limit-symbol"><i class="fas fa-calendar-days" aria-hidden="true"></i></span><div><h3>Validity period</h3><span>${esc(validity)}</span></div></header>${novaSubTime(s)}</section></div></div>`;
+
+  }
+  if(tab==='portal')return `<div class="nova-client-grid nova-portal-compact">${novaSubPanel('Customer portal','fa-link',`<div class="nova-portal-sharing"><div><strong>Public profile</strong><small>${s.public_url?'Ready to share':'Link will be restored when requested'}</small></div><div class="nova-life-portal-actions">${novaPortalLink(s)}${novaSubAllowed('download')?`<button type="button" class="nova-client-action" data-recover-sub-link="${esc(s.id)}"><i class="fas fa-copy"></i><span>Copy portal link</span></button>`:''}</div></div><div class="nova-portal-sharing"><div><strong>Configuration URL</strong><small>${s.config_url?'Ready to share':'Link will be restored when requested'}</small></div>${novaSubAllowed('download')?`<button type="button" class="nova-client-action" data-recover-sub-link="${esc(s.id)}" data-link-kind="config"><i class="fas fa-file-code"></i><span>Copy configuration URL</span></button>`:''}</div><p class="nova-client-note">Share these private links only with the intended client.</p>`)}${novaSubPanel('Portal appearance','fa-wand-magic-sparkles','<p class="nova-client-note">Customize the customer page and preview it on desktop or mobile.</p>'+(novaSubAllowed('portal_design')?novaSubAction(s,'template','Open Portal Studio','fa-palette'):''))}</div>`;
+  if(tab==='activity')return `<div class="nova-client-grid">${novaSubPanel('Activity history','fa-clock-rotate-left','<p class="nova-client-note">Recorded events across the attached configurations.</p><div id="nova-inline-activity" aria-live="polite">'+(novaSubAllowed('logs')?'Loading recent events…':'Activity log permission required.')+'</div>')}${novaSubPanel('Connection diagnostics','fa-stethoscope',novaSubFacts([['Connection',conn.label],['Details',conn.detail],['Attached configurations',locs.length]])+'<p class="nova-client-note">Use Diagnose access in the client actions menu to run the existing diagnostic tools.</p>')}</div>`;
+  const validity=s.expires_at?subDate(s.expires_at,s.expires_at_display):s.ttl_seconds==null?'No expiry limit':subxTtlText(s.ttl_seconds);
+  return `<section class="nova-overview-primary"><header><div><h2>Subscription overview</h2></div>${novaSubBadge(s)}</header><div class="nova-overview-key"><div><small><i class="fas fa-database"></i> Accounted usage</small>${novaSubUsage(s)}</div><div><small><i class="fas fa-wifi"></i> Connection</small><strong>${esc(conn.label)}</strong><span>${esc(conn.detail||'')}</span></div><div><small><i class="fas fa-calendar-days"></i> Validity</small><strong>${esc(validity)}</strong><span>${esc(subscriptionTimePresentation(s).hint===validity?'':subscriptionTimePresentation(s).hint||'')}</span></div></div><footer><span><i class="fas fa-shield-halved"></i> Policy: ${esc(novaSubPolicyDecision(s))}</span><span>${esc(state.sub||'')}</span></footer></section>${novaLifecycle(s)}<div class="nova-overview-pair">${novaSubPanel('Assigned configurations','fa-layer-group',`<div class="nova-config-summary-line"><strong>${locs.length} configuration${locs.length===1?'':'s'}</strong><span>${uniqueLocationCount(s)} server location${uniqueLocationCount(s)===1?'':'s'}</span></div><div class="nova-overview-config-list nova-overview-config-preview">${locs.slice(0,4).map(l=>`<button type="button" data-nova-config-open="${esc(configKey(l))}" class="nova-overview-config-row">${novaCountryFlag(novaCountryCode(l))}<span><b>${esc(novaConfigLabel(l))}</b><small>${esc(novaConfigHost(l))} · ${esc(l.iface||'Interface')} · ${esc(configProtocol(l))}</small></span>${novaConfigIcon('arrow')}</button>`).join('')||'<p class="nova-client-note">No attached configurations.</p>'}${locs.length>4?`<small class="nova-config-more">+${locs.length-4} more configurations</small>`:''}</div><button type="button" class="nova-client-action" data-nova-tab="configurations"><i class="fas fa-arrow-right"></i> View configurations</button>`)}${novaSubPanel('Client information','fa-id-card',novaSubFacts([['Name',s.name],['Client ID',`#${s.id}`],['Note',s.note],['Phone',s.phone_number],['Telegram',s.telegram_id],['Created',s.created_at?subDate(s.created_at,s.created_at_display):'Not reported']]))}</div>`;
+}
+let novaActivityCache=null,novaActivityPending=null,novaActivityGeneration=0;
+function novaClearActivity(){novaActivityGeneration++;novaActivityCache=null;novaActivityPending=null;}
+function novaInlineActivity(s){
+  if(NOVA_TAB!=='activity'||!novaSubAllowed('logs'))return;
+  const target=$('#nova-inline-activity');if(!target)return;
+  const key=String(s.id)+'|'+(s.locations||[]).map(l=>l.peer_id).join(',');
+  if(novaActivityCache?.key===key){target.innerHTML=novaActivityCache.error?'<p class="nova-client-note">Activity unavailable. Refresh to retry.</p>':renderSubscriptionLogRows(novaActivityCache.rows);return;}
+  if(novaActivityPending===key)return;
+  const generation=++novaActivityGeneration;novaActivityPending=key;
+  Promise.all((s.locations||[]).filter(l=>l.peer_id).map(async l=>{const r=await fetch(`/api/peer/${encodeURIComponent(l.peer_id)}/logs`,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});const j=await r.json();if(!r.ok)throw Error('Activity unavailable');return (j.logs||[]).map(row=>({...row,source_name:subscriptionLogSourceName(l),peer_id:l.peer_id}));}))
+  .then(rows=>{if(generation===novaActivityGeneration)novaActivityCache={key,rows:compactSubscriptionLogs(rows.flat()).slice(0,8)};})
+  .catch(()=>{if(generation===novaActivityGeneration)novaActivityCache={key,error:true};})
+  .finally(()=>{if(generation!==novaActivityGeneration)return;novaActivityPending=null;if(novaSubActive()&&NOVA_CLIENT===String(s.id)&&NOVA_TAB==='activity')novaInlineActivity(s);});
+}
+function novaRefreshViews(){
+  const page=$('.subx-page'),el=$('#nova-client-workspace');if(!page||!el)return;
+  if(!novaSubActive()){page.classList.remove('nova-client-open');el.hidden=true;el.replaceChildren();NOVA_WORKSPACE_KEY='';NOVA_INSPECTOR_KEY='';return;}
+  novaSubInspector(novaSubFind(NOVA_SELECTED));
+  const s=NOVA_CLIENT==null?null:novaSubFind(NOVA_CLIENT);
+  if(!s){page.classList.remove('nova-client-open');el.hidden=true;el.replaceChildren();NOVA_WORKSPACE_KEY='';return;}
+  page.classList.add('nova-client-open');el.hidden=false;
+  const key=NOVA_TAB+'|'+JSON.stringify(s);
+  if(key===NOVA_WORKSPACE_KEY)return;
+  const focus=el.contains(document.activeElement)?document.activeElement:null;
+  const focusAttrs=focus?[...focus.attributes].filter(a=>a.name.startsWith('data-')).map(a=>[a.name,a.value]):[];
+  const tabInfo=NOVA_CLIENT_TABS.find(([id])=>id===NOVA_TAB)||NOVA_CLIENT_TABS[0];
+  const tabDesc={overview:'Access, usage and assigned configurations',configurations:'Manage attached local and remote configurations',limits:'Shared access policy, data allowance and validity',advanced:'Effective network configuration for each attachment',portal:'Customer portal and configuration sharing',activity:'Recorded events and connection diagnostics'};
+  const oldList=el.querySelector('.nova-config-directory-list');
+  if(oldList&&novaConfigClient===String(s.id))novaConfigScroll=oldList.scrollTop;
+  el.innerHTML=`<div class="nova-client-shell"><aside class="nova-client-rail"><button type="button" class="nova-client-back" data-nova-back><i class="fas fa-arrow-left" aria-hidden="true"></i> All clients</button><div class="nova-client-identity">${novaSubAvatar(s)}<div><h1>${esc(s.name||'Client')}</h1><p>Client #${esc(s.id)}</p></div></div><div class="nova-client-rail-state">${novaSubBadge(s)}${novaCountryChips(s)}</div><nav class="nova-client-tabs" aria-label="Client sections">${NOVA_CLIENT_TABS.map(([id,label,icon])=>`<button type="button" data-nova-tab="${id}" aria-current="${NOVA_TAB===id?'page':'false'}"><i class="fas ${icon}" aria-hidden="true"></i>${esc(label)}<i class="fas fa-chevron-right nova-tab-arrow" aria-hidden="true"></i></button>`).join('')}</nav><div class="nova-client-rail-caption"><i class="fas fa-layer-group"></i> ${(s.locations||[]).length} config${(s.locations||[]).length===1?'':'s'} · ${uniqueLocationCount(s)} location${uniqueLocationCount(s)===1?'':'s'}</div></aside><div class="nova-client-main"><header class="nova-client-pagehead"><div><span class="nova-client-path">Subscriptions <i class="fas fa-chevron-right" aria-hidden="true"></i> ${esc(s.name||'Client')}</span><h2>${esc(tabInfo[1])}</h2><p>${esc(tabDesc[NOVA_TAB]||'')}</p></div><div class="nova-client-actions">${novaSubAction(s,'nova-refresh','Refresh','fa-rotate')}${novaClientMenu(s)}</div></header><div class="nova-client-content" data-client-tab="${esc(NOVA_TAB)}">${novaSubTabBody(s,NOVA_TAB)}</div></div></div>`;
+  NOVA_WORKSPACE_KEY=key;
+  novaApplyPermissions(el);
+  const directory=el.querySelector('.nova-config-directory');
+  if(directory){novaFilterConfigs(directory);directory.querySelector('.nova-config-directory-list').scrollTop=novaConfigScroll;}
+  if(focus?.matches('[data-nova-config-search]')){const input=el.querySelector('[data-nova-config-search]');input?.focus({preventScroll:true});}
+  novaLoadNetwork(s);novaInlineActivity(s);
+  const nav=el.querySelector('.nova-client-tabs'),activeTab=nav?.querySelector('[aria-current=page]');if(nav&&activeTab&&nav.scrollWidth>nav.clientWidth){nav.scrollLeft=Math.max(0,activeTab.getBoundingClientRect().left-nav.getBoundingClientRect().left+nav.scrollLeft-12);}
+  el.querySelector('[data-nova-refresh]')?.setAttribute('aria-label','Refresh client');
+  if(focusAttrs.length){const match=[...el.querySelectorAll('button')].find(b=>focusAttrs.every(([name,value])=>b.getAttribute(name)===value));match?.focus({preventScroll:true});}
+}
+function novaReadLocation(){
+  if(!novaSubActive()||!NOVA_HAVE_DATA)return;
+  const q=new URLSearchParams(location.search), id=q.get('nova_client'),tab=q.get('nova_tab');
+  NOVA_CLIENT=id&&novaSubFind(id)?String(id):null;
+  NOVA_TAB=NOVA_CLIENT_TABS.some(x=>x[0]===tab)?tab:'overview';
+  if(id&&!NOVA_CLIENT){const url=new URL(location.href);url.searchParams.delete('nova_client');url.searchParams.delete('nova_tab');history.replaceState(history.state,'',url);}
+}
+function novaSetLocation(id,tab='overview'){
+  const url=new URL(location.href);
+  if(id){url.searchParams.set('nova_client',String(id));url.searchParams.set('nova_tab',tab);}else{url.searchParams.delete('nova_client');url.searchParams.delete('nova_tab');}
+  if(url.href!==location.href)history.pushState(history.state,'',url);
+}
+function novaOpenClient(id,tab='overview'){
+  if(!novaSubFind(id))return;if(NOVA_CLIENT!==String(id)){activeClientConfig='';novaClearNetwork();novaClearActivity();}$$('.subscription-menu[open]').forEach(menu=>menu.open=false);NOVA_CLIENT=String(id);NOVA_SELECTED=String(id);NOVA_TAB=tab;NOVA_WORKSPACE_KEY='';novaSetLocation(id,tab);novaRefreshViews();
+  const page=$('#nova-client-workspace');page?.scrollIntoView({block:'start'});page?.querySelector('.nova-client-back')?.focus({preventScroll:true});
+}
+function novaBack(){novaClearNetwork();novaClearActivity();NOVA_CLIENT=null;NOVA_TAB='overview';NOVA_WORKSPACE_KEY='';novaSetLocation(null);renderSubscriptions();$('#subs-list [aria-pressed=true]')?.focus({preventScroll:true});}
+window.addEventListener('popstate',()=>{if(novaSubActive()){novaReadLocation();renderSubscriptions();}});
+$('#nova-sub-sort')?.addEventListener('change',e=>{NOVA_SORT=e.target.value;SUBX_LIST.page=1;renderSubscriptions();});
+document.addEventListener('click',e=>{
+  if(!novaSubActive())return;
+  const direct=e.target.closest('[data-nova-config-open]');
+  if(direct&&NOVA_CLIENT){activeClientConfig=direct.dataset.novaConfigOpen;NOVA_TAB='configurations';novaConfigSearch='';novaSetLocation(NOVA_CLIENT,NOVA_TAB);NOVA_WORKSPACE_KEY='';novaRefreshViews();return;}
+  const choice = e.target.closest('[data-client-config]');
+  if (choice && NOVA_CLIENT) {
+    activeClientConfig = choice.dataset.clientConfig;
+    NOVA_WORKSPACE_KEY = '';
+    novaRefreshViews();
+    $('#nova-client-workspace [data-client-config][aria-pressed=true]')?.focus({preventScroll:true});
+    return;
+  }
+  const btn=e.target.closest('[data-nova-select],[data-nova-open],[data-nova-back],[data-nova-tab],[data-nova-advanced],[data-nova-refresh]');if(!btn||btn.disabled||btn.hidden)return;
+  if(btn.hasAttribute('data-nova-select')){NOVA_SELECTED=btn.dataset.novaSelect;if(!$('#nova-sub-inspector')?.getClientRects().length)novaOpenClient(NOVA_SELECTED);else{ $$('#subs-list [data-nova-select]').forEach(b=>{const sel=b.dataset.novaSelect===NOVA_SELECTED;b.setAttribute('aria-pressed',String(sel));b.closest('.nova-client-row')?.classList.toggle('is-selected',sel);});novaRefreshViews();}}
+  else if(btn.hasAttribute('data-nova-open'))novaOpenClient(btn.dataset.novaOpen);
+  else if(btn.hasAttribute('data-nova-back'))novaBack();
+  else if(btn.hasAttribute('data-nova-tab')&&NOVA_CLIENT){NOVA_TAB=btn.dataset.novaTab; novaSetLocation(NOVA_CLIENT,NOVA_TAB);novaRefreshViews();}
+  else if(btn.hasAttribute('data-nova-advanced')&&novaSubAllowed('edit')&&novaSubAllowed('network_options'))void openEdit(btn.dataset.novaAdvanced,{advanced:true});
+  else if(btn.hasAttribute('data-nova-refresh'))void loadSubs({force:true});
+});
+
+document.addEventListener('click',e=>{const btn=e.target.closest('[data-nova-country]');if(!novaSubActive()||!btn)return;SUBX_LIST.country=btn.dataset.novaCountry;SUBX_LIST.page=1;renderSubscriptions();[...document.querySelectorAll('[data-nova-country]')].find(b=>b.dataset.novaCountry===SUBX_LIST.country)?.focus({preventScroll:true});});
+
+document.addEventListener('click',e=>{const menu=e.target.closest('.nova-sub-menu');if(menu&&e.target.closest('.nova-sub-menu-items button'))menu.open=false;});
+
+/* Nova editor navigation: original inputs, form, submit handlers and authorization stay intact. */
+(() => {
+  const root=document.documentElement, modal=document.getElementById('sub-modal'), studio=document.getElementById('sub-settings-modal');
+  const isNova=()=>root.dataset.layout==='nova';
+  const nav=modal?.querySelector('.nova-sub-editor-nav');
+  const buttons=Array.from(nav?.querySelectorAll('[data-nova-sub-jump]')||[]);
+  const target = button => button.dataset.novaSubJump === 'nova-sub-configs' && editAttachedConfigs()
+    ? document.getElementById('nova-config-view') : document.getElementById(button.dataset.novaSubJump);
+  if (isNova()) $('#sub-inbound-section').append($('#new-defaults'));
+  const visible=el=>!!el && !el.closest('[hidden]') && el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden';
+  function sync(prefer){
+    if(!isNova() || !modal?.classList.contains('open'))return;
+    buttons.forEach(b=>{b.hidden=!visible(target(b));});
+    const active=prefer && !prefer.hidden ? prefer : buttons.find(b=>!b.hidden && b.getAttribute('aria-current')==='true') || buttons.find(b=>!b.hidden);
+    buttons.forEach(b=>{if(b===active)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
+  }
+  buttons.forEach(b=>b.addEventListener('click',()=>{
+    if(!isNova() || !visible(target(b)))return;
+    const t=target(b);
+    if (b.dataset.novaSubJump === 'nova-sub-configs') $('#new-defaults').open = false;
+    if (t.tagName === 'DETAILS') t.open = true;
+    sync(b);const scroller=modal.querySelector('.subx-modal-body');
+    const inset=matchMedia('(max-width:760px)').matches&&getComputedStyle(nav).position==='sticky'?nav.offsetHeight+10:12;
+    scroller.scrollTo({top:Math.max(0,t.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-inset),behavior:'instant'});
+  }));
+  if(modal){
+    const obs=new MutationObserver(()=>requestAnimationFrame(()=>sync()));
+    [modal,modal.querySelector('#sub-inbound-section'),modal.querySelector('#new-defaults'),root].filter(Boolean).forEach(el=>obs.observe(el,{attributes:true,attributeFilter:['class','hidden','style','data-layout','data-inbound-mode','aria-hidden']}));
+  }
+  const viewBtns=Array.from(studio?.querySelectorAll('[data-nova-studio-view]')||[]);
+  function view(v){if(!studio)return;studio.dataset.novaView=v;viewBtns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.novaStudioView===v)));}
+  viewBtns.forEach(b=>b.addEventListener('click',()=>{if(isNova())view(b.dataset.novaStudioView);}));
+  if(studio){
+    view('edit');
+    new MutationObserver(()=>{if(studio.classList.contains('open'))view('edit');}).observe(studio,{attributes:true,attributeFilter:['aria-hidden']});
+    studio.querySelector('.studio8-nav')?.addEventListener('click',e=>{const b=e.target.closest('[data-studio8-tab]');const label=studio.querySelector('#nova-studio-section-name');if(b&&label)label.textContent=b.querySelector('b')?.textContent||b.dataset.studio8Tab;});
+  }
+})();
+
+
+/* Nova lifecycle presentation: no new mutation endpoints or policy changes. */
+function novaExpirySort(s){if(s.expires_at){const n=Date.parse(s.expires_at);if(Number.isFinite(n))return n;}return Number.MAX_SAFE_INTEGER;}
+function novaProtocolGroup(s){const list=s.locations||[];if(!list.length)return 'none';const types=new Set(list.map(configProtocol));if(types.has('Configuration'))return 'unknown';return types.size>1?'mixed':types.has('AmneziaWG')?'awg':'wg';}
+function novaProtocolChips(s){const g=novaProtocolGroup(s);const labels={wg:'WG',awg:'AWG',mixed:'WG + AWG',unknown:'Unidentified protocol'};return labels[g]?`<span class="nova-life-protocol ${g}"><i class="fas ${g==='awg'?'fa-shield-halved':g==='mixed'?'fa-layer-group':'fa-network-wired'}" aria-hidden="true"></i> ${labels[g]}</span>`:'';}
+function novaPortalLink(s){if(!s.public_url||!novaSubAllowed('download'))return '';try{const u=new URL(s.public_url,location.href);if(!['http:','https:'].includes(u.protocol))return '';return `<a class="nova-client-action" href="${esc(u.href)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i><span>Portal</span></a>`;}catch(_){return '';}}
+function novaMetricArt(tone){const paths={violet:'<circle cx="11" cy="9" r="3"/><circle cx="23" cy="9" r="3"/><circle cx="17" cy="15" r="3"/><path d="M5 19v-2a6 6 0 0 1 9-5m15 7v-2a6 6 0 0 0-9-5M10 28v-2a7 7 0 0 1 14 0v2"/>',teal:'<path d="M17 3 28 8v9c0 6-7 11-11 13C13 28 6 23 6 17V8zM11 16l4 4 8-9"/>',red:'<path d="M17 3 28 8v9c0 6-7 11-11 13C13 28 6 23 6 17V8z"/><circle cx="17" cy="16" r="6"/><path d="m13 12 8 8"/>',amber:'<rect x="5" y="7" width="24" height="23" rx="4"/><path d="M5 14h24M11 4v6M23 4v6M17 18v6l4 2"/>',blue:'<ellipse cx="17" cy="7" rx="12" ry="4"/><path d="M5 7v20c0 5 24 5 24 0V7M5 13c0 5 24 5 24 0M5 20c0 5 24 5 24 0"/>'};const accents={violet:'<circle class="nco-beacon" cx="11" cy="9" r="1.6" fill="currentColor"/><circle class="nco-beacon" cx="23" cy="9" r="1.6" fill="currentColor" style="--nco-delay:-1s"/>',teal:'<path class="nco-scan" pathLength="100" stroke-dasharray="22 78" d="M17 3 28 8v9c0 6-7 11-11 13C13 28 6 23 6 17V8z" stroke-width="2.2"/>',red:'<circle cx="17" cy="16" r="8.5" class="nco-orbit" pathLength="100" stroke-dasharray="18 82"/>',amber:'<circle cx="17" cy="20" r="7" class="nco-orbit" pathLength="100" stroke-dasharray="18 82"/>',blue:'<path class="nco-scan" pathLength="100" stroke-dasharray="23 77" d="M5 13c0 5 24 5 24 0M5 20c0 5 24 5 24 0" stroke-width="2.1"/>'};return `<svg class="nco-summary-art" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[tone]||paths.violet}${accents[tone]||''}</svg>`;}
+function novaLifeInsights(){
+  const page=$('.subx-page'),host=$('#nova-life-metrics'),protocols=$('#nova-life-protocols');if(!host||!page)return;
+  page.dataset.novaDirectoryView=NOVA_VIEW;page.classList.toggle('nova-filters-closed',!NOVA_FILTERS_OPEN);
+  $('#nova-life-filter-toggle')?.setAttribute('aria-expanded',String(NOVA_FILTERS_OPEN));
+  $$('[data-nova-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.novaView===NOVA_VIEW)));
+  const count=k=>NOVA_HAVE_DATA?String(SUBS.filter(s=>subxStatusMatch(s,k)).length):'—';
+  const metrics=[['all','Total clients',count('all'),'fa-users','violet','Visible owner scope'],['ready','Ready',count('ready'),'fa-shield-halved','teal','Access enabled'],['blocked','Blocked',count('blocked'),'fa-shield-halved','red','Access restricted'],['expiring','Expiring soon',count('expiring'),'fa-calendar-days','amber','Within 3 days'],['','Accounted data',NOVA_HAVE_DATA?fmtBytes(SUBS.reduce((a,s)=>a+Math.max(0,Number(s.used_bytes)||0),0)):'—','fa-database','blue','Across visible clients']];
+  const markup=metrics.map(([k,label,value,ico,tone,sub])=>{const tag=k?'button':'div';return `<${tag} class="nova-life-metric ${tone}" ${k?`type="button" data-nova-metric="${k}" aria-pressed="${SUBX_LIST.status===k}"`:''}><div><small>${label}</small><strong>${esc(value)}</strong><span>${sub}</span></div><span class="nova-life-metric-icon">${novaMetricArt(tone)}</span></${tag}>`;}).join('');
+  if(host.dataset.markup!==markup){host.innerHTML=markup;host.dataset.markup=markup;}
+  const opts=[['all','All protocols','fa-layer-group'],['wg','WireGuard','fa-network-wired'],['awg','AmneziaWG','fa-shield-halved'],['mixed','Mixed','fa-code-branch'],['unknown','Unidentified protocol','fa-circle-question']].filter(([k])=>k!=='unknown'||(NOVA_HAVE_DATA&&SUBS.some(s=>novaProtocolGroup(s)==='unknown')));
+  const pm='<h3><i class="fas fa-network-wired" aria-hidden="true"></i> Protocols</h3><div class="nova-life-protocol-options">'+opts.map(([k,label,ico])=>`<button type="button" data-nova-protocol="${k}" ${k==='unknown'?'title="One or more configurations have missing or unrecognized protocol metadata."':''} aria-pressed="${SUBX_LIST.protocol===k}"><span><i class="fas ${ico}" aria-hidden="true"></i>${label}</span><b>${NOVA_HAVE_DATA?SUBS.filter(s=>k==='all'||novaProtocolGroup(s)===k).length:'—'}</b></button>`).join('')+'</div>';
+  if(protocols.dataset.markup!==pm){protocols.innerHTML=pm;protocols.dataset.markup=pm;}
+  const icons={all:'fa-layer-group',ready:'fa-shield-halved',blocked:'fa-ban','low-data':'fa-battery-quarter',expiring:'fa-calendar-days',empty:'fa-file-circle-xmark',disabled:'fa-power-off'};
+  $$('#nova-sub-filter-host [data-sub-filter]').forEach(b=>{if(!b.querySelector('.nova-life-filter-icon')){const i=document.createElement('i');i.className='fas '+icons[b.dataset.subFilter]+' nova-life-filter-icon';i.setAttribute('aria-hidden','true');b.prepend(i);}});
+  if(!NOVA_HAVE_DATA)$$('#nova-sub-filter-host .nova-sub-filter-count').forEach(el=>el.textContent='—');
+}
+function novaLifeReset(){Object.assign(SUBX_LIST,{q:'',status:'all',scope:'all',country:'all',protocol:'all',page:1});const q=$('#subx-list-search');if(q)q.value='';$$('[data-sub-filter]').forEach(b=>b.classList.toggle('active',b.dataset.subFilter==='all'));$$('[data-sub-scope]').forEach(b=>b.classList.toggle('active',b.dataset.subScope==='all'));renderSubscriptions();}
+function novaInitialState(){return NOVA_INITIAL_ERROR?'<div class="nova-life-empty"><i class="fas fa-triangle-exclamation"></i><strong>Subscriptions unavailable</strong><p>Automatic retry is active.</p><button type="button" data-nova-retry>Retry now</button></div>':`<div class="nova-life-loading" role="status"><svg viewBox="0 0 300 112" aria-hidden="true"><g class="nova-life-flow" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M65 25H90L125 56H175L210 25H235 M65 87H90L125 56 M175 56L210 87H235" stroke-dasharray="5 5"/></g><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="12" y="10" width="53" height="30" rx="6"/><rect x="12" y="72" width="53" height="30" rx="6"/><rect x="235" y="10" width="53" height="30" rx="6"/><rect x="235" y="72" width="53" height="30" rx="6"/><path d="M22 20h30m-30 9h20M22 82h30m-30 9h20M245 20h30m-30 9h20M245 82h30m-30 9h20"/><circle class="nova-life-pulse" cx="150" cy="56" r="37"/><circle cx="150" cy="56" r="25" fill="var(--ops-surface)"/><path d="M133 48l17-9 17 9-17 9z M133 57l17 9 17-9M133 66l17 9 17-9"/></g></svg><strong>Synchronizing subscriptions</strong><p>Retrieving client access and configuration status</p></div>`;}
+function novaLifecycle(s){const date=(v,d)=>v?subDate(v,d):'Not recorded';const state=subxSubscriptionState(s);const stages=[['Created',date(s.created_at,s.created_at_display),!!s.created_at,'fa-circle-plus'],['Access',state.label,state.cls==='online','fa-shield-halved'],['First use',date(s.first_used_at,s.first_used_at_display),!!s.first_used_at,'fa-wifi'],['Validity',s.expires_at?date(s.expires_at,s.expires_at_display):subxTimeHint(s),false,'fa-calendar-days']];return `<section class="nova-life-timeline"><header><i class="fas fa-code-branch" aria-hidden="true"></i><strong>Access lifecycle</strong><small>Recorded state and milestones</small></header><div>${stages.map(([label,val,done,ico])=>`<article class="${done?'recorded':''}"><i class="fas ${ico}" aria-hidden="true"></i><b>${label}</b><small>${esc(val)}</small></article>`).join('')}</div></section>`;}
+function novaStudioSnapshot(){try{return JSON.stringify(window.SubscriptionStudio?.collect?.()||collectSettingsForm());}catch(_){return '';}}
+async function requestStudioClose(){if(!novaSubActive()){closeSettings();return;}if(NOVA_STUDIO_CLOSING||$('#settings-save')?.disabled)return;NOVA_STUDIO_CLOSING=true;try{if(NOVA_STUDIO_BASELINE&&novaStudioSnapshot()!==NOVA_STUDIO_BASELINE){const yes=await subConfirm({title:'Discard unsaved portal design?',body:'Your unsaved design changes will be lost.',yesText:'Discard changes',noText:'Keep editing',danger:true});if(!yes)return;}closeSettings();}finally{NOVA_STUDIO_CLOSING=false;}}
+document.addEventListener('click',e=>{if(!novaSubActive())return;const b=e.target.closest('[data-nova-metric],[data-nova-protocol],[data-nova-view],[data-nova-clear],[data-nova-retry],#nova-life-filter-toggle,#nova-life-reset,[data-nova-qr]');if(!b)return;
+ if(b.hasAttribute('data-nova-metric')){$$('[data-sub-filter]').find(x=>x.dataset.subFilter===b.dataset.novaMetric)?.click();$(`[data-nova-metric="${b.dataset.novaMetric}"]`)?.focus({preventScroll:true});}
+ else if(b.hasAttribute('data-nova-protocol')){SUBX_LIST.protocol=b.dataset.novaProtocol;SUBX_LIST.page=1;renderSubscriptions();$(`[data-nova-protocol="${SUBX_LIST.protocol}"]`)?.focus({preventScroll:true});}
+ else if(b.hasAttribute('data-nova-view')){NOVA_VIEW=b.dataset.novaView==='cards'?'cards':'table';try{localStorage.setItem('nova-sub-directory-view',NOVA_VIEW);}catch(_){}renderSubscriptions();}
+ else if(b.id==='nova-life-filter-toggle'){NOVA_FILTERS_OPEN=!NOVA_FILTERS_OPEN;novaLifeInsights();}
+ else if(b.hasAttribute('data-nova-retry'))void loadSubs({force:true});
+ else if(b.hasAttribute('data-nova-qr')){if(novaSubAllowed('download'))novaOpenConfigurationQr(b);}
+ else novaLifeReset();
+});
+document.addEventListener('input',e=>{if(novaSubActive()&&e.target.matches('[data-nova-config-search]')){novaConfigSearch=e.target.value;novaFilterConfigs(e.target.closest('.nova-config-directory'));}},true);
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-nova-parameter-key]')){const key=e.target.dataset.novaParameterKey;if(e.target.open)novaConfigExpanded.add(key);else novaConfigExpanded.delete(key);}},true);
+function novaOpenConfigurationQr(trigger) {
+  if(document.querySelector('dialog.nova-life-qr[open]'))return;
+  const d=document.createElement('dialog');d.className='nova-life-qr';d.setAttribute('aria-labelledby','nova-qr-title');
+  d.innerHTML='<header><div><h3 id="nova-qr-title">Configuration QR code</h3><p class="nova-qr-context"></p></div><button type="button" class="nova-qr-dismiss" aria-label="Close QR code">'+novaConfigIcon('close')+'</button></header><div class="nova-qr-frame"><p role="status">Loading QR code…</p></div><p class="nova-qr-note">Contains private configuration information. Share only with the intended client.</p>';
+  d.querySelector('.nova-qr-context').textContent=[trigger.dataset.novaQrLabel,trigger.dataset.novaQrContext].filter(Boolean).join(' · ');
+  const frame=d.querySelector('.nova-qr-frame'),img=document.createElement('img');img.alt='VPN configuration QR code';
+  img.onload=()=>frame.replaceChildren(img);
+  img.onerror=()=>{frame.textContent='QR code unavailable. Try downloading the configuration instead.';frame.setAttribute('role','status');};
+  d.querySelector('button').onclick=()=>d.close();
+  d.addEventListener('click',ev=>{if(ev.target===d){const r=d.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)d.close();}});
+  d.addEventListener('close',()=>{img.onload=null;img.onerror=null;img.removeAttribute('src');d.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});else document.querySelector('#nova-client-workspace [data-nova-qr]')?.focus({preventScroll:true});},{once:true});
+  document.body.append(d);d.showModal();img.src=trigger.dataset.novaQr;
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&novaSubActive()&&$('#sub-settings-modal.open')&&!NOVA_STUDIO_CLOSING&&!document.querySelector('dialog[open],.subx-confirm-overlay.show')){e.preventDefault();void requestStudioClose();}});
+
+
+(() => {
+ const root=document.documentElement;
+ let active=null;
+ function close(){if(!active)return;const {menu,items}=active;active=null;try{if(items.matches(':popover-open'))items.hidePopover()}catch(_){}items.removeAttribute('popover');items.removeAttribute('data-wg-floated');if(menu.open)menu.open=false;}
+ function place(){if(!active)return;const {menu,items}=active;if(!menu.isConnected||!menu.open||root.dataset.layout!=='nova'){close();return;}const trigger=menu.querySelector('summary');if(!trigger)return;const r=trigger.getBoundingClientRect(),v=window.visualViewport,w=v?.width||innerWidth,h=v?.height||innerHeight,ox=v?.offsetLeft||0,oy=v?.offsetTop||0; if(r.bottom<oy||r.top>oy+h){close();return;}items.style.setProperty('--wg-menu-height',Math.max(80,h-16)+'px');const width=items.offsetWidth,height=items.offsetHeight;const below=oy+h-r.bottom-12,above=r.top-oy-12;const up=height>below&&above>below;const y=up?r.top-height-6:r.bottom+6;items.style.setProperty('--wg-menu-x',Math.max(ox+8,Math.min(ox+w-width-8,r.right-width))+'px');items.style.setProperty('--wg-menu-y',Math.max(oy+8,Math.min(oy+h-height-8,y))+'px');}
+ document.addEventListener('toggle',e=>{const menu=e.target;if(!(menu instanceof HTMLDetailsElement)||!menu.matches('.nova-sub-menu'))return;if(!menu.open){if(active?.menu===menu)close();return;}if(root.dataset.layout!=='nova')return;if(active?.menu===menu)return;close();const items=menu.querySelector('.nova-sub-menu-items');if(!items)return;active={menu,items};items.setAttribute('data-wg-floated','');if(typeof items.showPopover==='function'){items.setAttribute('popover','manual');try{items.showPopover()}catch(_){items.removeAttribute('popover')}}place();},true);
+ window.addEventListener('resize',place);document.addEventListener('scroll',place,true);window.visualViewport?.addEventListener('resize',place);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){const trigger=active.menu.querySelector('summary');close();trigger?.focus({preventScroll:true})}});
+ const modal=document.getElementById('sub-settings-modal');if(modal){const resetOuter=()=>{if(!modal.classList.contains('open'))return;modal.scrollTop=0;modal.scrollLeft=0;const card=modal.querySelector('.studio8-modal');if(card){card.scrollTop=0;card.scrollLeft=0}};modal.addEventListener('scroll',e=>{if(e.target===modal||e.target===modal.querySelector('.studio8-modal'))resetOuter()},true);modal.addEventListener('change',()=>{resetOuter();requestAnimationFrame(resetOuter)});}
+})();

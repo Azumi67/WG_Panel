@@ -1,24 +1,31 @@
 (() => {
   const root = document.documentElement;
-  let design = 'modern';
+  let design = 'nova';
   let theme = 'auto';
   let motion = 'dynamic';
+  let lighting = 'subtle';
 
   try {
     const choice = localStorage.getItem('wg-auth-design') || 'follow';
-    design = choice === 'follow' ? (localStorage.getItem('wg-design') || 'modern') : choice;
+    let cookieDesign = '';
+    try { cookieDesign = document.cookie.match(/(?:^|; )wg-design=(modern|legacy|nova)(?:;|$)/)?.[1] || ''; } catch (_) {}
+    design = choice === 'follow' ? (/(?:^|; )wg-nova-default-v2=1(?:;|$)/.test(document.cookie) ? (cookieDesign || localStorage.getItem('wg-design') || 'nova') : 'nova') : choice;
     theme = localStorage.getItem('wg-theme') || 'auto';
+    lighting = localStorage.getItem('wg-workspace-lighting') || 'subtle';
     const storedMotion = localStorage.getItem('wg-workspace-motion') || 'dynamic';
     motion = storedMotion === 'auto' ? 'dynamic' : storedMotion;
     if (!['dynamic', 'calm', 'off'].includes(motion)) motion = 'dynamic';
   } catch (_) {}
 
-  root.dataset.design = root.dataset.designLock === 'modern' ? 'modern' : (design === 'legacy' ? 'legacy' : 'modern');
+  if (root.hasAttribute('data-reseller-auth') && design === 'legacy') design = 'nova';
+  root.dataset.design = root.dataset.designLock === 'nova' ? 'nova' : root.dataset.designLock === 'modern' ? 'modern' : (design === 'legacy' ? 'legacy' : (design === 'nova' ? 'nova' : 'modern'));
   root.dataset.workspaceMotion = motion;
+  root.dataset.workspaceLighting = ['subtle','aurora','none'].includes(lighting) ? lighting : 'subtle';
 
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const applyTheme = () => {
+    if (!['light','dark','auto'].includes(theme)) theme='auto';
     root.dataset.theme = theme === 'auto' ? (scheme.matches ? 'dark' : 'light') : theme;
   };
   applyTheme();
@@ -267,6 +274,7 @@
 
     const readTheme = () => {
       try { theme = localStorage.getItem('wg-theme') || 'auto'; } catch (_) { theme = 'auto'; }
+      if (!['light','dark','auto'].includes(theme)) theme='auto';
     };
 
     const paint = () => {
@@ -641,5 +649,60 @@
     paint();
   }
 
+  function setupNovaAuth() {
+    if (root.dataset.design !== 'nova') return;
+    const card = document.querySelector('.auth-card');
+    if (!card) return;
+    const controls = document.createElement('div');
+    controls.className = 'nova-auth-controls';
+    controls.innerHTML = `<div role="group" aria-label="Color theme"><button type="button" data-auth-theme="light" aria-label="Light theme" title="Light theme"><svg aria-hidden="true" focusable="false" width="17" height="17" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></button><button type="button" data-auth-theme="dark" aria-label="Dark theme" title="Dark theme"><svg aria-hidden="true" focusable="false" width="17" height="17" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11z"/></svg></button><button type="button" data-auth-theme="auto">Auto</button></div><button type="button" data-auth-motion title="Change background motion"></button>`;
+    card.append(controls);
+    const paint = () => {
+      applyTheme();
+      controls.querySelectorAll('[data-auth-theme]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.authTheme === theme)));
+      const mode = root.dataset.workspaceMotion;
+      const button = controls.querySelector('[data-auth-motion]');
+      button.textContent = mode === 'off' ? 'Motion off' : mode === 'calm' ? 'Calm' : 'Dynamic';
+      button.setAttribute('aria-label', `Background motion: ${button.textContent}. Click to change.`);
+    };
+    controls.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.authTheme) {
+        theme = button.dataset.authTheme;
+        try { localStorage.setItem('wg-theme', theme); } catch (_) {}
+      } else if (button.hasAttribute('data-auth-motion')) {
+        const mode = root.dataset.workspaceMotion;
+        root.dataset.workspaceMotion = mode === 'dynamic' ? 'calm' : mode === 'calm' ? 'off' : 'dynamic';
+        try { localStorage.setItem('wg-workspace-motion', root.dataset.workspaceMotion); } catch (_) {}
+      }
+      paint();
+    });
+    card.querySelectorAll('input[type=password]').forEach(input => {
+      const holder = input.closest('.form-group') || input.parentElement;
+      const hint = document.createElement('small');
+      hint.className = 'nova-caps-hint'; hint.hidden = true; hint.textContent = 'Caps Lock is on'; hint.setAttribute('role', 'status'); holder.append(hint);
+      const check = event => { hint.hidden = !event.getModifierState?.('CapsLock'); };
+      input.addEventListener('keydown', check); input.addEventListener('keyup', check); input.addEventListener('blur', () => { hint.hidden = true; });
+    });
+    // Register did not have visibility controls: add local, non-submitting toggles only in Nova.
+    if (root.dataset.authPage === 'register') {
+      for (const input of card.querySelectorAll('input[type=password]')) {
+        const wrap = document.createElement('div'); wrap.className = 'nova-password-wrap';
+        input.before(wrap); wrap.append(input);
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'nova-password-toggle';
+        button.textContent = 'Show'; button.setAttribute('aria-label', 'Show ' + (input.id === 'password2' ? 'confirmation password' : 'password')); button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => { const show = input.type === 'password'; input.type = show ? 'text' : 'password'; button.textContent = show ? 'Hide' : 'Show'; button.setAttribute('aria-pressed', String(show)); button.setAttribute('aria-label', (show ? 'Hide ' : 'Show ') + (input.id === 'password2' ? 'confirmation password' : 'password')); });
+        wrap.append(button);
+      }
+    }
+    paint();
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const icon = document.getElementById('auth-favicon');
+    if (icon && root.dataset.design === 'nova') icon.href = icon.dataset.nova;
+    if (icon && root.dataset.design === 'legacy') icon.href = icon.dataset.legacy;
+  }, { once: true });
+  document.addEventListener('DOMContentLoaded', setupNovaAuth, { once: true });
   document.addEventListener('DOMContentLoaded', setupModernAuth, { once: true });
 })();

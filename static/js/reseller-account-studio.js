@@ -1,0 +1,14 @@
+(()=>{'use strict';
+function init(){const dialog=document.getElementById('create-account'),form=dialog?.querySelector('#np-create-account-form'),nav=dialog?.querySelector('.rp135-nav');if(!form||!nav||form.dataset.studioReady)return;
+const tabs=[...nav.querySelectorAll('[data-rp135-tab]')],panels=tabs.map(a=>form.querySelector('[data-create-panel="'+a.dataset.rp135Tab+'"]'));if(panels.some(p=>!p)||panels.length!==6)return;
+const status=dialog.querySelector('.rp134-step-status'),scroller=dialog.querySelector('.rp-dialog-body'),back=dialog.querySelector('.rp135-back'),next=dialog.querySelector('.rp135-next');let active=0;
+function show(i,focus=false){active=i;panels.forEach((p,j)=>p.hidden=i!==j);tabs.forEach((a,j)=>{a.setAttribute('aria-selected',String(i===j));a.tabIndex=i===j?0:-1;});status.textContent=`${i+1} / ${tabs.length} · ${tabs[i].textContent.trim()}`;back.hidden=i===0;next.hidden=i===tabs.length-1;scroller.scrollTop=0;if(focus)tabs[i].focus();}
+nav.setAttribute('role','tablist');tabs.forEach((a,i)=>{a.id=panels[i].id+'-tab';a.setAttribute('role','tab');a.setAttribute('aria-controls',panels[i].id);panels[i].setAttribute('role','tabpanel');panels[i].setAttribute('aria-labelledby',a.id);a.addEventListener('click',e=>{e.preventDefault();show(i)});a.addEventListener('keydown',e=>{const dir={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1};if(!(e.key in dir)&&!['Home','End'].includes(e.key))return;e.preventDefault();show(e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+dir[e.key]+tabs.length)%tabs.length,true);});});
+back.addEventListener('click',()=>show(active-1,true));next.addEventListener('click',()=>show(active+1,true));
+let invalidBatch=false;form.addEventListener('invalid',e=>{if(invalidBatch)return;const i=panels.findIndex(p=>p.contains(e.target));if(i<0)return;invalidBatch=true;show(i);for(let n=e.target.parentElement;n&&n!==form;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;queueMicrotask(()=>invalidBatch=false);},true);
+function counts(){form.querySelectorAll('.rp113-tg-group').forEach(g=>{const inputs=[...g.querySelectorAll('input[name=telegram_features]')],count=g.querySelector('[data-rp113-count]');if(count)count.textContent=`${inputs.filter(n=>n.checked).length} / ${inputs.length}`;});}
+form.addEventListener('change',counts);form.querySelector('[data-plan-defaults]')?.addEventListener('click',()=>queueMicrotask(counts));counts();
+const override=form.querySelector('[name=choose_interfaces]'),inputs=[...form.querySelectorAll('[name=dedicated_interfaces]')],unavailable=new Set(inputs.filter(n=>n.disabled));function interfaceMode(){inputs.forEach(n=>n.disabled=unavailable.has(n)||!override.checked);}if(override){override.addEventListener('change',interfaceMode);interfaceMode();}
+form.dataset.studioReady='true';dialog.classList.add('rp135-ready','rp134-create-ready');show(0);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();

@@ -18,6 +18,7 @@
     refreshId: 0,
     opener: null,
     batchRunning: false,
+    majorRunning: false,
     checkingNodes: false,
   };
 
@@ -491,6 +492,7 @@
     message,
     acceptLabel = 'Continue',
   }) {
+    if(document.documentElement.dataset.layout==='nova'&&window.wgConfirm)return window.wgConfirm({section:'update',title,body:message,okText:acceptLabel});
     ensureConfirmDialog();
 
     const overlay = $('pu-confirm-overlay');
@@ -558,6 +560,7 @@
   }
 
   function updateProgress(status) {
+    if (status?.major === true) state.majorRunning = true;
     state.lastStatus = status || {};
 
     const name = statusName(status);
@@ -595,6 +598,7 @@
     if (localButton) {
       localButton.disabled = !localReady();
     }
+    setDisabled('pu-major-local', !localReady());
 
     if (
       (name === 'restarting' || name === 'restart')
@@ -698,6 +702,7 @@
     }
 
     setDisabled('pu-update-local', true);
+    setDisabled('pu-major-local', true);
     setDisabled('pu-refresh', true);
   }
 
@@ -767,7 +772,7 @@
     } catch (_) {
     }
 
-    if (elapsed >= 120) {
+    if (elapsed >= (state.majorRunning ? 7200 : 120)) {
       state.reconnecting = false;
       window.WG_PANEL_UPDATING = false;
       window.WG_PANEL_RESTARTING = false;
@@ -777,7 +782,7 @@
         'The panel has not returned yet. Check the systemd service log.',
       );
       toast(
-        'The panel did not reconnect within two minutes.',
+        state.majorRunning ? 'Major migration is still unavailable. Inspect the private migration journal over SSH; do not retry blindly.' : 'The panel did not reconnect within two minutes.',
         'error',
         true,
       );
@@ -818,7 +823,7 @@
         return;
       }
 
-      if (state.finalStatusPolls >= 12) {
+      if (state.finalStatusPolls >= (state.majorRunning ? 300 : 12)) {
         state.panelReachableAfterRestart = false;
         window.WG_PANEL_UPDATING = false;
         window.WG_PANEL_RESTARTING = false;
@@ -853,7 +858,7 @@
       setTimeout(pollFinalStatus, 1200);
 
     } catch (_) {
-      if (state.finalStatusPolls < 12) {
+      if (state.finalStatusPolls < (state.majorRunning ? 300 : 12)) {
         setTimeout(pollFinalStatus, 1500);
         return;
       }
@@ -974,6 +979,7 @@
 
 
       button.disabled = !localReady();
+      setDisabled('pu-major-local', !localReady());
       button.dataset.target = String(
         version?.target
         || version?.latest
@@ -1132,7 +1138,7 @@
   function localReady() {
     const version = state.localVersion;
     return Boolean(version?.current && version.release_verified === true && state.lastStatus
-      && !isBusy(state.lastStatus) && !state.reconnecting);
+      && !state.lastStatus.migration_blocked && !isBusy(state.lastStatus) && !state.reconnecting);
   }
 
   function eligibleNodes() {
@@ -1154,6 +1160,7 @@
     state.lastStatus = null;
     state.checkingNodes = false;
     setDisabled('pu-update-local', true);
+    setDisabled('pu-major-local', true);
     setDisabled('pu-update-all', true);
     $('pu-node-list').querySelectorAll('button').forEach(button => { button.disabled = true; });
     setDisabled('pu-refresh', true);
@@ -1239,23 +1246,25 @@
     }
   }
 
-  async function startLocalUpdate() {
+  async function startLocalUpdate(major = false) {
     const button = $('pu-update-local');
-    if (!button || button.disabled) return;
+    if (!button || !localReady() || (major ? $('pu-major-local')?.disabled : button.disabled)) return;
 
     const reapply = button.dataset.reapply === '1';
     const accepted = await askConfirmation({
-      title: button.dataset.reapply === 'unknown' ? 'Install signed release?' : reapply ? 'Reapply local panel?' : 'Update local panel?',
-      message: reapply
+      title: major ? 'Major PostgreSQL upgrade?' : button.dataset.reapply === 'unknown' ? 'Install signed release?' : reapply ? 'Reapply local panel?' : 'Update local panel?',
+      message: major ? 'Confirm a trusted native PostgreSQL installation, an independent verified recovery backup and a maintenance window. Panel writers will pause while a separate database is migrated. VPN units are not deliberately restarted. Once new writers may accept data, automatic rollback is prohibited. Unsupported environments will be refused.' : reapply
         ? 'No newer revision is currently detected. The panel will re-apply the authenticated release, create a rollback backup, validate the code and dependencies, then restart safely.'
-        : 'A rollback backup will be created, the new code will be validated, and the panel service will restart automatically.',
-      acceptLabel: reapply ? 'Reapply local' : 'Start update',
+        : 'The signed updater will install needed dependencies and choose a compatible code update or guarded PostgreSQL migration. Keep a verified independent recovery backup. VPN units are not deliberately restarted.',
+      acceptLabel: major ? 'Confirm upgrade and migrate' : reapply ? 'Reapply local' : 'Start update',
     });
 
     if (!accepted) return;
 
     button.disabled = true;
+    setDisabled('pu-major-local', true);
     state.lastTerminalNotice = '';
+    state.majorRunning = true;
     window.WG_PANEL_UPDATING = true;
 
     const target = String(
@@ -1270,7 +1279,7 @@
         '/api/panel/update',
         {
           method: 'POST',
-          body: { target },
+          body: major ? { target, mode: 'major', confirm: 'MAJOR_POSTGRESQL_UPGRADE' } : { target, mode: 'ordinary' },
           timeout: 16000,
         },
       );
@@ -1287,7 +1296,8 @@
       startPoll();
     } catch (error) {
       window.WG_PANEL_UPDATING = false;
-      button.disabled = false;
+      button.disabled = !localReady();
+      setDisabled('pu-major-local', !localReady());
       toast(
         `Could not start update: ${error.message}`,
         'error',
@@ -1392,7 +1402,8 @@
       state.panelReachableAfterRestart = false;
       startPoll();
     });
-    $('pu-update-local')?.addEventListener('click', startLocalUpdate);
+    $('pu-update-local')?.addEventListener('click', () => startLocalUpdate(false));
+    $('pu-major-local')?.addEventListener('click', () => startLocalUpdate(true));
 
     document.addEventListener('click', (event) => {
       const close = event.target.closest('[data-pu-close]');

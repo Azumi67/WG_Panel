@@ -206,7 +206,7 @@
       "method": "get",
       "handler": "tg_settings_get",
       "guards": [
-        "login_required"
+        "require_api_key_or_login"
       ],
       "source": "routes/registry.py"
     },
@@ -215,7 +215,7 @@
       "method": "post",
       "handler": "tg_settings_post",
       "guards": [
-        "login_required"
+        "require_api_key_or_login"
       ],
       "source": "routes/registry.py"
     },
@@ -224,7 +224,8 @@
       "method": "post",
       "handler": "tg_token_set",
       "guards": [
-        "login_required"
+        "login_required",
+        "admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -233,7 +234,27 @@
       "method": "delete",
       "handler": "tg_token_clear",
       "guards": [
-        "login_required"
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/runtime",
+      "method": "post",
+      "handler": "tg_runtime",
+      "guards": [
+        "login_required",
+        "admin_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/api/telegram/team/access",
+      "method": "get",
+      "handler": "tg_team_access",
+      "guards": [
+        "require_api_key_or_login"
       ],
       "source": "routes/registry.py"
     },
@@ -306,7 +327,8 @@
       "method": "post",
       "handler": "api_panel_update_start",
       "guards": [
-        "login_required"
+        "login_required",
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -342,7 +364,8 @@
       "method": "post",
       "handler": "api_panel_rollback_code",
       "guards": [
-        "login_required"
+        "login_required",
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -360,7 +383,8 @@
       "method": "post",
       "handler": "api_node_update_start",
       "guards": [
-        "login_required"
+        "login_required",
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -389,7 +413,8 @@
       "handler": "backup_encryption_setup",
       "guards": [
         "login_required",
-        "admin_required"
+        "admin_required",
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -399,7 +424,8 @@
       "handler": "backup_restore",
       "guards": [
         "login_required",
-        "admin_required"
+        "admin_required",
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -408,7 +434,7 @@
       "method": "post",
       "handler": "backup_restore_api",
       "guards": [
-        "require_api_key"
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -457,7 +483,7 @@
       "method": "get",
       "handler": "backups_auto",
       "guards": [
-        "require_api_key_or_login"
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -466,7 +492,7 @@
       "method": "delete",
       "handler": "backups_auto",
       "guards": [
-        "require_api_key_or_login"
+        "recent_admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -475,7 +501,8 @@
       "method": "get",
       "handler": "inspect_saved_auto_backup",
       "guards": [
-        "require_api_key_or_login"
+        "login_required",
+        "admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -697,6 +724,16 @@
       "handler": "settings_page",
       "guards": [
         "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
+      "path": "/adguard",
+      "method": "get",
+      "handler": "adguard_page",
+      "guards": [
+        "login_required",
+        "admin_required"
       ],
       "source": "routes/registry.py"
     },
@@ -1332,6 +1369,15 @@
       "source": "routes/registry.py"
     },
     {
+      "path": "/logout",
+      "method": "post",
+      "handler": "logout",
+      "guards": [
+        "login_required"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
       "path": "/",
       "method": "get",
       "handler": "index",
@@ -1809,6 +1855,15 @@
       "source": "routes/registry.py"
     },
     {
+      "path": "/api/subscriptions/<int:sid>/shortlink",
+      "method": "post",
+      "handler": "api_subscription_shortlink",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/registry.py"
+    },
+    {
       "path": "/s/<token>",
       "method": "get",
       "handler": "subscription_public_page",
@@ -1864,7 +1919,8 @@
       "method": "post",
       "handler": "traffic_control_save",
       "guards": [
-        "require_api_key_or_login"
+        "require_api_key_or_login",
+        "serialized"
       ],
       "source": "routes/registry.py"
     },
@@ -1873,7 +1929,8 @@
       "method": "post",
       "handler": "traffic_control_apply",
       "guards": [
-        "require_api_key_or_login"
+        "require_api_key_or_login",
+        "serialized"
       ],
       "source": "routes/registry.py"
     },
@@ -1905,9 +1962,149 @@
       "source": "routes/registry.py"
     },
     {
+      "path": "/api/content-protection/setup",
+      "method": "get",
+      "handler": "setup",
+      "guards": [],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/setup",
+      "method": "post",
+      "handler": "setup",
+      "guards": [],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/worker-maintenance",
+      "method": "get",
+      "handler": "worker_maintenance",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/worker-maintenance",
+      "method": "post",
+      "handler": "worker_maintenance",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/targets",
+      "method": "get",
+      "handler": "targets",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/status",
+      "method": "get",
+      "handler": "status",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/operations",
+      "method": "get",
+      "handler": "protection_operations",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/operations",
+      "method": "post",
+      "handler": "protection_operations",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/<action>",
+      "method": "post",
+      "handler": "change",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/customer-policy",
+      "method": "get",
+      "handler": "customer_policy",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/customer-policy",
+      "method": "post",
+      "handler": "customer_policy",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/bot-status",
+      "method": "get",
+      "handler": "bot_status",
+      "guards": [
+        "require_api_key_or_login"
+      ],
+      "source": "routes/content_protection.py"
+    },
+    {
+      "path": "/api/content-protection/creation-definitions",
+      "method": "get",
+      "handler": "creation_definitions",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/adguard_policy_definitions.py"
+    },
+    {
+      "path": "/api/content-protection/policy-definitions",
+      "method": "get",
+      "handler": "policy_definitions",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/adguard_policy_definitions.py"
+    },
+    {
+      "path": "/api/content-protection/policy-definitions",
+      "method": "post",
+      "handler": "policy_definitions",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "routes/adguard_policy_definitions.py"
+    },
+    {
       "path": "/operations",
       "method": "get",
       "handler": "page",
+      "guards": [
+        "admin_required"
+      ],
+      "source": "panel_operations/__init__.py"
+    },
+    {
+      "path": "/api/operations/performance",
+      "method": "get",
+      "handler": "performance",
       "guards": [
         "admin_required"
       ],
@@ -2157,6 +2354,24 @@
       "source": "reseller_portal/__init__.py"
     },
     {
+      "path": "/resellers/api/security-alerts",
+      "method": "get",
+      "handler": "security_alerts",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/resellers/api/security-alerts",
+      "method": "post",
+      "handler": "security_alerts",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
       "path": "/resellers/orders/<int:oid>/receipt",
       "method": "get",
       "handler": "receipt_image",
@@ -2284,6 +2499,24 @@
       "source": "reseller_portal/__init__.py"
     },
     {
+      "path": "/r/backup/history",
+      "method": "get",
+      "handler": "reseller_backup_history",
+      "guards": [
+        "member('backup')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/backup/schedule",
+      "method": "post",
+      "handler": "reseller_backup_schedule",
+      "guards": [
+        "member('backup')"
+      ],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
       "path": "/r/backup/export",
       "method": "get",
       "handler": "reseller_backup_export",
@@ -2339,6 +2572,13 @@
     },
     {
       "path": "/r/logout",
+      "method": "get",
+      "handler": "logout_confirm",
+      "guards": [],
+      "source": "reseller_portal/__init__.py"
+    },
+    {
+      "path": "/r/logout",
       "method": "post",
       "handler": "logout",
       "guards": [],
@@ -2390,6 +2630,24 @@
       "source": "reseller_portal/__init__.py"
     },
     {
+      "path": "/r/api/adguard/templates",
+      "method": "get",
+      "handler": "protection_templates",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/adguard_templates.py"
+    },
+    {
+      "path": "/r/api/adguard/templates",
+      "method": "post",
+      "handler": "protection_templates",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/adguard_templates.py"
+    },
+    {
       "path": "/r/billing",
       "method": "get",
       "handler": "billing",
@@ -2417,7 +2675,7 @@
       "source": "reseller_portal/billing.py"
     },
     {
-      "path": "/r/billing/orders/<int:oid>/<any(receipt,cancel,hide,unhide):action>",
+      "path": "/r/billing/orders/<int:oid>/<any(receipt,cancel,hide,unhide,wallet):action>",
       "method": "post",
       "handler": "billing_action",
       "guards": [
@@ -2487,6 +2745,186 @@
         "member()"
       ],
       "source": "reseller_portal/bot_apps.py"
+    },
+    {
+      "path": "/resellers/commerce",
+      "method": "get",
+      "handler": "admin_commerce",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/resellers/commerce",
+      "method": "post",
+      "handler": "admin_commerce",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/resellers/commerce/<int:rid>/receipt",
+      "method": "get",
+      "handler": "commerce_receipt",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/resellers/commerce/<int:rid>/review",
+      "method": "post",
+      "handler": "commerce_review",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/r/wallet/balance",
+      "method": "get",
+      "handler": "member_wallet_balance",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/r/wallet",
+      "method": "get",
+      "handler": "member_wallet",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/r/wallet/<any(deposit,addon,schedule,unschedule):action>",
+      "method": "post",
+      "handler": "wallet_action",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/commerce_routes.py"
+    },
+    {
+      "path": "/r/api/adguard/batch",
+      "method": "post",
+      "handler": "delegated_batch",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/adguard/workspace-switch",
+      "method": "get",
+      "handler": "workspace_switch",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/adguard/workspace-switch",
+      "method": "post",
+      "handler": "workspace_switch",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/adguard/engine-health",
+      "method": "get",
+      "handler": "delegated_engine_health",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/adguard/defaults/<int:ident>",
+      "method": "get",
+      "handler": "delegated_default",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/adguard/defaults/<int:ident>",
+      "method": "post",
+      "handler": "delegated_default",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/<section>/<int:ident>/protection/test",
+      "method": "post",
+      "handler": "delegated_protection_test",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/adguard",
+      "method": "get",
+      "handler": "delegated_adguard_page",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/<section>/<int:ident>/protection",
+      "method": "get",
+      "handler": "delegated_protection",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/r/api/<section>/<int:ident>/protection",
+      "method": "post",
+      "handler": "delegated_protection",
+      "guards": [
+        "member(GRANT)"
+      ],
+      "source": "reseller_portal/delegated_adguard.py"
+    },
+    {
+      "path": "/resellers/finance",
+      "method": "get",
+      "handler": "admin_finance",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/finance_reports.py"
+    },
+    {
+      "path": "/resellers/finance/expenses",
+      "method": "post",
+      "handler": "finance_expenses",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/finance_reports.py"
+    },
+    {
+      "path": "/r/finance",
+      "method": "get",
+      "handler": "member_finance",
+      "guards": [
+        "member()"
+      ],
+      "source": "reseller_portal/finance_reports.py"
     },
     {
       "path": "/resellers/accounts/<int:aid>/management-bot",
@@ -2581,6 +3019,24 @@
       "source": "reseller_portal/provision_queue.py"
     },
     {
+      "path": "/speed-limits",
+      "method": "get",
+      "handler": "speed_limits",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/qos.py"
+    },
+    {
+      "path": "/speed-limits",
+      "method": "post",
+      "handler": "speed_limits",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/qos.py"
+    },
+    {
       "path": "/r/shared/users",
       "method": "post",
       "handler": "shared_form_create",
@@ -2642,6 +3098,169 @@
         "member('peer_template')"
       ],
       "source": "reseller_portal/shared.py"
+    },
+    {
+      "path": "/team/security",
+      "method": "get",
+      "handler": "team_security",
+      "guards": [
+        "login_required"
+      ],
+      "source": "reseller_portal/shield.py"
+    },
+    {
+      "path": "/team/security",
+      "method": "post",
+      "handler": "team_security",
+      "guards": [
+        "login_required"
+      ],
+      "source": "reseller_portal/shield.py"
+    },
+    {
+      "path": "/shield",
+      "method": "get",
+      "handler": "shield",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/shield.py"
+    },
+    {
+      "path": "/shield",
+      "method": "post",
+      "handler": "shield",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/shield.py"
+    },
+    {
+      "path": "/resellers/smart-node/candidates",
+      "method": "get",
+      "handler": "admin_candidates",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/smart_node_routes.py"
+    },
+    {
+      "path": "/r/smart-node/candidates",
+      "method": "get",
+      "handler": "member_candidates",
+      "guards": [
+        "member('create')"
+      ],
+      "source": "reseller_portal/smart_node_routes.py"
+    },
+    {
+      "path": "/resellers/smart-node",
+      "method": "get",
+      "handler": "admin_smart_node",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/smart_node_routes.py"
+    },
+    {
+      "path": "/r/smart-node",
+      "method": "get",
+      "handler": "reseller_smart_node",
+      "guards": [
+        "member('create')"
+      ],
+      "source": "reseller_portal/smart_node_routes.py"
+    },
+    {
+      "path": "/r/smart-node",
+      "method": "post",
+      "handler": "reseller_smart_node",
+      "guards": [
+        "member('create')"
+      ],
+      "source": "reseller_portal/smart_node_routes.py"
+    },
+    {
+      "path": "/resellers/staff",
+      "method": "get",
+      "handler": "staff_manage",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/resellers/staff",
+      "method": "post",
+      "handler": "staff_manage",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/r/staff",
+      "method": "get",
+      "handler": "member_staff_manage",
+      "guards": [
+        "member('staff_accounts')"
+      ],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/r/staff",
+      "method": "post",
+      "handler": "member_staff_manage",
+      "guards": [
+        "member('staff_accounts')"
+      ],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/staff/login",
+      "method": "get",
+      "handler": "staff_login",
+      "guards": [],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/staff/login",
+      "method": "post",
+      "handler": "staff_login",
+      "guards": [],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/staff",
+      "method": "get",
+      "handler": "staff_home",
+      "guards": [],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/staff/logout",
+      "method": "post",
+      "handler": "staff_logout",
+      "guards": [],
+      "source": "reseller_portal/staff_accounts.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/wallet",
+      "method": "get",
+      "handler": "admin_wallet",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/wallet_routes.py"
+    },
+    {
+      "path": "/resellers/accounts/<int:aid>/wallet",
+      "method": "post",
+      "handler": "admin_wallet",
+      "guards": [
+        "admin"
+      ],
+      "source": "reseller_portal/wallet_routes.py"
     },
     {
       "path": "/r/api/workspace/<section>",
@@ -3090,6 +3709,26 @@
       "method": "post",
       "handler": "traffic_control_test_destination",
       "guards": [
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/content-protection/status",
+      "method": "get",
+      "handler": "node_content_protection",
+      "guards": [
+        "app.post('/api/content-protection/<action>')",
+        "require_api_key"
+      ],
+      "source": "agent/node_agent.py"
+    },
+    {
+      "path": "/api/content-protection/<action>",
+      "method": "post",
+      "handler": "node_content_protection",
+      "guards": [
+        "app.get('/api/content-protection/status')",
         "require_api_key"
       ],
       "source": "agent/node_agent.py"

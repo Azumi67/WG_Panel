@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "WG Panel Node API",
-    "version": "4.0.0",
-    "description": "Internal route inventory, not a fully typed stable API. See API.md for authentication, scope, limitations and reviewed examples. All literal declarations are retained in route-inventory.json; ambiguous paths and unresolved guards are excluded from this OpenAPI view."
+    "version": "5.0.0",
+    "description": "Internal route inventory, not a fully typed stable API. See the Developer API section in README.en.md and the in-panel API Docs for authentication, scope, limitations and reviewed examples. All literal declarations are retained in route-inventory.json; ambiguous paths and unresolved guards are excluded from this OpenAPI view."
   },
   "servers": [
     {
@@ -61,9 +61,72 @@
         }
       }
     },
+    "/api/content-protection/{action}": {
+      "post": {
+        "operationId": "node_content_protection_post_2",
+        "summary": "Node content protection",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/content-protection/<action>",
+        "x-source-guards": [
+          "app.get('/api/content-protection/status')",
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        },
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL path value; follow the Flask converter and encode reserved characters."
+          }
+        ]
+      }
+    },
+    "/api/content-protection/status": {
+      "get": {
+        "operationId": "node_content_protection_get_3",
+        "summary": "Node content protection",
+        "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
+        "security": [
+          {
+            "NodeBearer": []
+          },
+          {
+            "NodeHeader": []
+          }
+        ],
+        "x-flask-rule": "/api/content-protection/status",
+        "x-source-guards": [
+          "app.post('/api/content-protection/<action>')",
+          "require_api_key"
+        ],
+        "x-contract-level": "route-inventory",
+        "responses": {
+          "default": {
+            "description": "Response varies by handler and application state."
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
-        "operationId": "health_get_2",
+        "operationId": "health_get_4",
         "summary": "Health",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -88,7 +151,7 @@
     },
     "/api/iface/{name}": {
       "delete": {
-        "operationId": "iface_delete_delete_3",
+        "operationId": "iface_delete_delete_5",
         "summary": "Iface delete",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -125,7 +188,7 @@
     },
     "/api/iface/{name}/available_ips": {
       "get": {
-        "operationId": "iface_availableIPS_get_4",
+        "operationId": "iface_availableIPS_get_6",
         "summary": "Iface availableips",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -161,7 +224,7 @@
     },
     "/api/iface/{name}/down": {
       "post": {
-        "operationId": "iface_down_post_5",
+        "operationId": "iface_down_post_7",
         "summary": "Iface down",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -198,7 +261,7 @@
     },
     "/api/iface/{name}/logs": {
       "delete": {
-        "operationId": "agent_iface_logs_delete_6",
+        "operationId": "agent_iface_logs_delete_8",
         "summary": "Agent iface logs",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -232,7 +295,7 @@
         ]
       },
       "get": {
-        "operationId": "agent_iface_logs_get_7",
+        "operationId": "agent_iface_logs_get_9",
         "summary": "Agent iface logs",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -268,7 +331,7 @@
     },
     "/api/iface/{name}/pubkey": {
       "get": {
-        "operationId": "iface_pubkey_get_7",
+        "operationId": "iface_pubkey_get_9",
         "summary": "Iface pubkey",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -304,7 +367,7 @@
     },
     "/api/iface/{name}/up": {
       "post": {
-        "operationId": "iface_up_post_8",
+        "operationId": "iface_up_post_10",
         "summary": "Iface up",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -341,7 +404,7 @@
     },
     "/api/interfaces": {
       "get": {
-        "operationId": "interfaces_get_9",
+        "operationId": "interfaces_get_11",
         "summary": "Interfaces",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -366,7 +429,7 @@
     },
     "/api/interfaces/create": {
       "post": {
-        "operationId": "create_interface_post_10",
+        "operationId": "create_interface_post_12",
         "summary": "Create interface",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -392,7 +455,7 @@
     },
     "/api/operations/diagnostic": {
       "get": {
-        "operationId": "node_operations_diagnostic_get_11",
+        "operationId": "node_operations_diagnostic_get_13",
         "summary": "Node operations diagnostic",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -417,7 +480,7 @@
     },
     "/api/operations/peer-diagnostic": {
       "post": {
-        "operationId": "node_operations_peer_diagnostic_post_12",
+        "operationId": "node_operations_peer_diagnostic_post_14",
         "summary": "Node operations peer diagnostic",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -442,7 +505,7 @@
     },
     "/api/operations/repair": {
       "post": {
-        "operationId": "node_operations_repair_post_13",
+        "operationId": "node_operations_repair_post_15",
         "summary": "Node operations repair",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -467,7 +530,7 @@
     },
     "/api/operations/rollback": {
       "post": {
-        "operationId": "node_operations_rollback_post_14",
+        "operationId": "node_operations_rollback_post_16",
         "summary": "Node operations rollback",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -492,7 +555,7 @@
     },
     "/api/peer/{pub}": {
       "delete": {
-        "operationId": "delete_peer_delete_15",
+        "operationId": "delete_peer_delete_17",
         "summary": "Delete peer",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -529,7 +592,7 @@
     },
     "/api/peer/{pub}/disable": {
       "post": {
-        "operationId": "disable_peer_post_16",
+        "operationId": "disable_peer_post_18",
         "summary": "Disable peer",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -566,7 +629,7 @@
     },
     "/api/peer/{pub}/enable": {
       "post": {
-        "operationId": "enable_peer_post_17",
+        "operationId": "enable_peer_post_19",
         "summary": "Enable peer",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -603,7 +666,7 @@
     },
     "/api/peer/{pub}/reset_data": {
       "post": {
-        "operationId": "reset_peer_data_post_18",
+        "operationId": "reset_peer_data_post_20",
         "summary": "Reset peer data",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -640,7 +703,7 @@
     },
     "/api/peers": {
       "get": {
-        "operationId": "peers_get_19",
+        "operationId": "peers_get_21",
         "summary": "Peers",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -665,7 +728,7 @@
     },
     "/api/peers/add": {
       "post": {
-        "operationId": "add_peer_post_20",
+        "operationId": "add_peer_post_22",
         "summary": "Add peer",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -690,7 +753,7 @@
     },
     "/api/system/awg-customers": {
       "get": {
-        "operationId": "node_awg_customers_get_21",
+        "operationId": "node_awg_customers_get_23",
         "summary": "Node awg customers",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -713,7 +776,7 @@
         }
       },
       "post": {
-        "operationId": "node_awg_customers_post_22",
+        "operationId": "node_awg_customers_post_24",
         "summary": "Node awg customers",
         "description": "Internal controller transport; do not use as a customer API. Mutations need a unique operation_id and peer identity; receipts and outage grants have additional action-specific requirements. Remote customer support is opt-in.",
         "security": [
@@ -801,7 +864,7 @@
     },
     "/api/system/awg-interfaces": {
       "get": {
-        "operationId": "node_awg_interfaces_get_22",
+        "operationId": "node_awg_interfaces_get_24",
         "summary": "Node awg interfaces",
         "description": "Read interface inventory, or the last 100 lines of an owned AWG interface journal. The journal option is read-only and requires the same privileged authentication as inventory.",
         "security": [
@@ -850,7 +913,7 @@
         ]
       },
       "post": {
-        "operationId": "node_awg_interfaces_post_23",
+        "operationId": "node_awg_interfaces_post_25",
         "summary": "Node awg interfaces",
         "description": "Interface lifecycle. Create needs address and port; edit_settings needs settings; controller delete needs administrator password. Remote settings and boot control remain restricted.",
         "security": [
@@ -960,7 +1023,7 @@
     },
     "/api/system/healthz": {
       "get": {
-        "operationId": "node_healthz_get_23",
+        "operationId": "node_healthz_get_25",
         "summary": "Node healthz",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -985,7 +1048,7 @@
     },
     "/api/system/protocols": {
       "get": {
-        "operationId": "node_protocol_status_get_24",
+        "operationId": "node_protocol_status_get_26",
         "summary": "Node protocol status",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1010,7 +1073,7 @@
     },
     "/api/system/protocols/prepare": {
       "post": {
-        "operationId": "node_protocol_prepare_post_25",
+        "operationId": "node_protocol_prepare_post_27",
         "summary": "Node protocol prepare",
         "description": "Prepare installs and verifies. Controller prepare/remove/rollback require administrator password; verify does not. Node rollback is not exposed.",
         "security": [
@@ -1091,7 +1154,7 @@
     },
     "/api/system/update": {
       "post": {
-        "operationId": "node_system_update_start_post_26",
+        "operationId": "node_system_update_start_post_28",
         "summary": "Node system update start",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1116,7 +1179,7 @@
     },
     "/api/system/update/status": {
       "get": {
-        "operationId": "node_system_update_status_get_27",
+        "operationId": "node_system_update_status_get_29",
         "summary": "Node system update status",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1141,7 +1204,7 @@
     },
     "/api/system/version": {
       "get": {
-        "operationId": "node_system_version_get_28",
+        "operationId": "node_system_version_get_30",
         "summary": "Node system version",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1166,7 +1229,7 @@
     },
     "/api/traffic-control/apply": {
       "post": {
-        "operationId": "node_traffic_control_apply_post_29",
+        "operationId": "node_traffic_control_apply_post_31",
         "summary": "Node traffic control apply",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1191,7 +1254,7 @@
     },
     "/api/traffic-control/status": {
       "get": {
-        "operationId": "node_traffic_control_status_get_30",
+        "operationId": "node_traffic_control_status_get_32",
         "summary": "Node traffic control status",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1216,7 +1279,7 @@
     },
     "/api/traffic-control/test": {
       "post": {
-        "operationId": "traffic_control_test_post_31",
+        "operationId": "traffic_control_test_post_33",
         "summary": "Traffic control test",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [
@@ -1241,7 +1304,7 @@
     },
     "/api/traffic-control/test-destination": {
       "post": {
-        "operationId": "traffic_control_test_destination_post_32",
+        "operationId": "traffic_control_test_destination_post_34",
         "summary": "Traffic control test destination",
         "description": "Source-derived route inventory. Request and response shapes are not fully specified unless explicitly shown; do not generate production clients from unreviewed shapes.",
         "security": [

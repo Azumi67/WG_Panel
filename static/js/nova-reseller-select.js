@@ -1,0 +1,32 @@
+(() => {
+  'use strict';
+  const selector='.rp-telegram-page select[name="language"],.nova-tenant-activity select[data-rp-page-size],.rb-page select[name="frequency"],.np-account-dialog select[name="regional_timezone"],.np-account-dialog .rp-manage-picker select';
+  const installed=new Map();let opened=null,nextId=0;
+  function close(focus=false){if(!opened)return;const x=opened;opened=null;x.menu.hidden=true;x.button.setAttribute('aria-expanded','false');if(focus)x.button.focus({preventScroll:true});}
+  function enhance(select){
+    if(installed.has(select))return;
+    const wrap=document.createElement('span'),button=document.createElement('button'),menu=document.createElement('div'),label=document.createElement('span'),chevron=document.createElement('i');
+    wrap.className='nr-select';button.type='button';button.className='nr-select-button';button.setAttribute('aria-expanded','false');button.setAttribute('aria-haspopup','listbox');
+    const accessible=select.getAttribute('aria-label')||select.closest('label')?.textContent.trim().split('\n')[0]||select.name;
+    button.setAttribute('aria-label',select.name==='language'?'Language':select.name==='frequency'?'Frequency':accessible);
+    menu.className='nr-select-menu';menu.hidden=true;menu.setAttribute('role','listbox');menu.id='nr-select-'+(++nextId);button.setAttribute('aria-controls',menu.id);menu.setAttribute('aria-label',button.getAttribute('aria-label'));
+    chevron.className='fas fa-chevron-down';chevron.setAttribute('aria-hidden','true');button.append(label,chevron);wrap.append(button,menu);select.after(wrap);
+    const x={select,wrap,button,menu};installed.set(select,x);
+    function sync(){label.textContent=select.selectedOptions[0]?.textContent||'Select';button.disabled=select.matches(':disabled');if(button.disabled&&opened===x)close();}
+    function open(){if(select.matches(':disabled'))return;if(opened===x){close(true);return;}close();opened=x;menu.replaceChildren();
+      const searchable=select.name==='regional_timezone';
+      const filter=searchable?document.createElement('input'):null;
+      if(filter){filter.type='search';filter.className='nr-select-search';filter.placeholder='Search regions…';filter.setAttribute('aria-label','Search regions');menu.append(filter);filter.addEventListener('input',()=>{const q=filter.value.toLowerCase().trim();for(const item of menu.querySelectorAll('[role=option]'))item.hidden=!item.textContent.toLowerCase().includes(q);});}
+      [...select.options].forEach((option,index)=>{if(option.hidden)return;const item=document.createElement('button');item.type='button';item.setAttribute('role','option');item.setAttribute('aria-selected',String(option.selected));item.disabled=option.matches(':disabled')||option.parentElement?.matches('optgroup:disabled');item.textContent=option.textContent;item.addEventListener('click',()=>{if(select.matches(':disabled')||option.matches(':disabled')||option.parentElement?.matches('optgroup:disabled')){close();return;}select.selectedIndex=index;sync();close(true);select.dispatchEvent(new Event('change',{bubbles:true}));});menu.append(item);});
+      menu.hidden=false;button.setAttribute('aria-expanded','true');const bounds=button.getBoundingClientRect();let top=0,bottom=innerHeight;for(let parent=button.parentElement;parent&&parent!==document.body;parent=parent.parentElement){if(/(auto|scroll|hidden|clip)/.test(getComputedStyle(parent).overflowY)){const rect=parent.getBoundingClientRect();top=Math.max(top,rect.top);bottom=Math.min(bottom,rect.bottom);}}const above=bounds.top-top,below=bottom-bounds.bottom,up=below<240&&above>below;menu.classList.toggle('nr-above',up);menu.style.maxHeight=Math.max(80,Math.min(240,(up?above:below)-12))+'px';(filter||menu.querySelector('[aria-selected=true]:not(:disabled)')||menu.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
+    }
+    button.addEventListener('click',open);button.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open();}});
+    menu.addEventListener('keydown',e=>{const options=[...menu.querySelectorAll('button:not(:disabled):not([hidden])')],index=options.indexOf(document.activeElement);if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);}else if(e.key==='Tab'){close(true);}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){if(e.target.matches('input')&&['Home','End'].includes(e.key))return;if(!options.length)return;e.preventDefault();options[e.key==='Home'?0:e.key==='End'?options.length-1:((index<0?0:index+(e.key==='ArrowDown'?1:-1)+options.length)%options.length)]?.focus({preventScroll:true});}});
+    select.addEventListener('change',sync);x.sync=sync;x.watch=new MutationObserver(()=>{if(opened===x)close();sync();});x.watch.observe(select,{attributes:true,attributeFilter:['disabled','selected','hidden','label'],childList:true,subtree:true});sync();
+  }
+  function apply(){const nova=document.documentElement.dataset.layout==='nova';document.querySelectorAll(selector).forEach(enhance);for(const [select,x] of installed){if(!select.isConnected){if(opened===x)close();x.watch?.disconnect();x.wrap.remove();installed.delete(select);continue;}select.classList.toggle('nr-native-hidden',nova);x.wrap.hidden=!nova;x.sync();}if(!nova)close();}
+  document.addEventListener('pointerdown',e=>{if(opened&&!opened.wrap.contains(e.target))close();});document.addEventListener('focusin',e=>{if(opened&&!opened.wrap.contains(e.target))close();});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();new MutationObserver(apply).observe(document.documentElement,{attributes:true,attributeFilter:['data-layout']});const watch=new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.np-account-dialog,select')||n.querySelector?.('.np-account-dialog,select')))))apply();});watch.observe(document.body||document.documentElement,{childList:true,subtree:true});
+  // Existing Telegram code may update the native language selection after a request.
+  document.addEventListener('click',()=>{for(const x of installed.values())x.sync();});document.addEventListener('change',e=>{const group=e.target.closest('.rp113-tg-group');if(group){const all=group.querySelectorAll('input[name=telegram_features]');group.querySelector('[data-rp113-count]').textContent=group.querySelectorAll('input[name=telegram_features]:checked').length+' / '+all.length;}});
+})();

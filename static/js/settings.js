@@ -159,6 +159,7 @@
       tabs.querySelectorAll('.tab').forEach(btn => {
         const on = btn.dataset.tab === name;
         btn.classList.toggle('active', on);
+        if(on)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
       });
 
       panels.querySelectorAll('.panel').forEach(p => {
@@ -177,7 +178,7 @@
       const title = document.querySelector('.modern-page-heading .page-title');
       if(title) title.lastChild.textContent = name === 'telegram' ? ' Telegram' : ' Settings';
       const breadcrumb = document.querySelector('.nx-breadcrumb b');
-      if(breadcrumb) breadcrumb.textContent = name === 'telegram' ? 'Telegram' : 'Settings';
+      if(breadcrumb) breadcrumb.textContent = name === 'telegram' ? 'Telegram' : name === 'qos' ? 'Settings / QoS' : 'Settings';
 
 
       if (name === 'iface') {
@@ -302,38 +303,62 @@
     return payload;
   }
 
-  function lockBodyScroll() {
+  window.jfetch = jfetch;
+
+  const managedSettingsModals = new Set(['tg-logs-modal', 'iface-logs-modal', 'tg-add-modal', 'admin-logs-modal', 'sec-advanced-modal', 'sec-history-modal']);
+  const settingsScrollOwners = new Set();
+  let previousPadding = null;
+  function lockBodyScroll(modal) {
+    settingsScrollOwners.add(modal);
+    if (previousPadding !== null) return;
+    previousPadding = document.body.style.paddingInlineEnd;
     const sbw = window.innerWidth - document.documentElement.clientWidth;
     document.body.classList.add('modal-open');
-    if (sbw > 0) document.body.style.paddingRight = sbw + 'px';
+    if (sbw > 0) document.body.style.paddingInlineEnd = sbw + 'px';
   }
-  function unlockBodyScroll() {
+  function unlockBodyScroll(modal) {
+    if (!settingsScrollOwners.delete(modal) || settingsScrollOwners.size) return;
     document.body.classList.remove('modal-open');
-    document.body.style.paddingRight = '';
+    if (previousPadding !== null) document.body.style.paddingInlineEnd = previousPadding;
+    previousPadding = null;
   }
   function pinModals() {
-    ['tg-logs-modal', 'iface-logs-modal', 'tg-add-modal', 'admin-logs-modal', 'sec-advanced-modal', 'sec-history-modal'].forEach(id => {
+    managedSettingsModals.forEach(id => {
       const el = document.getElementById(id);
       if (el && el.parentElement !== document.body) document.body.appendChild(el);
     });
   }
   function openModal(nodeOrId) {
     const m = typeof nodeOrId === 'string' ? document.getElementById(nodeOrId) : nodeOrId;
-    if (!m) return;
-    m.classList.add('open'); lockBodyScroll();
+    if (!m || m.classList.contains('open')) return;
+    const opener = document.activeElement;
+    m.classList.add('open'); lockBodyScroll(m);
+    if (managedSettingsModals.has(m.id)) {
+      m.setAttribute('aria-hidden','false');
+      window.WGDialogAccess?.open(m, () => {
+        // Use the existing cancel control. Advanced security restores its draft.
+        const button = m.querySelector('button[data-close],button[data-modal-close],#tg-add-cancel');
+        if (button && !button.disabled) button.click();
+      }, opener);
+    }
   }
   function closeModal(nodeOrId) {
     const m = typeof nodeOrId === 'string' ? document.getElementById(nodeOrId) : nodeOrId;
-    if (!m) return;
-    m.classList.remove('open'); unlockBodyScroll();
+    if (!m || !m.classList.contains('open')) return;
+    m.classList.remove('open');
+    if (managedSettingsModals.has(m.id)) {
+      window.WGDialogAccess?.close(m);
+      m.setAttribute('aria-hidden','true');
+    }
+    unlockBodyScroll(m);
   }
   window.openModal = openModal;
   window.closeModal = closeModal;
 
   document.addEventListener('click', (e) => {
     if (e.target.matches('[data-close], [data-modal-close], .modal-backdrop')) {
-      const m = e.target.closest('.modal') || document.querySelector('.modal.open');
-      if (m) closeModal(m);
+      const m = e.target.closest('.modal.open');
+      if (m && settingsScrollOwners.has(m)) closeModal(m);
     }
   });
 
@@ -367,6 +392,7 @@
   };
 
   window.confirmDialog = function confirmDialog({ title='Confirm', body='Are you sure?', okText='OK', cancelText='Cancel' } = {}) {
+    if(window.wgConfirm)return window.wgConfirm({title,body,okText,cancelText});
     const sheet = document.getElementById('ui-confirm');
     const t = document.getElementById('ui-confirm-title');
     const b = document.getElementById('ui-confirm-body');
@@ -840,14 +866,16 @@ document.getElementById('rt-restart')
     chip.textContent = (IFACE_SCOPE === 'local' ? 'Local' : 'Node') + ' · ' + (isUp ? 'Up' : 'Down');
   }
 
-  function setActions({ save, scope, target }) {
+  function setActions({ save, scope, target, protocol }) {
     const btnSave = $('#iface-save');
     const btnUp   = $('#iface-up');
     const btnDn   = $('#iface-down');
     if (btnSave) {
       btnSave.disabled = !save;
-      btnSave.title    = save ? '' : 'Editing interface settings on nodes is disabled';
+      btnSave.title = save ? '' : protocol === 'amneziawg' ? 'Manage this device in AmneziaWG.' : 'Editing interface settings on nodes is disabled';
     }
+    ['i-listen','i-dns','i-mtu'].forEach(id => { const el=document.getElementById(id); if(el) el.disabled=!save; });
+    const note = $('#nv-iface-edit-note'); if (note) note.textContent = protocol === 'amneziawg' ? 'Managed AWG network settings are edited in AmneziaWG.' : scope === 'node' ? 'Network settings are read-only for remote devices.' : 'Listener and client defaults · local device';
     if (btnUp) { btnUp.dataset.scope = scope; btnUp.dataset.target = String(target ?? ''); }
     if (btnDn) { btnDn.dataset.scope = scope; btnDn.dataset.target = String(target ?? ''); }
 
@@ -909,7 +937,7 @@ document.getElementById('rt-restart')
       const r = await fetch('/api/get-interfaces', { credentials:'same-origin' });
       if (!r.ok) throw new Error('HTTP '+r.status);
       const j = await r.json();
-      sel.innerHTML = (j.interfaces || []).map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+      (j.interfaces || []).forEach(i => { const option = document.createElement('option'); option.value = i.id; option.dataset.protocol = i.protocol || 'wireguard'; option.textContent = `${i.name} · ${option.dataset.protocol === 'amneziawg' ? 'AWG' : 'WG'}`; sel.appendChild(option); });
       if (sel.options.length) {
         sel.value = sel.options[0].value;
         await loadIfaceLocal(sel.value);
@@ -931,6 +959,8 @@ document.getElementById('rt-restart')
     });
   });
 
+  function selProtocol() { return $('#iface-select')?.selectedOptions?.[0]?.dataset.protocol || 'wireguard'; }
+
   async function loadIfaceLocal(id) {
     if (!id) return;
     clearEndpointEdits();
@@ -941,7 +971,8 @@ document.getElementById('rt-restart')
       if (!r.ok) throw new Error('HTTP '+r.status);
       const j = await r.json();
       ifaceView(j);
-      setActions({ save:true, scope:'local', target:id });
+      const protocol = j.protocol || selProtocol();
+      setActions({ save:protocol !== 'amneziawg', scope:'local', target:id, protocol });
     } catch (e) {
       if (e.name !== 'AbortError') { console.error(e); toast('Failed to load interface details', 'error'); }
     }
@@ -1010,7 +1041,7 @@ document.getElementById('rt-restart')
       const r = await fetch(`/api/nodes/${nid}/interfaces`, { credentials:'same-origin', cache:'no-store' });
       const j = await r.json();
       NODE_IFACES = Array.isArray(j.interfaces) ? j.interfaces : [];
-      sel.innerHTML = NODE_IFACES.map(it => `<option value="${it.name}">${it.name}</option>`).join('');
+      NODE_IFACES.forEach(it => { const option = document.createElement('option'); option.value = it.name; option.dataset.protocol = it.protocol || 'wireguard'; option.textContent = `${it.name} · ${option.dataset.protocol === 'amneziawg' ? 'AWG' : 'WG'}`; sel.appendChild(option); });
       if (sel.options.length) {
         sel.value = sel.options[0].value;
         await loadIfaceNode(sel.value);
@@ -1116,7 +1147,7 @@ document.getElementById('rt-restart')
     const idx = NODE_IFACES.findIndex(x => x.name === name);
     if (idx >= 0) NODE_IFACES[idx] = { ...NODE_IFACES[idx], ...meta };
     ifaceView(meta);
-    setActions({ save:false, scope:'node', target:name });
+    setActions({ save:false, scope:'node', target:name, protocol:meta.protocol || selProtocol() });
   }
 
   async function refreshIfaceStatusNode() {
@@ -1198,8 +1229,9 @@ document.getElementById('rt-restart')
     statusPollNode();
   });
 
+
   $('#iface-save')?.addEventListener('click', async () => {
-    if (IFACE_SCOPE !== 'local') return; 
+    if (IFACE_SCOPE !== 'local' || $('#iface-save')?.disabled) return; 
     const iid = $('#iface-select')?.value; if (!iid) return;
     const payload = {
       listen_port: Number($('#i-listen')?.value || 0) || null,
@@ -1763,6 +1795,8 @@ document.getElementById('rt-restart')
     function renderNetworkChips(hostId, list, kind) {
       const host = $s(hostId); if (!host) return;
       host.innerHTML = '';
+      const count = document.querySelector(`[data-nv-count="${kind}"]`);
+      if (count) count.textContent = `${list.length} ${list.length === 1 ? 'rule' : 'rules'}`;
       if (!list.length) {
         host.innerHTML = `<span class="sec-trust-empty"><i class="fa-solid fa-shield"></i> ${kind === 'deny' ? 'No permanent deny entries.' : 'No trusted addresses — every valid client IP is eligible for temporary blocking.'}</span>`;
         return;
@@ -1789,6 +1823,8 @@ document.getElementById('rt-restart')
       temporaryAllows = Array.isArray(rows) ? rows : [];
       const host = $s('sec-temp-allow-list'); if (!host) return;
       host.innerHTML = '';
+      const count = document.querySelector('[data-nv-count=temporary]');
+      if (count) count.textContent = `${temporaryAllows.length} ${temporaryAllows.length === 1 ? 'rule' : 'rules'}`;
       if (!temporaryAllows.length) {
         host.innerHTML = '<span class="sec-trust-empty"><i class="fa-solid fa-clock"></i> No temporary allow entries.</span>';
         return;
@@ -1930,7 +1966,7 @@ document.getElementById('rt-restart')
 
       host.className = 'sec-firewall-status ' + (usable ? 'is-good' : 'is-warn');
       if (usable) {
-        host.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>nftables ready · WG Panel can manage its dedicated temporary-block table</span>';
+        host.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>nftables readable · live rule enforcement not verified</span>';
         if (remedy) remedy.hidden = true;
         if (toggle) { toggle.disabled = false; toggle.removeAttribute('aria-disabled'); }
       } else {
@@ -1960,7 +1996,7 @@ document.getElementById('rt-restart')
       try {
         const result = await jfetch('/api/security/http-protection/capabilities');
         renderFirewallStatus(result?.firewall || {});
-        if (showToast) toast(result?.firewall?.usable ? 'nftables is ready.' : 'Host firewall is still unavailable. Application blocking remains active.', result?.firewall?.usable ? 'success' : 'warn');
+        if (showToast) toast(result?.firewall?.usable ? 'nftables is readable; enforcement is not verified.' : 'Host firewall is still unavailable. Application blocking remains active.', result?.firewall?.usable ? 'success' : 'warn');
       } catch (e) {
         if (showToast) toast('Could not recheck nftables: ' + (e?.message || 'unknown'), 'error');
       }
@@ -1982,7 +2018,7 @@ document.getElementById('rt-restart')
         const networkText = [network.country_code, network.asn].filter(Boolean).join(' · ');
         tr.innerHTML = `
           <td><code class="sec-ip-code"><i class="fa-solid fa-user-lock"></i> ${escapeHtml(block.ip || '')}</code>${networkText ? `<small class="sec-ip-meta">${escapeHtml(networkText)}</small>` : ''}</td>
-          <td><span class="sec-category">${escapeHtml(category || 'security trigger')}</span><span class="sec-reason">${escapeHtml(block.reason || 'Threshold reached')}</span>${block.firewall ? '<small class="sec-firewall-badge"><i class="fa-solid fa-shield"></i> host firewall</small>' : ''}</td>
+          <td><span class="sec-category">${escapeHtml(category || 'security trigger')}</span><span class="sec-reason">${escapeHtml(block.reason || 'Threshold reached')}</span>${block.firewall ? '<small class="sec-firewall-badge"><i class="fa-solid fa-shield"></i> firewall rule recorded</small>' : ''}</td>
           <td><span class="sec-offense">${Number(block.offenses || 1)}</span></td>
           <td>${until && !isNaN(until) ? escapeHtml(_fmtLocal(until)) : '—'}</td>
           <td><span class="sec-remaining"><i class="fa-regular fa-clock"></i> ${humanSeconds(block.remaining_seconds)}</span></td>
@@ -2151,6 +2187,7 @@ document.getElementById('rt-restart')
           const geo = row.geo || {};
           const network = [geo.country_code, geo.asn, geo.provider].filter(Boolean).join(' · ');
           const tr = document.createElement('tr');
+          tr.dataset.eventTone = ({block:"danger",monitor_trigger:"warning",login_trigger:"warning",manual_release:"success",auto_release:"success",temporary_allow:"info"})[row.type] || "neutral";
           tr.innerHTML = `<td>${date && !isNaN(date) ? escapeHtml(_fmtLocal(date)) : '—'}</td><td><code>${escapeHtml(row.ip || '—')}</code></td><td><span class="sec-event-type">${escapeHtml(String(row.type || 'event').replaceAll('_',' '))}</span></td><td>${escapeHtml(String(row.category || '—').replaceAll('_',' '))}</td><td>${escapeHtml(row.reason || '—')}</td><td>${escapeHtml(network || '—')}</td>`;
           body.appendChild(tr);
         }
@@ -2181,7 +2218,13 @@ document.getElementById('rt-restart')
       const ip = unblock.dataset.ip || ''; if (!ip) return;
       const ok = await confirmDialog({ title:'Release temporary block?', body:`Allow ${ip} to access the panel again immediately? Its offense counter remains for repeat-offender escalation.`, okText:'Release' });
       if (!ok) return;
-      try { await jfetch('/api/security/http-protection/unban', { method:'POST', body:{ip} }); toast(`${ip} released`, 'success'); await loadSecurity(); await loadHistory(false); }
+      try {
+        const result = await jfetch('/api/security/http-protection/unban', { method:'POST', body:{ip} });
+        if (result?.firewall_release_confirmed === false && (firewallCapability?.configured || firewallCapability?.available)) {
+          toast(`${ip}: application block released; host firewall release not confirmed.`, 'warn');
+        } else { toast(`${ip} released`, 'success'); }
+        await loadSecurity(); await loadHistory(false);
+      }
       catch (e) { toast('Release failed: ' + (e?.message || 'unknown'), 'error'); }
     });
 
@@ -2306,21 +2349,32 @@ document.getElementById('rt-restart')
     function updateChips(state) {
       const enabled = !!state.enabled;
       const hasTok  = !!state.has_token;
-      const admins  = Array.isArray(state.admins) ? state.admins.length : (state.admin_count || 0);
+      const admins = Array.isArray(state.admins) ? state.admins.length : state.admin_count;
       const ce = $('#tg-chip-enabled'), ct = $('#tg-chip-token'), ca = $('#tg-chip-admins');
-      if (ce) { ce.textContent = 'Notifications: ' + (enabled ? 'On' : 'Off'); ce.className = 'chip ' + (enabled ? 'green' : 'gray'); }
-      if (ct) { ct.textContent = 'Token: ' + (hasTok ? 'Set' : 'Not set'); ct.className = 'chip ' + (hasTok ? 'green' : 'red'); }
-      if (ca) { ca.textContent = 'Recipients: ' + admins; ca.className = 'chip ' + (admins > 0 ? 'blue' : 'gray'); }
+      if (ce) { ce.textContent = (enabled ? 'Enabled' : 'Paused'); ce.className = 'chip ' + (enabled ? 'green' : 'gray'); }
+      if (ct) { ct.textContent = (hasTok ? 'Saved' : 'Missing'); ct.className = 'chip ' + (hasTok ? 'green' : 'red'); }
+      if (ca && admins != null) { ca.textContent = String(admins); ca.className = 'chip ' + (admins > 0 ? 'blue' : 'gray'); }
+    }
+    let runtimeBusy=false, runtimeState=null, runtimeGeneration=0;
+    function runtimeControls(st){
+      runtimeState=st;
+      document.querySelectorAll('[data-tg-runtime]').forEach(button=>{
+        const action=button.dataset.tgRuntime;
+        button.hidden=!st.has_token||(action==='resume'?!!st.bot_running:!st.bot_running);
+        button.disabled=runtimeBusy||!st.has_token||(action==='restart'&&!st.bot_running);
+      });
     }
     function updateStatusChips(st) {
+      runtimeControls(st);
       const b = $('#tg-chip-bot'), ls = $('#tg-chip-seen');
-      if (b) { const on = !!st.bot_online; b.textContent = 'Bot: ' + (on ? 'Online' : 'Offline'); b.className = 'chip ' + (on ? 'green' : 'red'); }
-      if (ls){ const has = !!st.last_seen; ls.textContent = 'Last seen: ' + (has ? fmtLocal(st.last_seen) : '—'); ls.className = 'chip ' + (has ? 'blue' : 'gray'); }
+      if (b) { const on = !!st.bot_online; b.textContent = ({stopped:'Stopped',stopping:'Stopping…',disconnected:'Disconnected',waiting_for_worker:'Waiting for worker',running_heartbeat_stale:'Heartbeat stale'})[st.state] || (on?'Online':'Offline'); b.className='chip '+(on?'green':st.state==='offline'?'red':'gray'); }
+      if (ls){ const has = !!st.last_seen&&st.bot_online; ls.textContent = (has ? fmtLocal(st.last_seen) : 'No heartbeat'); ls.className = 'chip ' + (has ? 'blue' : 'gray'); }
     }
 
     async function loadSettings() {
       try {
         const s = await jfetch('/api/telegram/settings');
+        runtimeControls(s);
         $('#tg-enabled').checked = !!s.enabled;
         if ($('#tg-notice-language')) {
           const languageSelect = $('#tg-notice-language');
@@ -2348,7 +2402,7 @@ document.getElementById('rt-restart')
         setChecked('tg-n-backup-failed',  n.backup_failed);
         setChecked('tg-n-update-success', n.update_success);
         setChecked('tg-n-update-failed',  n.update_failed);
-        updateChips({ enabled: s.enabled, has_token: s.has_token, admins: [] });
+        updateChips({ enabled: s.enabled, has_token: s.has_token });
       } catch { toast('Failed to load Telegram settings', 'error'); }
     }
     async function saveSettings() {
@@ -2373,7 +2427,7 @@ document.getElementById('rt-restart')
       try {
         await jfetch('/api/telegram/settings', { method:'POST', body: payload });
         toast('Telegram settings saved', 'success');
-        updateChips({ enabled: payload.enabled, has_token: ($('#tg-token').placeholder.startsWith('•')), admins: [] });
+        updateChips({ enabled: payload.enabled, has_token: ($('#tg-token').placeholder.startsWith('•')) });
       } catch (e) { toast('Save failed: ' + e.message, 'error'); }
     }
     async function updateToken() {
@@ -2383,11 +2437,12 @@ document.getElementById('rt-restart')
       if (!tok) { toast('Enter a bot token', 'error'); return; }
       save.disabled = clear.disabled = true;
       try {
-        await jfetch('/api/telegram/token', { method:'POST', body: { bot_token: tok } });
+        const result=await jfetch('/api/telegram/token', { method:'POST', body: { bot_token: tok } });
         if (field.value.trim() === tok) field.value = '';
         field.placeholder = '•••••• (token already set)';
-        toast('Bot token updated', 'success');
-        updateChips({ enabled: $('#tg-enabled').checked, has_token: true, admins: [] });
+        toast(result.warning||result.message||'Token saved. Bot reloads automatically when enabled.',result.warning?'warning':'success');
+        runtimeGeneration++;await loadStatus();
+        updateChips({ enabled: $('#tg-enabled').checked, has_token: true });
       } catch (e) { toast('Token update failed: ' + e.message, 'error'); }
       finally { save.disabled = clear.disabled = false; }
     }
@@ -2401,9 +2456,10 @@ document.getElementById('rt-restart')
         const result=await jfetch('/api/telegram/token', { method:'DELETE' });
         $('#tg-token').value = '';
         $('#tg-token').placeholder = '123456:ABC-DEF...';
-        toast(result.warning||'Bot token cleared', result.warning?'warning':'success');
+        toast(result.message||result.warning||'Bot token cleared', result.warning?'warning':'success');
+        runtimeGeneration++;await loadStatus();
         if(result.warning){const status=$('#tg-delivery-status');if(status)status.textContent=result.warning;}
-        updateChips({ enabled: $('#tg-enabled').checked, has_token: false, admins: [] });
+        updateChips({ enabled: $('#tg-enabled').checked, has_token: false });
       } catch (e) { toast('Clear failed: ' + e.message, 'error'); }
       finally { save.disabled = clear.disabled = false; }
     }
@@ -2444,7 +2500,8 @@ document.getElementById('rt-restart')
     );
 
     async function loadStatus() {
-      try { const j = await jfetch('/api/telegram/status'); updateStatusChips(j); } catch {}
+      const generation=runtimeGeneration;
+      try { const j = await jfetch('/api/telegram/status'); if(generation===runtimeGeneration)updateStatusChips(j); } catch {}
     }
 
     function renderAdmins(list) {
@@ -2532,9 +2589,13 @@ document.getElementById('rt-restart')
       const params = new URLSearchParams({ format:'json', limit:'800' });
       if (q) params.set('q', q); if (level) params.set('level', level);
       if (fromV) params.set('from', fromV); if (toV) params.set('to', toV);
-      const j = await jfetch('/api/telegram/logs?' + params.toString()).catch(()=>({logs:[]}));
+      const counter = $('#tg-log-count');
+      let j;
+      try { j = await jfetch('/api/telegram/logs?' + params.toString()); }
+      catch (_) { if(counter) counter.textContent='Unable to load events'; list.textContent='Could not retrieve bot logs. Try Refresh.'; return; }
       const logs = Array.isArray(j.logs) ? j.logs : [];
-      if (!logs.length) { list.innerHTML = `<div class="log-row" style="opacity:.7">(no logs yet)</div>`; return; }
+      if(counter) counter.textContent=`${logs.length} matching events · maximum 800`;
+      if (!logs.length) { list.innerHTML = `<div class="log-row cp-log-empty">No matching bot events</div>`; return; }
       list.innerHTML = logs.map(x => {
         const dt = formatStamp(x);
         const ts = `<span class="log-ts">[${dt.text}] · ${dt.ago}</span>`;
@@ -2605,7 +2666,7 @@ document.getElementById('rt-restart')
       try {
         await jfetch('/api/telegram/settings',{method:'POST',body:{enabled:desired}});
         const chip=$('#tg-chip-enabled');
-        if(chip){chip.textContent='Notifications: '+(desired?'On':'Off');chip.className='chip '+(desired?'green':'gray');}
+        if(chip){chip.textContent=(desired?'Enabled':'Paused');chip.className='chip '+(desired?'green':'gray');}
         if(status)status.textContent='Saved';
         toast('Telegram delivery '+(desired?'enabled':'disabled'),'success');
       } catch(error) {
@@ -2614,6 +2675,21 @@ document.getElementById('rt-restart')
         toast('Save failed: '+error.message,'error');
       } finally {toggle.disabled=false;}
     });
+    document.querySelectorAll('[data-tg-runtime]').forEach(button=>button.addEventListener('click',async()=>{
+      if(runtimeBusy||button.disabled)return;
+      const action=button.dataset.tgRuntime, message=$('#tg-runtime-message');
+      if(action==='stop'&&!await confirmDialog({title:'Stop administrator bot?',body:'Bot commands and Telegram delivery pause. The token and notification preferences are retained.',okText:'Stop bot'}))return;
+      runtimeBusy=true;runtimeGeneration++;
+      if(runtimeState)runtimeControls(runtimeState);
+      if(message)message.textContent='Saving change…';
+      try{
+        const result=await jfetch('/api/telegram/runtime',{method:'POST',body:{action}});
+        if(message)message.textContent=result.warning||result.message||'Waiting for worker confirmation.';
+        if(runtimeState)runtimeControls({...runtimeState,bot_running:!!result.bot_running});
+        toast(result.warning||result.message||'Bot state saved',result.warning?'warning':'success');
+      }catch(error){if(message)message.textContent='Change not confirmed. Refresh status before retrying.';toast(error.message,'error');}
+      finally{runtimeBusy=false;if(runtimeState)runtimeControls(runtimeState);await loadStatus();}
+    }));
     $('#tg-save')?.addEventListener('click',   saveSettings);
     $('#tg-token-form')?.addEventListener('submit', event => { event.preventDefault(); updateToken(); });
     $('#tg-clear-token')?.addEventListener('click',  clearToken);
@@ -2624,7 +2700,7 @@ document.getElementById('rt-restart')
     $('#tg-add-cancel')?.addEventListener('click', () => closeModal('tg-add-modal'));
     $('#tg-add-modal')?.addEventListener('click', e => { if (e.target.id === 'tg-add-modal') closeModal('tg-add-modal'); });
 
-    $('#open-logs-telegram')?.addEventListener('click', async () => { await loadTgLogs(); openModal('tg-logs-modal'); });
+    $('#open-logs-telegram')?.addEventListener('click', async () => { openModal('tg-logs-modal'); const c=$('#tg-log-count'); if(c)c.textContent='Loading events…'; await loadTgLogs(); });
     $('#tg-logs-refresh')?.addEventListener('click', () => loadTgLogs());
     $('#tg-logs-apply')?.addEventListener('click',   () => loadTgLogs());
     $('#tg-logs-clear')?.addEventListener('click', async () => {
@@ -2646,7 +2722,7 @@ document.getElementById('rt-restart')
       await loadSettings();
       await loadAdmins();
       await loadStatus();
-      setInterval(loadStatus, 60000);
+      setInterval(()=>{if(!document.hidden&&!runtimeBusy)loadStatus();}, 5000);
     });
   })();
 
@@ -2695,7 +2771,11 @@ document.getElementById('rt-restart')
       try {
         const username = (uinput.value || '').trim();
         if (!username) throw new Error('Empty username');
-        await jfetch('/api/admin/rename',   { method:'POST', body:{ username } });
+        const passwordField = $('#admin-rename-password');
+        const current = passwordField?.value || '';
+        if (!current) throw new Error('Enter your current password');
+        try { await jfetch('/api/admin/rename', { method:'POST', body:{ username, current } }); }
+        finally { passwordField.value = ''; }
         toast('Username updated', 'success');
         await refreshAdmin();
       } catch (e2) { toast(e2.message || 'Rename failed', 'error'); }
@@ -2851,7 +2931,9 @@ async function loadAdminLogs() {
       const qs = new URLSearchParams({ q, action: a, from: f, to: t, limit: '500' });
       const j = await jfetch(`${ENDPOINT}?${qs.toString()}`);
 
-      const rows = (j.logs || []).map(x => {
+      const events=Array.isArray(j.logs)?j.logs:[];
+      const counter=$('#al-log-count');if(counter)counter.textContent=`${events.length} matching events · maximum 500`;
+      const rows = events.map(x => {
       const stamp = formatStamp(x);
 
       const adminId   = escapeHTML(x.admin_id || '—');
@@ -2903,6 +2985,7 @@ async function loadAdminLogs() {
         });
       } catch (e) {
         console.error(e);
+        const counter=$('#al-log-count');if(counter)counter.textContent='Unable to load events';
         toast('Failed to load admin logs', 'error');
       }
     }
@@ -2954,7 +3037,8 @@ async function loadAdminLogs() {
       $('#al-autoref')?.addEventListener('change', (e) => {
         if (e.target.checked) {
           loadAdminLogs();
-          alTimer = setInterval(loadAdminLogs, 5000);
+          if(alTimer) clearInterval(alTimer);
+          alTimer = setInterval(()=>{ if($('#admin-logs-modal')?.classList.contains('open')&&!document.hidden)loadAdminLogs(); }, 5000);
         } else if (alTimer) {
           clearInterval(alTimer);
           alTimer = null;
@@ -3275,7 +3359,7 @@ async function loadAdminLogs() {
   function fillInterfaceSelect(preferred = '') {
     const select = byId('traffic-interface'); if (!select) return;
     const rows = matchingInterfaces();
-    select.innerHTML = rows.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} · ${escapeHtml(t.address || '')}</option>`).join('');
+    select.innerHTML = rows.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} · ${t.protocol === 'amneziawg' ? 'AWG' : 'WG'} · ${escapeHtml(t.address || '')}</option>`).join('');
     if (preferred && rows.some(t => t.name === preferred)) select.value = preferred;
     fillPeerSelect();
   }
@@ -3290,7 +3374,7 @@ async function loadAdminLogs() {
     const peers = selectedTarget()?.peers || [];
     select.innerHTML = peers.map(p => `<option value="${escapeHtml(p.address || '')}">${escapeHtml(p.name || 'Peer')} · ${escapeHtml(p.address || '')}</option>`).join('');
     if (preferredAddress && peers.some(p => String(p.address) === String(preferredAddress))) select.value = preferredAddress;
-    if (note) note.textContent = select.value ? `WireGuard source: ${select.value}` : (peers.length ? '' : 'No peers are known for this interface.');
+    if (note) note.textContent = select.value ? `Tunnel source: ${select.value}` : (peers.length ? '' : 'No peers are known for this interface.');
   }
 
   function syncScopeUI() {
@@ -3462,9 +3546,9 @@ async function loadAdminLogs() {
   function policyFromEditor() {
     const location=currentLocation(), sourceMode=byId('traffic-source-mode')?.value || 'interface', iface=byId('traffic-interface')?.value || '';
     const name=(byId('traffic-policy-name')?.value || '').trim() || 'Traffic policy';
-    if (!iface) throw new Error('Choose a WireGuard interface.');
+    if (!iface) throw new Error('Choose a tunnel interface.');
     const sourceIp=sourceMode === 'peer' ? (byId('traffic-peer')?.value || '') : '';
-    if (sourceMode === 'peer' && !sourceIp) throw new Error('Choose a WireGuard peer.');
+    if (sourceMode === 'peer' && !sourceIp) throw new Error('Choose a tunnel peer.');
     if (!editorTags.domains.length && !editorTags.cidrs.length && !editorTags.countries.length) throw new Error('Add at least one domain, IP/CIDR or country.');
     return { id:(byId('traffic-policy-id')?.value || '').trim(), name, enabled:!!byId('traffic-policy-enabled')?.checked, location, node_id:location === 'node' ? currentNodeId() : null, interface:iface, source_mode:sourceMode, source_ip:sourceIp, domains:[...editorTags.domains], cidrs:[...editorTags.cidrs], countries:[...editorTags.countries] };
   }
@@ -3558,7 +3642,7 @@ async function loadAdminLogs() {
     if(ok&&packets>0){headline='Live blocking confirmed';summary=`This policy is correctly loaded and has already blocked ${packets.toLocaleString()} matching packet${packets===1?'':'s'}.`;stateClass='is-live';icon='fa-shield-heart';}
     else if(ok){headline='Ready to block';summary='The live rules match this policy. No matching client traffic has reached the rule yet.';stateClass='is-ready';icon='fa-shield-circle-check';}
     byId('traffic-verify-heading').textContent=`Check policy setup · ${policy?.name||result?.policy_name||'Traffic policy'}`;
-    host.innerHTML=`<div class="traffic-test-summary ${stateClass}"><span class="traffic-test-summary__icon"><i class="fa-solid ${icon}"></i></span><span><b>${escapeHtml(headline)}</b><small>${escapeHtml(summary)}</small></span><em>${escapeHtml(headline)}</em></div>${renderProtectedChips(policy)}<div class="traffic-test-grid">${checks.map(row=>`<div class="traffic-test-row is-${escapeHtml(row.status||'info')}"><i class="fa-solid ${friendlyCheckIcon(row)}"></i><span><b>${escapeHtml(row.label||row.key||'Check')}</b><small>${escapeHtml(row.detail||'')}</small></span><em>${escapeHtml(friendlyCheckName(row,packets))}</em></div>`).join('')}</div><div class="traffic-test-counters"><span><i class="fa-solid fa-ban"></i><b>${packets.toLocaleString()}</b><small>packets actually blocked</small></span><span><i class="fa-solid fa-database"></i><b>${humanBytes(bytes)}</b><small>traffic actually blocked</small></span><span><i class="fa-solid fa-circle-info"></i><small>${packets>0?'Real forwarded traffic has hit this policy.':'The setup is ready, but only a real WireGuard client packet can increase these counters.'}</small></span></div>`;
+    host.innerHTML=`<div class="traffic-test-summary ${stateClass}"><span class="traffic-test-summary__icon"><i class="fa-solid ${icon}"></i></span><span><b>${escapeHtml(headline)}</b><small>${escapeHtml(summary)}</small></span><em>${escapeHtml(headline)}</em></div>${renderProtectedChips(policy)}<div class="traffic-test-grid">${checks.map(row=>`<div class="traffic-test-row is-${escapeHtml(row.status||'info')}"><i class="fa-solid ${friendlyCheckIcon(row)}"></i><span><b>${escapeHtml(row.label||row.key||'Check')}</b><small>${escapeHtml(row.detail||'')}</small></span><em>${escapeHtml(friendlyCheckName(row,packets))}</em></div>`).join('')}</div><div class="traffic-test-counters"><span><i class="fa-solid fa-ban"></i><b>${packets.toLocaleString()}</b><small>packets actually blocked</small></span><span><i class="fa-solid fa-database"></i><b>${humanBytes(bytes)}</b><small>traffic actually blocked</small></span><span><i class="fa-solid fa-circle-info"></i><small>${packets>0?'Real forwarded traffic has hit this policy.':'The setup is ready, but only a real tunnel client packet can increase these counters.'}</small></span></div>`;
     setHidden(card,false); card.scrollIntoView({behavior:'smooth',block:'center'});
   }
 
@@ -3568,7 +3652,7 @@ async function loadAdminLogs() {
   function renderManualTrafficResult(result) {
     const host=byId('traffic-test-target-result'); if(!host)return;
     const verdict=String(result?.verdict||'not_blocked'), rows=Array.isArray(result?.results)?result.results:[];
-    const summary=verdict==='blocked'?'Every usable resolved address matches this policy’s live block rule.':verdict==='partial'?'Some resolved addresses are blocked while others are currently allowed.':verdict==='not_applicable'?'The resolved address family is not used by this WireGuard peer.':'No usable resolved address matches this policy’s live block rule.';
+    const summary=verdict==='blocked'?'Every usable resolved address matches this policy’s live block rule.':verdict==='partial'?'Some resolved addresses are blocked while others are currently allowed.':verdict==='not_applicable'?'The resolved address family is not used by this tunnel peer.':'No usable resolved address matches this policy’s live block rule.';
     host.hidden=false;host.style.display='block';
     host.innerHTML=`<div class="traffic-manual-verdict is-${escapeHtml(verdict)}"><span><i class="fa-solid ${manualVerdictIcon(verdict)}"></i></span><div><b>${escapeHtml(manualVerdictText(verdict))}</b><small>${escapeHtml(summary)}</small></div><em>${escapeHtml(String(result?.target||''))}</em></div><div class="traffic-manual-resolved">${rows.length?rows.map(row=>`<div class="traffic-manual-resolved__row ${row.applicable===false?'is-skip':row.blocked?'is-blocked':'is-allowed'}"><span><i class="fa-solid ${row.applicable===false?'fa-circle-minus':row.blocked?'fa-ban':'fa-circle-check'}"></i><b>${escapeHtml(row.ip||'')}</b><small>IPv${escapeHtml(String(row.version||''))}</small></span><span>${Array.isArray(row.matches)&&row.matches.length?row.matches.map(m=>`<code>${escapeHtml(m.label||m.kind||'Matched rule')}</code>`).join(' '):`<small>${escapeHtml(row.note||(row.applicable===false?'Not used by this peer':'No matching block rule'))}</small>`}</span><em>${row.applicable===false?'Not used':row.blocked?'Blocked':'Allowed'}</em></div>`).join(''):'<div class="traffic-manual-resolved__empty">No usable destination address was resolved.</div>'}</div><div class="traffic-manual-foot"><i class="fa-solid fa-shield-halved"></i><span>${escapeHtml(result?.scope||'')}</span><small>Prediction from the live kernel rules; this does not generate traffic as the peer.</small></div>`;
   }
@@ -3686,7 +3770,7 @@ async function loadAdminLogs() {
   byId('traffic-how-close')?.addEventListener('click',()=>setTrafficHowOpen(false));
   byId('traffic-how-popover')?.addEventListener('click',e=>e.stopPropagation());
   document.addEventListener('click',e=>{const pop=byId('traffic-how-popover'), trigger=byId('traffic-how-trigger'); if(!pop || pop.hidden) return; if(e.target.closest('#traffic-how-trigger') || e.target.closest('#traffic-how-popover')) return; setTrafficHowOpen(false);});
-  byId('traffic-location')?.addEventListener('change',()=>{syncScopeUI();fillNodeSelect();fillInterfaceSelect();});byId('traffic-node')?.addEventListener('change',()=>fillInterfaceSelect());byId('traffic-interface')?.addEventListener('change',()=>fillPeerSelect());byId('traffic-source-mode')?.addEventListener('change',()=>{syncScopeUI();fillPeerSelect();});byId('traffic-peer')?.addEventListener('change',()=>{const note=byId('traffic-peer-address');if(note)note.textContent=byId('traffic-peer')?.value?`WireGuard source: ${byId('traffic-peer').value}`:'';});
+  byId('traffic-location')?.addEventListener('change',()=>{syncScopeUI();fillNodeSelect();fillInterfaceSelect();});byId('traffic-node')?.addEventListener('change',()=>fillInterfaceSelect());byId('traffic-interface')?.addEventListener('change',()=>fillPeerSelect());byId('traffic-source-mode')?.addEventListener('change',()=>{syncScopeUI();fillPeerSelect();});byId('traffic-peer')?.addEventListener('change',()=>{const note=byId('traffic-peer-address');if(note)note.textContent=byId('traffic-peer')?.value?`Tunnel source: ${byId('traffic-peer').value}`:'';});
   byId('traffic-policy-save')?.addEventListener('click',addOrUpdatePolicy);byId('traffic-refresh')?.addEventListener('click',loadTraffic);
   byId('traffic-verify-close')?.addEventListener('click',closeVerify);byId('traffic-manual-close')?.addEventListener('click',closeManual);
   byId('traffic-test-target-run')?.addEventListener('click',manualTestDestination);byId('traffic-test-target')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();manualTestDestination();}});byId('traffic-test-target')?.addEventListener('input',e=>renderManualAutocomplete(e.target.value));byId('traffic-test-target')?.addEventListener('focus',e=>renderManualAutocomplete(e.target.value));
