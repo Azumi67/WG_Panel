@@ -1,0 +1,21 @@
+{
+  "phase": "seasonal-b",
+  "designs": 14,
+  "assets": [
+    "control-chevron",
+    "control-clock",
+    "control-monitor",
+    "control-protection",
+    "control-provision",
+    "control-queue",
+    "control-review",
+    "control-shop",
+    "control-switch-off",
+    "control-switch-on",
+    "control-switch-pending",
+    "control-switch-unknown",
+    "control-telegram",
+    "control-workers"
+  ],
+  "renderer": "Scoped CSS masks and native checkbox backgrounds; no new font aliases."
+}
