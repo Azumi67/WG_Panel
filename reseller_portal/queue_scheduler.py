@@ -1,11 +1,20 @@
 from datetime import timedelta
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 
 MAX_WAIT_SECONDS = 900
 MAX_PENDING_PER_ACCOUNT = 32
 EXECUTION_STATES = ('running', 'review')
 PENDING_STATES = ('queued', *EXECUTION_STATES)
+
+
+def try_account_admission(session, account_id):
+    """Use the existing two-integer transaction-lock namespace, without waiting.
+
+    The caller owns the transaction and must commit or roll it back. This only
+    bounds advisory-lock admission, not connection checkout or all SQL waits.
+    """
+    return bool(session.execute(select(func.pg_try_advisory_xact_lock(0x574751, account_id))).scalar_one())
 
 
 def claim_statement(table, now):

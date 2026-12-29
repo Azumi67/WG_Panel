@@ -1,3 +1,4 @@
+from panel_core.field_encryption import find_token
 import base64
 import hashlib
 import ipaddress
@@ -70,7 +71,7 @@ def document(acc):
         entry=dict(kind=kind,id=rid,values=values,resource=record(resource,SUB_FIELDS if kind=='subscriptions' else PEER_FIELDS),peers=[])
         for peer in peers:
             link=next((x for x in resource.links if x.peer_id==peer.id),None) if kind=='subscriptions' else None
-            entry['peers'].append(dict(data=record(peer,PEER_FIELDS),interface=interface(peer.iface),short_links=[dict(token=x.token,created_at=stamp(x.created_at)) for x in peer.short_links],link={k:getattr(link,k) for k in ('location_label','country_code','flag','sort_order')} if link else None))
+            entry['peers'].append(dict(data={**record(peer,PEER_FIELDS),'status':peer.status},interface=interface(peer.iface),short_links=[dict(token=x.token,created_at=stamp(x.created_at)) for x in peer.short_links],link={k:getattr(link,k) for k in ('location_label','country_code','flag','sort_order')} if link else None))
         if kind=='subscriptions':entry['design']=s.setting(design_key(acc.id,'subscription',rid))
         items.append(entry)
     payload=dict(format='wg-panel-customer-recovery',schema=2,account_id=acc.id,account_created=stamp(acc.created_at),created_at=stamp(s.now()),items=items,
@@ -110,7 +111,7 @@ def prepare(acc,wrapper):
         obj=None
         if kind=='subscriptions':
             if not isinstance(saved.get('token'),str) or not 1<=len(saved['token'])<=128:raise ValueError('Invalid subscription identity.')
-            obj=Subscription.query.filter_by(token=saved.get('token')).first()
+            obj=find_token(Subscription, saved.get('token'))
             if obj:m.own_subscription(acc,obj.id)
             else:added_subs+=1
         existing=[]
@@ -161,7 +162,7 @@ def prepare(acc,wrapper):
             for short in entry.get('short_links',[]):
                 token=short.get('token')
                 if not isinstance(token,str) or not 1<=len(token)<=96 or token in link_tokens:raise ValueError('Invalid or duplicate customer link.')
-                link_tokens.add(token);found=ShortLink.query.filter_by(token=token).first()
+                link_tokens.add(token);found=find_token(ShortLink, token)
                 if found and (not peer or found.peer_id!=peer.id):raise ValueError('A customer link is now assigned to another peer.')
                 date(short.get('created_at'))
             existing.append((entry,peer))
@@ -183,14 +184,28 @@ def prepare(acc,wrapper):
         if len(existing_profiles|{(p['kind'],p['name']) for p in profiles})>effective(acc.spec)['profile_limit']:raise ValueError('Recovery would exceed the saved profile limit.')
     return payload,prepared
 
+def recovery_state(item,obj,entries):
+    
+    
+    if obj is not None or any(peer is not None for _,peer in entries):return 'existing'
+    states=[entry['data'].get('status') for entry,_ in entries]
+    if item['kind']=='subscriptions' and item['resource'].get('enabled') is False:return 'paused'
+    if any(state not in ('online','offline','blocked') for state in states):return 'unknown'
+    if all(state=='online' for state in states) and (item['kind']=='peers' or item['resource'].get('enabled') is True):return 'enabled'
+    return 'paused'
+
+
 def inspection(payload,prepared):
     peers=sum(len(entries) for _,_,_,entries in prepared)
     missing=sum(peer is None for _,_,_,entries in prepared for _,peer in entries)
+    states=[recovery_state(item,obj,entries) for item,obj,_,entries in prepared]
     return dict(ok=True,created_at=payload['created_at'],customers=len(prepared),peers=peers,
         subscriptions=sum(item['kind']=='subscriptions' for item,_,_,_ in prepared),recreated_peers=missing,
         profiles=len(payload.get('profiles',[])),mode='customer-recovery',
+        previously_enabled=states.count('enabled'),previously_paused=states.count('paused'),unknown_state=states.count('unknown'),existing_customers=states.count('existing'),
         fields=['Peer keys and configurations','Subscriptions and portal links','Contacts and limits','Profiles and designs'],
-        notice='Deleted customers return paused. Enable them after recovery to install their configuration locally or on their node. Existing access states and consumed traffic remain unchanged.')
+        notice='Existing access states and consumed traffic remain unchanged. Only fully recreated customers with a recorded enabled state can be queued for resumption. Unknown or mixed states remain paused; current limits still apply.')
+
 
 def lifecycle(obj,saved,acc,ledger=None):
     ledger=ledger or {}
@@ -200,13 +215,19 @@ def lifecycle(obj,saved,acc,ledger=None):
         setattr(obj,key,min(candidates) if candidates else None)
     if not obj.created_at:obj.created_at=s.now()
 
-def restore(acc,payload,prepared,host):
+def restore(acc,payload,prepared,host,*,resume_candidates=None):
     from .shared import design_key
     current_ids=[p.id for _,_,_,entries in prepared for _,p in entries if p]
     if current_ids and not s.sample(acc,host,peer_ids=current_ids):raise ValueError('Current customer usage is unavailable. Retry when connectivity recovers.')
     s.require_active(acc)
+    from .content_policy import check as check_protection
+    ids = [entry['interface']['id'] for _,_,_,entries in prepared for entry,_ in entries]
+    from .interface_ownership import ensure_available
+    ensure_available(ids, acc.id)
+    check_protection(acc.spec, ids)
     for item,obj,values,entries in prepared:
         kind=item['kind'];saved=item['resource']
+        saved_state=recovery_state(item,obj,entries)
         if obj:
             expiry=obj.expires_at;timer=obj.timer_started_at;first=obj.first_used_at
             if isinstance(obj,Peer):
@@ -238,6 +259,8 @@ def restore(acc,payload,prepared,host):
                 db.session.add(ShortLink(peer_id=peer.id,token=short['token'],created_at=date(short.get('created_at')) or s.now()))
             db.session.add(Ownership(account_id=acc.id,peer_id=peer.id,subscription_id=obj.id if kind=='subscriptions' else None,observed_bytes=peer.used_bytes_total,blocked=False))
             if kind=='subscriptions':db.session.add(SubscriptionPeer(subscription_id=obj.id,peer_id=peer.id,owned=True,**{k:v for k,v in (entry.get('link') or {}).items() if k in ('location_label','country_code','flag','sort_order')}))
+        if resume_candidates is not None and saved_state=='enabled':
+            resume_candidates.append((kind, obj.id if kind=='subscriptions' else peer.id))
         if kind=='subscriptions' and item.get('design') is not None and 'portal_design' in acc.spec['permissions']:
             key=design_key(acc.id,'subscription',obj.id)
             if s.setting(key) is None:s.put(key,item['design'])

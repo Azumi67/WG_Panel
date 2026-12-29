@@ -4,7 +4,7 @@ import os
 import re
 import secrets
 from datetime import timedelta,timezone
-from flask import request,g,abort,render_template,redirect,url_for,flash,session
+from flask import request,g,abort,render_template,redirect,url_for,flash,session,current_app
 from models import db,InterfaceConfig
 from .models import Account,ManagementBot,Ownership
 from . import service as s,management as m
@@ -34,7 +34,8 @@ def check_unique(bot_id,aid,host,exclude_sales=False):
 
 
 def allowed(a,b):
-    return bool(a and b and b.approved and b.enabled and b.token_enc and a.telegram_id and a.state=='active' and a.spec.get('panel_access'))
+    from panel_core.telegram_security import valid_id
+    return bool(a and valid_id(a.telegram_id) and b and b.account_id==a.id and b.approved and b.enabled and b.token_enc and a.telegram_id and a.state=='active' and a.spec.get('panel_access'))
 
 
 def notification_recipient(a):
@@ -108,20 +109,21 @@ def register(bp,admin,member,host_get):
                     username=current.username, polled_at=current.polled_at.isoformat()+'Z' if current.polled_at else None, notifications_enabled=preferences(db.session.get(Account,aid))['enabled'] and 'notifications' in effective(db.session.get(Account,aid)),recipient=notification_recipient(db.session.get(Account,aid)),connection=connection_status(db.session.get(Account,aid),current))
             flash(message,'success')
             return redirect(url_for('reseller.management_bot_settings',view=view),code=303)
-        if request.method=='POST' and request.form.get('action','') not in ('','connect','disconnect','delivery','bot_enabled','test','notifications'):
+        if request.method=='POST' and request.form.get('action','') not in ('','connect','disconnect','delivery','bot_enabled','restart','stop','resume','test','notifications'):
             raise ValueError('This action is no longer available. Reload your Telegram settings.')
-        if request.method=='POST' and request.form.get('action') in ('delivery','bot_enabled'):
+        if request.method=='POST' and request.form.get('action') in ('delivery','bot_enabled','restart','stop','resume'):
             action=request.form['action']
             with settings_transaction():
                 a=db.session.get(Account,aid);b=db.session.get(ManagementBot,aid)
                 if not a or not b or not b.approved or a.state!='active' or not a.spec.get('panel_access') or a.session_version!=session.get('rp_version'):abort(403)
-                enabled=request.form.get('enabled')=='on'
+                enabled=(request.form.get('enabled')=='on' if action in ('delivery','bot_enabled') else action!='stop')
+                if action=='restart' and not b.enabled:raise ValueError('Resume the bot before restarting.')
                 if action=='delivery':
                     if 'notifications' not in effective(a):abort(403)
                     s.put('telegram_preferences:'+str(aid),{**preferences(a),'enabled':enabled})
                 else:
                     if enabled and (not b.token_enc or not a.telegram_id):raise ValueError('Save a verified bot token and link your Telegram account before enabling the bot.')
-                    b.enabled=enabled;b.pending=None
+                    b.enabled=enabled;b.pending=None;b.polled_at=None;b.error=None
                 b.revision+=1
                 s.put('bot_reply:'+str(aid),{})
                 s.audit('reseller:'+str(aid),'telegram_'+action,'Enabled' if enabled else 'Disabled')
@@ -174,7 +176,7 @@ def register(bp,admin,member,host_get):
                         check_unique(str(info['id']),aid,host_get())
                         if b.bot_id!=str(info['id']):
                             b.offset=0
-                            b.polled_at=None
+                        b.polled_at=None
                         b.bot_id=str(info['id']);b.token_enc=s.encrypt(token);b.username=info.get('username','')
                     b.enabled=first_connection or request.form.get('enabled')=='on'
                     if b.enabled and (not b.token_enc or not a.telegram_id):raise ValueError('A verified token and administrator-linked numeric Telegram user ID are required.')
@@ -195,7 +197,8 @@ def request_input(a,b,update):
     msg=cb.get('message') or update.get('message') or {}
     sender=cb.get('from') or msg.get('from') or {}
     chat=msg.get('chat') or {}
-    if not allowed(a,b) or chat.get('type')!='private' or not all(str(value)==str(a.telegram_id) for value in (sender.get('id'),chat.get('id'))):
+    from panel_core.authorization_checks import private_actor
+    if sender.get('is_bot') or not allowed(a,b) or not private_actor(chat.get('type'),chat.get('id'),sender.get('id'),a.telegram_id):
         return None
     raw=str(cb.get('data') or msg.get('text') or '').strip()
     pending=b.pending or {}
@@ -262,6 +265,35 @@ def _handle(a,b,update,host,defer_files,budget):
         keyboard.append([{'text':tr('↻ Refresh','↻ تازه‌سازی'), 'callback_data':'menu'},{'text':tr('◎ Language','◎ زبان'),'callback_data':'language'}])
         return result
     grants=effective(a)
+    if cmd in ('finance','billing'):
+        if 'usage' not in grants:return reply(tr('Billing access is not enabled.','دسترسی مالی فعال نیست.'))
+        from . import wallet as w
+        try:
+            balance=w.view(a.id)
+        except ValueError:
+            return reply(tr('Wallet requires administrator review.','کیف پول نیازمند بررسی مدیر است.'))
+        from .finance_reports import report
+        info=report(a,30)
+        lines=[tr('Billing summary · last 30 days','خلاصه خریدها و کیف پول · ۳۰ روز اخیر'),tr('Approved plan orders: ','سفارش‌های تأییدشده: ')+str(info['approved']),tr('Open orders: ','سفارش‌های باز: ')+str(info['pending'])]
+        if balance:lines.append(tr('Available wallet: ','موجودی قابل استفاده: ')+balance['available']+' '+balance['currency'])
+        else:lines.append(tr('Wallet not initialized.','کیف پول ایجاد نشده است.'))
+        for c in info['currencies'][:8]:lines.append(c['currency']+' · '+tr('Total purchases: ','مجموع خریدها: ')+c['gross'])
+        link=s.workspace_link(a)
+        buttons=[[{'text':tr('Open workspace','ورود به پنل'),'url':link}]] if link else []
+        buttons.append([{'text':tr('Back','بازگشت'),'callback_data':'menu'}])
+        return reply('\n'.join(lines),buttons)
+    if cmd=='adguard':
+        if 'manage_content_protection' not in grants:return reply(tr('AdGuard access is not enabled.','دسترسی محافظت DNS فعال نیست.'))
+        
+        link=s.workspace_link(a)
+        buttons=[[{'text':tr('Manage protection in workspace','مدیریت محافظت در پنل'),'url':link}]] if link else []
+        buttons.append([{'text':tr('Back','بازگشت'),'callback_data':'menu'}])
+        from .worker_compat import status as worker_status
+        runtime=worker_status(current_app.instance_path)
+        text=tr('AdGuard · Workspace protection\nManage your protection switch and assignments in the workspace. Administrator policies remain in force.','محافظت DNS · محافظت پنل نمایندگی\nوضعیت محافظت و کاربران خود را در پنل مدیریت کنید. سیاست‌های مدیر همچنان اعمال می‌شوند.')
+        if not runtime.get('ready'):
+            text+='\n'+tr('Protection changes are temporarily unavailable. Contact your administrator.','تغییر محافظت موقتاً در دسترس نیست. با مدیر تماس بگیرید.')
+        return reply(text,buttons)
     if cmd=='operation' and len(parts)==2 and (cb or raw.startswith('/')):
         from .provision_queue import bot_status
         return bot_status(a,b,parts[1])
@@ -279,10 +311,12 @@ def _handle(a,b,update,host,defer_files,budget):
         tools = []
         for grant, label, fa, command in (
             ('usage', '◷ Plan usage', '◷ مصرف پلن', 'usage'),
+            ('usage', '▣ Billing & wallet', '▣ پرداخت و کیف پول', 'billing'),
             ('logs', '≡ Activity', '≡ گزارش فعالیت', 'logs 0'),
             ('notifications', '◌ Notifications', '◌ اعلان‌ها', 'alerts'),
             ('profiles', '☆ Profiles', '☆ الگوها', 'profiles'),
             ('backup', '▣ Backup', '▣ پشتیبان', 'backup'),
+            ('manage_content_protection','◇ AdGuard','◇ محافظت DNS','adguard'),
         ):
             if grant in grants and (grant!='profiles' or {'peers','subscriptions'} & grants):
                 tools.append({'text': tr(label, fa), 'callback_data': command})
@@ -587,7 +621,7 @@ def _handle(a,b,update,host,defer_files,budget):
         obj,peers=m.target(a,section,rid)
         iface=obj.iface if section=='peers' else next((peer.iface for peer in peers if peer.iface_id in a.spec['interfaces']),None)
         if not iface or iface.id not in a.spec['interfaces']:raise ValueError('No assigned interface')
-        fields=customers.authorized_fields(a,iface,section,'guided',host,editing=True)
+        fields=customers.authorized_fields(a,iface,section,'guided',host,editing=True,peers=peers)
         if obj.timer_started_at and 'start_on_first_use' in fields:fields.remove('start_on_first_use')
         if cmd=='edit':
             choices=[customers.button(tr(*customers.FIELDS[f]),f'edit-field {section} {rid} {f}') for f in fields]
@@ -604,7 +638,7 @@ def _handle(a,b,update,host,defer_files,budget):
         s.audit('reseller:'+str(a.id),'bot_download',f'{section}:{rid}')
         if section=='subscriptions':
             if defer_files:return {'export':'subscription_link','id':rid}
-            return reply(s.base_url()+'/s/'+obj.token)
+            return reply(customers.subscription_short_link(a, obj.id))
         if defer_files:
             return {'export':'qr' if cmd=='qr' else 'peer','id':rid}
         return customers.export_peer(obj,host,qr=cmd=='qr')
@@ -748,8 +782,10 @@ def prepare_export(a,b,result,host):
         return {'document':data,'filename':name,'mime':'application/zip'}
     if result['export']=='subscription_link':
         if not {'subscriptions','download'}.issubset(effective(a)) or not s.active(a):return None
-        obj,_=m.target(a,'subscriptions',result['id'])
-        return reply(s.base_url()+'/s/'+obj.token)
+        with s.account_settings(a.id) as current:
+            if not {'subscriptions','download'}.issubset(effective(current)) or not s.active(current):return None
+            link=customers.subscription_short_link(current, result['id'])
+        return reply(link)
     if result['export'] not in ('qr','peer') or not {'peers','download'}.issubset(effective(a)) or not s.active(a):return None
     obj,_=m.target(a,'peers',result['id'])
     qr_export=result['export']=='qr'
@@ -769,11 +805,13 @@ def prepare_export(a,b,result,host):
     return media
 
 
-def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publish_menu=None):
+def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publish_menu=None,expected_revision=None):
+    import time
+    from panel_core.telegram_reliability import poll_health_due
     from .worker import telegram, show_message, validate_updates
     from .workspace_replies import stage, drain
     b=db.session.get(ManagementBot,aid);a=db.session.get(Account,aid)
-    if not allowed(a,b):return
+    if not allowed(a,b) or (expected_revision is not None and b.revision!=expected_revision):return
     revision=b.revision;token=s.decrypt(b.token_enc);recipient=a.telegram_id
     if b.bot_id in reserved_ids(host):raise ValueError('Bot identity conflicts with administrator or sales bot')
     db.session.rollback()
@@ -783,7 +821,7 @@ def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publis
     if not allowed(a,b) or b.revision!=revision or a.telegram_id!=recipient:return
     offset=b.offset
     recovered = bool(b.error)
-    update_health=recovered or not b.polled_at or (s.now()-b.polled_at).total_seconds()>=30
+    update_health=recovered or poll_health_due(b.polled_at,s.now())
     menu_config=None
     if publish_menu:
         from panel_core.telegram_commands import workspace_commands
@@ -809,11 +847,13 @@ def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publis
         b=db.session.get(ManagementBot,aid);a=db.session.get(Account,aid)
         if not allowed(a,b) or b.revision!=revision:return
         if uid<b.offset:continue
+        began=time.monotonic()
         parsed=request_input(a,b,update)
         budget=reserve_input(a,b,parsed) if parsed is not None else False
         result=None
         operation=None
         prepared=None
+        outcome='update_processed'
         try:
             if parsed and parsed[3] in ('start','menu','usage','logs','peers','subscriptions','help') and a.expires_at>s.now():
                 pending=b.pending or {}
@@ -841,7 +881,11 @@ def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publis
                         result=reply(('در صف پردازش. نتیجه ارسال خواهد شد. کد: ' if fa else 'Queued for processing. The result will be sent here. Reference: ')+job['id'],[[customers.button('بررسی وضعیت' if fa else 'Check status','operation '+job['id'])]])
                     except JobConflict:
                         b.pending=draft
-                        result=reply('درخواست ثبت نشد؛ صف پر است، شناسه درخواست تکراری است یا عملیات نیاز به بررسی مدیر دارد. بخش عملیات را بررسی کنید.' if fa else 'Request not queued: queue capacity, request identifier conflict or administrator review. Check Operations in the workspace.')
+                        from .worker_compat import status as worker_status
+                        if not worker_status(current_app.instance_path)['ready']:
+                            result=reply('سرویس پردازش موقتاً در دسترس نیست. با مدیر تماس بگیرید.' if fa else 'Provisioning is temporarily unavailable. Ask your administrator to check worker maintenance.')
+                        else:
+                            result=reply('درخواست ثبت نشد؛ صف پر است، شناسه درخواست تکراری است یا عملیات نیاز به بررسی مدیر دارد. بخش عملیات را بررسی کنید.' if fa else 'Request not queued: queue capacity, request identifier conflict or administrator review. Check Operations in the workspace.')
                 stage(a,b,uid,result,(callback.get('message') or {}).get('message_id'))
                 b.offset=uid+1
         except (SettingsWriterBusy, OperationalError):
@@ -851,6 +895,7 @@ def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publis
             from .bot_runtime_log import event as bot_event
             db.session.rollback()
             bot_event('reseller','ERROR','operation_failed',account_id=aid,update_id=uid,error=exc)
+            outcome='update_unconfirmed'
             with settings_transaction(label='management:update-error'):
                 b=db.session.get(ManagementBot,aid,with_for_update=True);a=db.session.get(Account,aid)
                 if not allowed(a,b) or b.revision!=revision or a.telegram_id!=recipient:return
@@ -863,6 +908,10 @@ def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publis
                         stage(a,b,uid,reply(text),None)
                     b.offset=uid+1
         db.session.rollback()
+        from .bot_runtime_log import event as bot_event
+        duration_ms=int((time.monotonic()-began)*1000)
+        if duration_ms>=1000 or outcome!='update_processed':
+            bot_event('reseller','INFO',outcome,account_id=aid,update_id=uid,kind='callback' if callback else 'message',duration_ms=duration_ms)
         retry=drain(aid,host,telegram,show_message)
         if retry:return float(retry)
     db.session.rollback();b=db.session.get(ManagementBot,aid);a=db.session.get(Account,aid)
@@ -871,8 +920,8 @@ def cycle(aid,host,*,poll_timeout=0,acknowledge=None,schedule_alerts=None,publis
     if update_health:
         try:
             with settings_transaction(label='management:poll-health', health_only=True):
-                b=db.session.get(ManagementBot,aid);a=db.session.get(Account,aid)
-                if not allowed(a,b) or b.revision!=revision:return
+                b=db.session.get(ManagementBot,aid,with_for_update=True,populate_existing=True);a=db.session.get(Account,aid,populate_existing=True)
+                if not allowed(a,b) or b.revision!=revision or a.telegram_id!=recipient:return
                 b.polled_at=s.now();b.error=None
         except (SettingsWriterBusy, OperationalError) as exc:
             from .bot_runtime_log import event as bot_event
@@ -904,6 +953,7 @@ def run(app,host,stop):
     from threading import Lock
     from .worker import TelegramTransportError, workspace_telegram_clients, callback_answers, telegram
     from panel_core.telegram_commands import MenuPublisher
+    from panel_core.telegram_reliability import retain_revision_state
     import time
 
     capacity=8
@@ -931,9 +981,9 @@ def run(app,host,stop):
             return False
         return True
 
-    def job(aid,poll_timeout):
+    def job(aid,poll_timeout,revision):
         with app.app_context():
-            try:return cycle(aid,host,poll_timeout=poll_timeout,acknowledge=acknowledge,schedule_alerts=schedule_alerts,publish_menu=publisher)
+            try:return cycle(aid,host,poll_timeout=poll_timeout,acknowledge=acknowledge,schedule_alerts=schedule_alerts,publish_menu=publisher,expected_revision=revision)
             except (SettingsWriterBusy,OperationalError) as exc:
                 from .bot_runtime_log import event as bot_event
                 bot_event('reseller','WARNING','poll_database_busy' if writer_busy(exc) else 'poll_database_error',account_id=aid,error=exc)
@@ -945,18 +995,17 @@ def run(app,host,stop):
                 db.session.rollback()
                 detail = str(exc) if isinstance(exc, TelegramTransportError) else 'Bot unavailable. Check the token, webhook, account permissions and server connectivity.'
                 try:
-                    current=db.session.get(ManagementBot,aid)
-                    if current and current.enabled and current.error!=detail:
-                        app.logger.warning('Workspace bot for account %s: %s',aid,detail)
-                        with settings_transaction():
-                            current=db.session.get(ManagementBot,aid,with_for_update=True)
-                            if current and current.enabled:current.error=detail
+                    with settings_transaction(label='management:poll-error',health_only=True):
+                        current=db.session.get(ManagementBot,aid,with_for_update=True,populate_existing=True)
+                        if current and current.enabled and current.revision==revision and current.error!=detail:
+                            current.error=detail[:200]
+                            app.logger.warning('Workspace bot for account %s: %s',aid,detail)
                 except (SettingsWriterBusy,OperationalError):db.session.rollback()
                 if isinstance(exc, TelegramTransportError) and getattr(exc,'retry_after',0):
                     return float(exc.retry_after)
             finally:db.session.remove()
 
-    futures={};started={};due={};backoff={};ids=[];next_list=0
+    futures={};started={};due={};backoff={};ids=[];revisions={};launched={};next_list=0
     from .bot_runtime_log import record as bot_record
     bot_record(app.instance_path, 'reseller','INFO','poller_started')
     with (workspace_telegram_clients() as connect,
@@ -970,10 +1019,12 @@ def run(app,host,stop):
                 if not f.done():continue
                 del futures[aid]
                 started.pop(aid,None)
+                revision=launched.pop(aid,None)
                 try:active=f.result()
                 except Exception as exc:
                     app.logger.warning('Workspace bot for account %s could not finish (%s).',aid,type(exc).__name__)
                     active=None
+                if revisions.get(aid)!=revision:continue
                 if isinstance(active,float):
                     backoff.pop(aid,None)
                     due[aid]=now+max(.1,active)
@@ -986,10 +1037,11 @@ def run(app,host,stop):
             if now>=next_list:
                 with app.app_context():
                     try:
-                        ids=[aid for aid, in db.session.query(ManagementBot.account_id).join(Account,Account.id==ManagementBot.account_id)
-                             .filter(ManagementBot.approved.is_(True),ManagementBot.enabled.is_(True),Account.state=='active',Account.telegram_id.isnot(None))]
-                        due={aid:at for aid,at in due.items() if aid in ids}
-                        backoff={aid:delay for aid,delay in backoff.items() if aid in ids}
+                        current_revisions=dict(db.session.query(ManagementBot.account_id,ManagementBot.revision).join(Account,Account.id==ManagementBot.account_id)
+                             .filter(ManagementBot.approved.is_(True),ManagementBot.enabled.is_(True),Account.state=='active',Account.telegram_id.isnot(None)).all())
+                        due=retain_revision_state(due,revisions,current_revisions)
+                        backoff=retain_revision_state(backoff,revisions,current_revisions)
+                        revisions=current_revisions;ids=list(revisions)
                         if all(now-at < 180 for at in started.values()):pulse()
                     except Exception:app.logger.warning('Workspace bot list refresh deferred.')
                     finally:db.session.remove()
@@ -997,7 +1049,8 @@ def run(app,host,stop):
             for aid in sorted(ids,key=lambda aid:(due.get(aid,0),aid)):
                 if len(futures)>=capacity:break
                 if aid not in futures and due.get(aid,0)<=now:
-                    futures[aid]=pool.submit(job,aid,6 if len(ids)<=capacity else 1)
+                    futures[aid]=pool.submit(job,aid,6 if len(ids)<=capacity else 1,revisions[aid])
+                    launched[aid]=revisions[aid]
                     started[aid]=now
             delay=min(.25,max(.01,next_list-now))
             if len(futures)<capacity:

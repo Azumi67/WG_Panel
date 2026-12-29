@@ -39,6 +39,14 @@ def peer_states(peers,host,live=True,runtime_cache=None,owner_account_id=None,lo
         for p in peers:
             state=cached.get(owners.get(p.id),{}).get(str(p.id))
             result[p.id]={**(state or {'connection':'unknown','rx':None,'tx':None}),'enabled':p.status=='online'}
+            if p.status != 'online': result[p.id]['connection']='offline'
+            elif state and state.get('connection') == 'online':
+                from panel_core.runtime_counters import inventory_connection
+                result[p.id]['connection'], _ = inventory_connection({'latest_handshake': state.get('handshake_observed_at')})
+            if state and state.get('handshake_observed_at'):
+                import time
+                try: result[p.id]['latest_handshake_age'] = max(0, int(time.time()) - int(state['handshake_observed_at']))
+                except (TypeError, ValueError, OverflowError): pass
         return result
     result={}
     local=[p for p in peers if p.iface and not p.iface.node_id]
@@ -58,7 +66,7 @@ def peer_states(peers,host,live=True,runtime_cache=None,owner_account_id=None,lo
                 rx,tx=transfers.get(key,(0,0))
                 try:
                     conn=host['_peer_conn_status'](p,live_total=rx+tx,latest_handshake=handshakes[key],allow_probe=False)
-                    state.update(connection=conn['conn_status'],rx=rx,tx=tx)
+                    state.update(connection=conn['conn_status'],rx=rx,tx=tx,handshake_observed_at=conn['latest_handshake'],latest_handshake_age=conn['latest_handshake_age'])
                 except Exception: pass
         elif iface:
             key=(iface.node_id,iface.name.split(':',1)[-1])
@@ -70,8 +78,19 @@ def peer_states(peers,host,live=True,runtime_cache=None,owner_account_id=None,lo
                 except Exception: node_cache[key]={}
             live=node_cache[key].get(p.public_key)
             if live:
-                status=live.get('conn_status') or live.get('connection_status')
-                if status in ('online','offline'):state['connection']=status
+                from panel_core.runtime_counters import inventory_connection
+                state['connection'], _ = inventory_connection(live, enabled=p.status == 'online')
+                import time
+                try:
+                    age = live.get('latest_handshake_age')
+                    stamp = int(live.get('latest_handshake') or 0)
+                    if age is not None and (stamp > 0 or 'latest_handshake' not in live):
+                        state['handshake_observed_at'] = int(time.time()) - max(0, int(age))
+                        state['latest_handshake_age'] = max(0, int(age))
+                    elif stamp > 0:
+                        state['handshake_observed_at'] = stamp
+                        state['latest_handshake_age'] = max(0, int(time.time()) - stamp)
+                except (TypeError, ValueError, OverflowError): pass
                 try:
                     from panel_core.node_counters import transfer_bytes
                     rx,tx=transfer_bytes(live)

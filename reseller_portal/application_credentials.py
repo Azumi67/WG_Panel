@@ -15,7 +15,7 @@ def registry_key(role, aid):
 
 
 def registry(store, role, aid):
-    rows = store.setting(registry_key(role, aid), {})
+    rows = getattr(store, "fresh_setting", store.setting)(registry_key(role, aid), {})
     return rows if isinstance(rows, dict) else {}
 
 
@@ -86,14 +86,19 @@ def request_prefix(kid=None):
 
 
 def owns_request(request_key,kid=None):
+    if not isinstance(request_key,str) or (kid is not None and (not isinstance(kid,str) or not re.fullmatch(ID_PATTERN,kid))):return False
     prefix=request_prefix(kid)
     return request_key.startswith(prefix) and bool(re.fullmatch(r'[A-Za-z0-9_-]{1,80}',request_key[len(prefix):]))
 
 
 def role_scope(endpoint, method):
-    return {'admin_reviews':'reviews','admin_decision':'payment_decisions','send_message':'messages',
-            'shop_plans':'plans','shop_orders':'orders_read' if method in ('GET','HEAD') else 'orders_create',
-            'shop_receipt':'receipts'}.get(endpoint.rsplit('.',1)[-1])
+    if not isinstance(endpoint,str):return None
+    name=endpoint.rsplit('.',1)[-1]
+    method='GET' if method=='HEAD' else method
+    return {('admin_reviews','GET'):'reviews',('admin_decision','POST'):'payment_decisions',
+            ('send_message','POST'):'messages',('shop_plans','GET'):'plans',
+            ('shop_orders','GET'):'orders_read',('shop_orders','POST'):'orders_create',
+            ('shop_receipt','POST'):'receipts'}.get((name,method))
 
 
 def metric_keys(role,aid,kid,now):

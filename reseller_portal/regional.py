@@ -1,27 +1,52 @@
 
 from datetime import datetime,timezone
 from flask import g, has_request_context
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+from functools import lru_cache
 
-def zone_name():
+@lru_cache(maxsize=1)
+def zone_choices():
+    return tuple(sorted(z for z in available_timezones() if not z.startswith(('posix/','right/')) and z not in ('localtime','posixrules')))
+
+def panel_zone():
     from . import HOST
-    if has_request_context() and hasattr(g, '_rp_zone'):
-        return g._rp_zone
     try:
         name=HOST['_panel_timezone_name']()
         ZoneInfo(name)
+        return name
     except (KeyError,TypeError,ValueError,ZoneInfoNotFoundError):
-        name='UTC'
-    if has_request_context():
-        g._rp_zone=name
-    return name
+        return 'UTC'
 
-def display(value):
+def override(aid):
+    from . import service as s
+    return s.setting('reseller_timezone:'+str(int(aid)), '') or ''
+
+def validate_override(value):
+    value=(value or '').strip()
+    if not value:return ''
+    if len(value)>100 or value.startswith(('posix/','right/')) or value in ('localtime','posixrules'):
+        raise ValueError('Choose a valid IANA regional time zone.')
+    try:ZoneInfo(value)
+    except (TypeError,ValueError,ZoneInfoNotFoundError):raise ValueError('Choose a valid IANA regional time zone.') from None
+    return value
+
+def zone_name(aid=None):
+    if aid is None and has_request_context():
+        account=getattr(g,'reseller',None)
+        aid=account.id if account is not None else None
+    if aid is not None:
+        try:
+            name=validate_override(override(aid))
+            if name:return name
+        except ValueError:pass
+    return panel_zone()
+
+def display(value, aid=None):
     if not value:return '—'
     try:
         parsed=datetime.fromisoformat(value.replace('Z','+00:00')) if isinstance(value,str) else value
         if parsed.tzinfo is None:parsed=parsed.replace(tzinfo=timezone.utc)
-        name=zone_name()
+        name=zone_name(aid)
         return parsed.astimezone(ZoneInfo(name)).strftime('%Y-%m-%d %H:%M')+' '+name
     except (TypeError,ValueError,AttributeError):return 'Unavailable'
 

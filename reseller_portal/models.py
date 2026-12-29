@@ -240,3 +240,94 @@ provision_execution_index = db.Index('uq_rp_job_running_account', ProvisionJob.a
 provision_ordering_index = db.Index('ix_rp_job_account_state_created', ProvisionJob.account_id,
     ProvisionJob.state, ProvisionJob.created_at, ProvisionJob.id)
 provision_due_index = db.Index('ix_rp_job_due', ProvisionJob.state, ProvisionJob.available_at)
+
+
+class Wallet(db.Model):
+    __tablename__ = 'rp_wallet'
+    account_id = db.Column(db.Integer, db.ForeignKey('rp_account.id'), primary_key=True)
+    currency = db.Column(db.String(16), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class WalletEntry(db.Model):
+    __tablename__ = 'rp_wallet_entry'
+    id = db.Column(db.Integer, primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey('rp_wallet.account_id'), nullable=False, index=True)
+    currency = db.Column(db.String(16), nullable=False)
+    amount = db.Column(db.BigInteger, nullable=False)
+    kind = db.Column(db.String(24), nullable=False)
+    reason = db.Column(db.String(300), nullable=False)
+    actor = db.Column(db.String(80), nullable=False)
+    operation_key = db.Column(db.String(100), unique=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('amount <> 0', name='rp_wallet_entry_nonzero'),)
+
+
+class WalletHold(db.Model):
+    __tablename__ = 'rp_wallet_hold'
+    order_id = db.Column(db.Integer, db.ForeignKey('rp_order.id'), primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey('rp_wallet.account_id'), nullable=False, index=True)
+    currency = db.Column(db.String(16), nullable=False)
+    amount = db.Column(db.BigInteger, nullable=False)
+    state = db.Column(db.String(16), nullable=False, default='reserved')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    closed_at = db.Column(db.DateTime)
+    __table_args__ = (db.CheckConstraint('amount > 0', name='rp_wallet_hold_positive'),
+                      db.CheckConstraint("state IN ('reserved','captured','released')", name='rp_wallet_hold_state'))
+
+
+class CommerceRequest(db.Model):
+    __tablename__ = 'rp_commerce_request'
+    id = db.Column(db.Integer, primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey('rp_account.id'), nullable=False, index=True)
+    kind = db.Column(db.String(16), nullable=False)
+    state = db.Column(db.String(16), nullable=False, default='pending', index=True)
+    currency = db.Column(db.String(16), nullable=False)
+    amount = db.Column(db.BigInteger, nullable=False)
+    operation_key = db.Column(db.String(100), unique=True, nullable=False)
+    reference = db.Column(db.String(160))
+    reference_hash = db.Column(db.String(64), unique=True)
+    spec = db.Column(db.JSON, nullable=False, default=dict)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime)
+    reviewer = db.Column(db.String(80))
+    note = db.Column(db.String(300), default='')
+    __table_args__ = (db.CheckConstraint('amount > 0', name='rp_commerce_positive'),
+                      db.CheckConstraint("kind IN ('deposit','addon')", name='rp_commerce_kind'),
+                      db.CheckConstraint("state IN ('pending','approved','rejected')", name='rp_commerce_state'))
+
+
+class WalletRenewal(db.Model):
+    __tablename__ = 'rp_wallet_renewal'
+    account_id = db.Column(db.Integer, db.ForeignKey('rp_account.id'), primary_key=True)
+    plan_id = db.Column(db.Integer, nullable=False)
+    terms = db.Column(db.String(64), nullable=False)
+    due_at = db.Column(db.DateTime, nullable=False, index=True)
+    state = db.Column(db.String(16), nullable=False, default='scheduled', index=True)
+    order_id = db.Column(db.Integer)
+    note = db.Column(db.String(300), default='')
+
+
+class CommerceReceipt(db.Model):
+    __tablename__ = 'rp_commerce_receipt'
+    request_id = db.Column(db.Integer, db.ForeignKey('rp_commerce_request.id'), primary_key=True)
+    fingerprint = db.Column(db.String(64), unique=True, nullable=False)
+    source = db.Column(db.String(16), nullable=False)
+    image_enc = db.Column(db.LargeBinary)
+    mime = db.Column(db.String(20))
+    file_enc = db.Column(db.Text)
+
+
+class FinanceExpense(db.Model):
+    __tablename__ = 'rp_finance_expense'
+    id = db.Column(db.Integer, primary_key=True)
+    operation_key = db.Column(db.String(32), unique=True, nullable=False)
+    currency = db.Column(db.String(16), nullable=False)
+    amount = db.Column(db.BigInteger, nullable=False)
+    incurred_at = db.Column(db.DateTime, nullable=False, index=True)
+    category = db.Column(db.String(24), nullable=False)
+    note = db.Column(db.String(300), nullable=False)
+    created_by = db.Column(db.String(80), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    voided_at = db.Column(db.DateTime)
+    __table_args__ = (db.CheckConstraint('amount > 0', name='rp_finance_expense_positive'),)

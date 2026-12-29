@@ -236,11 +236,15 @@ def snapshot(source):
             except FileNotFoundError:pass
 
 
-def lock_application_key(name):
+def lock_application_key(name, *, shared=False):
 
     if db.engine.dialect.name != 'postgresql':
         return
     from .models import Setting
+    if shared:
+        
+        
+        return db.session.get(Setting,name,with_for_update={'read':True},populate_existing=True) is not None
     from sqlalchemy.dialects.postgresql import insert
     db.session.execute(insert(Setting).values(key=name,value=None).on_conflict_do_nothing(index_elements=[Setting.key]))
     db.session.get(Setting,name,with_for_update=True,populate_existing=True)

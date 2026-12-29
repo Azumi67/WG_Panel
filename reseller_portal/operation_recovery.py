@@ -5,6 +5,28 @@ from sqlalchemy import inspect, update
 from .queue_scheduler import MAX_WAIT_SECONDS
 
 
+def matches_running_attempt(job, attempt):
+    return bool(job is not None and type(attempt) is int and attempt > 0
+                and job.state == 'running' and job.attempts == attempt)
+
+
+def failure_disposition(stage, *, started, ever_started, rollback_confirmed,
+                        lock_busy, attempts, age_seconds):
+    """Classify only after rereading the durable marker under the job row lock.
+
+    A lost commit acknowledgement may leave the applying marker persisted even
+    when the local callback never returned. Unknown markers fail closed. Only
+    verified compensation can override an applying marker; it never requeues.
+    """
+    if (started or stage not in ('preflight', 'applying')
+            or ((ever_started or stage == 'applying') and not rollback_confirmed)):
+        return 'review'
+    if (stage == 'preflight' and not ever_started and not rollback_confirmed
+            and lock_busy and attempts < 60 and age_seconds < MAX_WAIT_SECONDS):
+        return 'requeue'
+    return 'reject'
+
+
 def migrate_stage(connection):
     if 'stage' not in {column['name'] for column in inspect(connection).get_columns('rp_provision_job')}:
         connection.exec_driver_sql('ALTER TABLE rp_provision_job ADD COLUMN stage VARCHAR(24)')

@@ -95,7 +95,9 @@ def remember_telegram(account, bot, form):
 def apply_purchase(account, snapshot):
     stored = overrides(account)
     s.put('renewal_policy:'+str(account.id), stored)
-    spec = dict(snapshot)
+    spec = {k:v for k,v in snapshot.items() if k not in ('_auto_wallet','_receipt_required')}
+    
+    spec['interfaces'] = list(account.spec.get('interfaces', []))
     if 'permissions' in stored:
         permitted = {**flags(spec.get('permissions'), s.PERMISSIONS), **stored['permissions']}
         spec['permissions'] = [key for key in s.PERMISSIONS if permitted.get(key)]

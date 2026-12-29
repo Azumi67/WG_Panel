@@ -20,12 +20,15 @@ def register(bp,member,host_get):
         return acc
     def fresh(section,permission,for_update=False):
         acc=db.session.get(Account,g.reseller.id,with_for_update=for_update)
-        if acc.state!='active' or not acc.spec.get('panel_access') or session.get('rp_version')!=acc.session_version or section not in acc.spec['permissions'] or permission not in acc.spec['permissions']:abort(403)
+        if not acc or acc.state!='active' or not acc.spec.get('panel_access') or session.get('rp_version')!=acc.session_version or section not in acc.spec['permissions'] or permission not in acc.spec['permissions']:abort(403)
         return acc
     def fields(resource):
-        result={key:getattr(resource,key,None) for key in m.FIELDS}
+        result={key:getattr(resource,key,None) for key in m.FIELDS+('qos_down','qos_up')}
         result.update(note=getattr(resource,'note','') or '',used_bytes=m.usage(resource),limit_bytes=resource.limit_bytes(),expires_at=resource.expires_at.isoformat()+'Z' if resource.expires_at else None,first_used=bool(resource.first_used_at))
         return result
+
+    from .delegated_adguard import register as register_adguard
+    register_adguard(bp,member)
 
     @bp.get('/r/api/workspace/<section>')
     @member()
@@ -69,7 +72,12 @@ def register(bp,member,host_get):
         rows=Ownership.query.filter_by(account_id=acc.id,deleted=False).all()
         owned={r.peer_id:r for r in rows}
         peers=(Peer.query.options(joinedload(Peer.iface)).filter(Peer.id.in_(owned)).all() if owned else [])
-        states=peer_states(peers,host,live=False,owner_account_id=acc.id)
+        peers=[p for p in peers if p.iface_id in acc.spec.get('interfaces',[])]
+        live_ids={p.id for p in peers}
+        actual_links={}
+        if live_ids:
+            for pid,sid in db.session.query(SubscriptionPeer.peer_id,SubscriptionPeer.subscription_id).filter(SubscriptionPeer.peer_id.in_(live_ids)):
+                actual_links.setdefault(pid,[]).append(sid)
         subscription_ids={r.subscription_id for r in rows if r.subscription_id}
         subscriptions_by_id={}
         if subscription_ids:
@@ -80,10 +88,19 @@ def register(bp,member,host_get):
             for sub in subs:
                 members=members_by_sub.get(sub.id,[])
                 owned_ids={row.peer_id for row in members}
-                if members and all(row.account_id==acc.id for row in members) and all(link.peer_id in owned_ids for link in sub.links):
+                from panel_core.authorization_checks import subscription_membership_valid
+                member_ids=[row.peer_id for row in members]
+                linked_ids=[link.peer_id for link in sub.links]
+                if (members and all(row.account_id==acc.id for row in members)
+                        and subscription_membership_valid(member_ids,linked_ids,[pid for pid in member_ids if pid in live_ids])
+                        and all(actual_links.get(pid)==[sub.id] for pid in owned_ids)):
                     subscriptions_by_id[sub.id]=sub
 
 
+        grants=set(acc.spec.get('permissions',[]))
+        if 'subscriptions' not in grants:subscriptions_by_id={}
+        peers=[p for p in peers if (owned[p.id].subscription_id in subscriptions_by_id if owned[p.id].subscription_id else 'peers' in grants and not actual_links.get(p.id))]
+        states=peer_states(peers,host,live=False,owner_account_id=acc.id)
         sub_reasons={sid:m.reason(sub,acc) for sid,sub in subscriptions_by_id.items()}
         output=[]
         for p in peers:
@@ -121,7 +138,7 @@ def register(bp,member,host_get):
         if not isinstance(ids,list) or len(ids)>100 or any(type(i)!=int for i in ids):raise ValueError('Select allowed interfaces.')
         m.validate_options(acc,data)
         if attach:
-            if 'attach_existing' not in acc.spec['permissions']:abort(403)
+            if not {'attach_existing','peers'}<=set(acc.spec['permissions']):abort(403)
             peers=data['existing_peers']
             if not isinstance(peers,list) or not 1<=len(peers)<=50 or any(type(i)!=int for i in peers):raise ValueError('Select owned peers.')
             return submit_web(acc,dict(section=section,action='attach',peer_ids=peers,options=data),
@@ -158,8 +175,8 @@ def register(bp,member,host_get):
     @bp.get('/r/api/peers/<int:pid>/logs')
     @member('logs')
     def workspace_logs(pid):
-        permit('peers')
-        s.own_peer(g.reseller,pid)
+        row,_=s.own_peer(g.reseller,pid)
+        m.authorized_peer_section(g.reseller,row)
 
         return {'events':[dict(at=e.timestamp.isoformat()+'Z',event=e.event) for e in PeerEvent.query.filter_by(peer_id=pid).order_by(PeerEvent.id.desc()).limit(100).all()]}
 
@@ -168,7 +185,7 @@ def register(bp,member,host_get):
     def workspace_qr(pid):
         if not {'peers','subscriptions'} & set(g.reseller.spec['permissions']):abort(403)
         s.require_active(g.reseller);row,p=s.own_peer(g.reseller,pid)
-        if ('subscriptions' if row.subscription_id else 'peers') not in g.reseller.spec['permissions']:abort(403)
+        m.authorized_peer_section(g.reseller,row)
         import qrcode
         image=qrcode.make(host_get()['_client_conf_txt'](p), image_factory=PNGImage);buf=BytesIO();image.save(buf,format='PNG')
         return Response(buf.getvalue(),mimetype='image/png')
@@ -176,7 +193,7 @@ def register(bp,member,host_get):
     @bp.get('/r/api/subscriptions/<int:sid>/link')
     @member('download')
     def workspace_link(sid):
-        permit('subscriptions');s.require_active(g.reseller);sub,_=m.own_subscription(g.reseller,sid)
+        permit('subscriptions');s.require_active(g.reseller);sub,_=m.target(g.reseller,'subscriptions',sid)
         return {'url':s.base_url()+'/s/'+sub.token}
 
 
@@ -187,6 +204,8 @@ def register(bp,member,host_get):
         if iid not in g.reseller.spec['interfaces']:abort(404)
         iface=db.session.get(InterfaceConfig,iid)
         if not iface:abort(404)
+        from .interface_ownership import ensure_available
+        ensure_available([iid],g.reseller.id)
         host=host_get()
         if iface.node_id:
             from models import Node
@@ -260,9 +279,9 @@ def register(bp,member,host_get):
         import csv,io
         buf=io.StringIO();writer=csv.writer(buf);writer.writerow(['ID','Name','Usage bytes','Expiry UTC'])
         rows=Ownership.query.filter_by(account_id=g.reseller.id,deleted=False).all()
-        ids={r.peer_id if section=='peers' else r.subscription_id for r in rows}
+        ids={r.peer_id if section=='peers' else r.subscription_id for r in rows if section!='peers' or not r.subscription_id}
         for rid in sorted(x for x in ids if x):
-            try:item=db.session.get(Peer,rid) if section=='peers' else m.own_subscription(g.reseller,rid)[0]
+            try:item=m.target(g.reseller,section,rid)[0]
             except ValueError:continue
             if not item:continue
             name=item.name or ''
@@ -274,5 +293,5 @@ def register(bp,member,host_get):
     @bp.get('/r/api/subscriptions/<int:sid>/logs')
     @member('logs')
     def workspace_subscription_logs(sid):
-        permit('subscriptions');_,peers=m.own_subscription(g.reseller,sid)
+        permit('subscriptions');_,peers=m.target(g.reseller,'subscriptions',sid)
         return {'events':[dict(at=e.timestamp.isoformat()+'Z',event=e.event) for e in PeerEvent.query.filter(PeerEvent.peer_id.in_([p.id for p in peers])).order_by(PeerEvent.id.desc()).limit(100).all()]}

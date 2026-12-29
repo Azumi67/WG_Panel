@@ -5,6 +5,8 @@ from .models import AccountSecurity, ManagementBot, Notice, Order, Ownership
 
 
 def remove_account(account, host, transfer, actor):
+    from .wallet import assert_closable
+    assert_closable(account)
     if s.buyer_orders(account=account).filter(Order.state=='pending', Order.payment_ref.isnot(None)).first():
         raise ValueError('Review this reseller’s submitted receipt in Purchases before deleting the account.')
     rows = Ownership.query.filter_by(account_id=account.id, deleted=False).all()

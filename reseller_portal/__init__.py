@@ -1,3 +1,4 @@
+from panel_core.field_encryption import find_token
 from panel_core.config_download import attachment_headers
 
 from datetime import datetime, timedelta
@@ -13,7 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from sqlalchemy import inspect, or_, cast, String, func, text
 from sqlalchemy.exc import OperationalError
 from models import db, Peer, Subscription, InterfaceConfig
-from .models import Plan, Account, Order, Ownership, Notice, Audit, AccountSecurity, PaymentVerification
+from .models import Plan, Account, Order, Ownership, Notice, Audit, AccountSecurity, PaymentVerification, CommerceRequest
 from . import service as s
 from .health import setup_status
 from .database import SettingsWriterBusy, settings_transaction
@@ -40,6 +41,9 @@ def _admin_page_start():
 
 @bp.after_request
 def _admin_page_timing(response):
+    if request.headers.get('X-Finance-Fragment') == '1':
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.vary.add('X-Finance-Fragment')
     started=getattr(g,'_rp_started',None)
     if started is not None:
         _request_stage('complete')
@@ -86,10 +90,10 @@ def admin(fn):
         return fn(*a, **kw)
     return wrapped
 
-WORKSPACE_PAGES = {'reseller.portal', 'reseller.billing', 'reseller.reseller_security',
-                   'reseller.reseller_backup_page', 'reseller.activity', 'reseller.management_bot_settings', 'reseller.operations','reseller.workspace_app_key'}
-BILLING_ENDPOINTS = {'reseller.billing', 'reseller.billing_order', 'reseller.billing_action',
-                     'reseller.billing_photo', 'reseller.billing_status'}
+WORKSPACE_PAGES = {'reseller.delegated_adguard_page', 'reseller.portal', 'reseller.member_staff_manage', 'reseller.member_finance', 'reseller.billing', 'reseller.reseller_security',
+                   'reseller.reseller_backup_page', 'reseller.activity', 'reseller.management_bot_settings', 'reseller.operations','reseller.workspace_app_key','reseller.member_wallet'}
+BILLING_ENDPOINTS = {'reseller.member_finance', 'reseller.billing', 'reseller.billing_order', 'reseller.billing_action',
+                     'reseller.billing_photo', 'reseller.billing_status','reseller.member_wallet','reseller.wallet_action','reseller.member_wallet_balance'}
 
 
 def workspace_page():
@@ -130,7 +134,7 @@ def member(permission=None):
                 if acc.expires_at <= s.now() and request.endpoint not in BILLING_ENDPOINTS | {'reseller.operations','reseller.operation_status','reseller.operation_by_request'}:
                     if workspace_page():
                         return redirect(url_for('reseller.billing'))
-                    return {'error':'Your plan has expired. Renew in My plan.', 'code':'plan_expired',
+                    return {'error':'Your plan has expired. Renew in Billing.', 'code':'plan_expired',
                             'billing_url':url_for('reseller.billing')}, 403
                 if not session.get('rp_entry'):
                     session['rp_entry'] = acc.link_hash
@@ -142,7 +146,10 @@ def member(permission=None):
                 if not reserve_request(acc.id,request.method not in ('GET','HEAD','OPTIONS')):
                     return {'error':'Workspace request limit reached. Wait one minute and try again.'},429,{'Retry-After':'60'}
 
-                if acc.state!='active' or not acc.spec.get('panel_access') or session.get('rp_version')!=acc.session_version:abort(403)
+                if request.method not in ('GET','HEAD','OPTIONS'):
+                    acc=db.session.get(Account,acc.id,populate_existing=True)
+                if not acc or acc.state!='active' or not acc.spec.get('panel_access') or session.get('rp_version')!=acc.session_version:abort(403)
+                if acc.expires_at <= s.now() and request.endpoint not in BILLING_ENDPOINTS | {'reseller.operations','reseller.operation_status','reseller.operation_by_request'}:abort(403)
                 if permission and permission not in acc.spec['permissions']:abort(403)
                 g.reseller = acc
                 _request_stage('handler')
@@ -215,6 +222,11 @@ def display_audit_details(event):
     account=db.session.get(Account,int(ident)) if ident else None
     return f'{account.username} · R-{account.id} — {event.details}' if account else event.details
 
+@bp.app_template_global('rp_interface_options')
+def rp_interface_options(account_id=None):
+    from .interface_ownership import options
+    return options(account_id)
+
 @bp.app_template_filter('rp_payment_ready')
 def payment_ready(spec):
     from .bot_ui import valid_payment
@@ -232,14 +244,10 @@ def page_query(query, per_page=None):
 def admin_page():
     tab='plans' if request.endpoint in ('reseller.plan_save','reseller.plan_update','reseller.plan_payment') else request.args.get('tab','accounts')
     if tab not in ('accounts','plans','orders','bot','audit'):tab='accounts'
+    if tab=='orders' and request.method=='GET' and request.endpoint=='reseller.admin_page' and not request.args.get('order') and not request.args.get('q') and request.args.get('status','') in ('','review','approved','rejected'):
+        state={'review':'pending','approved':'approved','rejected':'rejected'}.get(request.args.get('status'),'all')
+        return redirect(url_for('reseller.admin_commerce',state=state,kind='plans'))
 
-    setting_keys=('public_url','bot_enabled','bot_username','monitor_heartbeat',
-                  'bot_error','enforcement_error','bot_check_at',
-                  'bot_check_result','bot_welcome','bot_welcome_fa','bot_support','bot_support_fa',
-                  'monitor_failed_count','monitor_last_healthy_at','bot_poll_at','bot_token')
-    settings_snapshot=s.settings_many(setting_keys)
-
-    health=setup_status(check_links=(tab=='bot'),settings=settings_snapshot,include_counts=(tab=='bot'))
     q=request.args.get('q','').strip()[:120];status=request.args.get('status','')
     pattern='%'+q.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
     model={'accounts':Account,'plans':Plan,'orders':Order,'bot':Notice,'audit':Audit}[tab]
@@ -280,6 +288,29 @@ def admin_page():
                 .group_by(Ownership.account_id).all()}
 
 
+    
+    
+    if (tab=='accounts' and request.method=='GET' and request.endpoint=='reseller.admin_page'
+            and request.args.get('_directory_snapshot')=='1'):
+        rows=[dict(account=a,peers=count_batch.get(a.id,(0,0))[0],subscriptions=count_batch.get(a.id,(0,0))[1]) for a in items]
+        total=Account.query.filter(Account.state!='deleted').count()
+        pending=Order.awaiting_review().count()+CommerceRequest.query.filter_by(state='pending').count()
+        return render_template('reseller/account_directory.html',accounts=rows,account_count=total,
+                               pending_count=pending,pager=pager,tab=tab,q=q,status=status), 200, {'Cache-Control':'no-store'}
+
+    setting_keys=('public_url','bot_enabled','bot_username','monitor_heartbeat',
+                  'bot_error','enforcement_error','bot_check_at',
+                  'bot_check_result','bot_welcome','bot_welcome_fa','bot_support','bot_support_fa',
+                  'monitor_failed_count','monitor_last_healthy_at','bot_poll_at','bot_token')
+    settings_snapshot=s.settings_many(setting_keys + (('commerce_config',) if tab=='plans' else ()))
+    from . import commerce as commerce_settings
+    settings_snapshot.pop('commerce_config',None)
+    payment_cfg=commerce_settings.config() if tab=='plans' else None
+    plan_settlement_currency=payment_cfg.get('currency') if payment_cfg else None
+
+    health=setup_status(check_links=(tab=='bot'),settings=settings_snapshot,include_counts=(tab=='bot'))
+
+
     orders=items if tab=='orders' else []
     photo_keys = s.settings_many('receipt_photo:'+str(o.id) for o in orders)
     if tab=='bot':
@@ -295,9 +326,9 @@ def admin_page():
     return render_template('reseller/admin.html',accounts=[dict(account=a,peers=count_batch.get(a.id,(0,0))[0],subscriptions=count_batch.get(a.id,(0,0))[1]) for a in items] if tab=='accounts' else [],
         plans=items if tab=='plans' else [],available_plans=Plan.catalog().order_by(Plan.id.desc()).all() if tab=='accounts' else [],orders=orders,
         account_count=Account.query.filter(Account.state!='deleted').count() if tab=='accounts' else 0,
-        pending_count=Order.awaiting_review().count() if tab=='accounts' else 0,
+        pending_count=(Order.awaiting_review().count()+CommerceRequest.query.filter_by(state='pending').count()) if tab=='accounts' else 0,
         interfaces=InterfaceConfig.query.all() if tab in ('accounts','plans') else [],permissions=s.PERMISSIONS,
-        settings=settings_snapshot,
+        settings=settings_snapshot,plan_settlement_currency=plan_settlement_currency,payment_cfg=payment_cfg,payment_currencies=commerce_settings.CURRENCIES,
         health=health,form=request.form,token_set=bool(settings_snapshot.get('bot_token')),configured=health['accounts_ready'],
         account_names={str(a.id):a.username for a in all_accounts},telegram_accounts={a.telegram_id:a for a in all_accounts if a.telegram_id}, order_accounts={a.id:a for a in all_accounts},
         audit=items if tab=='audit' else [],notices=items if tab=='bot' else [],
@@ -320,7 +351,9 @@ def account_save_fragment(response):
             messages = get_flashed_messages(category_filter=['success'])
             return jsonify(ok=True, message=messages[-1] if messages else 'Changes saved.')
         account=db.session.get(Account,(request.view_args or {}).get('aid'))
-        if account:return Response(render_template('reseller/account_fragment.html',row=account_data(account)),mimetype='text/html')
+        if account:
+            from .regional import override, panel_zone, zone_choices
+            return Response(render_template('reseller/account_fragment.html',row=account_data(account),regional_override=override(account.id),regional_default=panel_zone(),regional_zones=zone_choices()),mimetype='text/html')
     return response
 
 @bp.get('/resellers/plans/<int:pid>/dialog')
@@ -332,7 +365,8 @@ def plan_dialog_fragment(pid):
     if p is None or p.spec.get('retired'):abort(404)
     response=Response(render_template('reseller/plan_dialog_fragment.html',p=p,
                                       interfaces=InterfaceConfig.query.all(),
-                                      permissions=s.PERMISSIONS),mimetype='text/html')
+                                      permissions=s.PERMISSIONS,
+                                      plan_settlement_currency=(s.setting('commerce_config',{}) or {}).get('currency')),mimetype='text/html')
     response.headers['Cache-Control']='private, no-store'
     response.headers['X-Content-Type-Options']='nosniff'
     return response
@@ -344,8 +378,9 @@ def account_dialog_fragment(aid):
 
     account=db.session.get(Account,aid)
     if account is None or account.state=='deleted':abort(404)
+    from .regional import override, panel_zone, zone_choices
     response=Response(render_template('reseller/account_dialog_fragment.html',
-                                     row=account_data(account)),mimetype='text/html')
+                                     row=account_data(account),regional_override=override(aid),regional_default=panel_zone(),regional_zones=zone_choices()),mimetype='text/html')
     response.headers['Cache-Control']='no-store'
     response.headers['X-Content-Type-Options']='nosniff'
     return response
@@ -396,38 +431,48 @@ def notifications():
     from .regional import parse, zone_name
     aid=g.reseller.id;key='notice_read:'+str(aid)
     owned=Notice.query.filter_by(account_id=aid)
-    from .inbox import seen_ids, mark_seen
+    from .inbox import seen_ids, mark_seen, mark_unseen
+    from .models import InboxRead
+    from .database import lock_application_key
+    from sqlalchemy import and_
     viewer = 'reseller:'+str(aid)
+    reopened = 'reseller-unread:'+str(aid)
     def unread_count():
-        return owned.filter(Notice.id > int(s.setting(key,0)), ~Notice.id.in_(seen_ids(viewer))).count()
+        return owned.filter(or_(Notice.id.in_(seen_ids(reopened)), and_(Notice.id > int(s.setting(key,0)), ~Notice.id.in_(seen_ids(viewer))))).count()
     if request.method=='POST':
         data=request.get_json(silent=True)
-        if not isinstance(data, dict):abort(400)
+        if not isinstance(data, dict) or type(data.get('unread',False)) is not bool:abort(400)
         with settings_transaction():
+            lock_application_key('inbox-lock:'+viewer)
             if 'ids' in data:
-                mark_seen(viewer, owned.with_entities(Notice.id), data['ids'])
+                if data.get('unread',False):
+                    mark_unseen(viewer, owned.with_entities(Notice.id), data['ids'])
+                    mark_seen(reopened, owned.with_entities(Notice.id), data['ids'])
+                else:
+                    mark_seen(viewer, owned.with_entities(Notice.id), data['ids'])
+                    mark_unseen(reopened, owned.with_entities(Notice.id), data['ids'])
             else:
                 cursor=data.get('through')
-                if type(cursor) is not int or not 0 <= cursor <= 2**63-1:abort(400)
+                if data.get('unread',False) or type(cursor) is not int or not 0 <= cursor <= 2**63-1:abort(400)
                 last=owned.filter(Notice.id<=cursor).order_by(Notice.id.desc()).first()
                 if last:
-                    from .models import InboxRead
                     s.put(key,max(int(s.setting(key,0)),last.id))
-                    InboxRead.query.filter(InboxRead.viewer==viewer,InboxRead.item_id<=last.id).delete(synchronize_session=False)
+                    InboxRead.query.filter(InboxRead.viewer.in_([viewer,reopened]),InboxRead.item_id<=last.id).delete(synchronize_session=False)
         return {'ok':True, 'unread':unread_count()}
     if request.args.get('summary') == '1':
         return {'unread':unread_count()}
     read=int(s.setting(key,0));rows,pager=page_query(owned.order_by(Notice.id.desc()),per_page=8)
-    from .models import InboxRead
-    seen = {i for i, in seen_ids(viewer).filter(InboxRead.item_id.in_([n.id for n in rows]))}
+    row_ids=[n.id for n in rows]
+    seen = {i for i, in seen_ids(viewer).filter(InboxRead.item_id.in_(row_ids))}
+    restored = {i for i, in seen_ids(reopened).filter(InboxRead.item_id.in_(row_ids))}
     items=[]
     for n in rows:
         try:
             from panel_core.telegram_notices import inbox_text
             body=inbox_text(s.decrypt(n.body_enc))
         except Exception:body='Message unavailable.'
-        kind='expiry' if 'expiry:' in n.dedupe else 'usage' if 'usage:' in n.dedupe or 'traffic:' in n.dedupe else 'admin'
-        items.append(dict(id=n.id,body=body,kind=kind,at=parse(n.created_at).isoformat(),unread=n.id>read and n.id not in seen))
+        kind='expiry' if 'expiry:' in n.dedupe else 'usage' if 'usage:' in n.dedupe or 'traffic:' in n.dedupe else 'commerce' if ':commerce:' in n.dedupe else 'admin'
+        items.append(dict(id=n.id,body=body,kind=kind,at=parse(n.created_at).isoformat(),unread=n.id in restored or (n.id>read and n.id not in seen)))
     latest=owned.order_by(Notice.id.desc()).first()
     return {'items':items,'pager':pager,'unread':unread_count(),'latest':latest.id if latest else 0,'timezone':zone_name()},200,{'Cache-Control':'no-store'}
 
@@ -458,11 +503,11 @@ def activity():
 @bp.get('/resellers/health')
 @admin
 def health_status():
-    from .health import heartbeat, monitor_status, service_status
+    from .health import shop_bot_status, monitor_status, service_status
     state = s.settings_many(('monitor_heartbeat',
-                             'monitor_failed_count','enforcement_error','bot_poll_at'))
+                             'monitor_failed_count','enforcement_error','bot_poll_at','bot_token','bot_enabled','bot_error'))
     result = {name:service_status(name) for name in ('worker','shop_worker','provision')}
-    result['telegram']=heartbeat(state.get('bot_poll_at'))
+    result['telegram']=shop_bot_status(state)
     result['monitor'] = monitor_status(state)
     return result, 200, {'Cache-Control':'no-store'}
 
@@ -472,21 +517,44 @@ def settings_save():
 
 
     from .database import settings_transaction
-    from .worker import interactive_notice
+    from .worker import interactive_notice, lock_shop_config
     def retire_replies():
         Notice.query.filter(interactive_notice(),Notice.sent_at.is_(None)).update({Notice.telegram_id:None,Notice.error:'Bot connection changed.'},synchronize_session=False)
-    messages_only=request.form.get('settings_section')=='messages'
+    def bot_saved(message):
+        if request.accept_mimetypes.best=='application/json':
+            return dict(ok=True,message=message,has_token=bool(s.fresh_setting('bot_token')),
+                        enabled=bool(s.fresh_setting('bot_enabled',False)),username=s.fresh_setting('bot_username'),
+                        telegram=__import__('reseller_portal.health',fromlist=['shop_bot_status']).shop_bot_status(),
+                        checks=__import__('reseller_portal.health',fromlist=['setup_status']).setup_status(check_links=False,include_counts=False)['checks'])
+        flash(message,'success')
+        return redirect_admin('bot')
+    section=request.form.get('settings_section')
+    if section in ('restart','stop','resume'):
+        with settings_transaction():
+            lock_shop_config()
+            if section!='stop' and not s.fresh_setting('bot_token'):
+                raise ValueError('Save a bot token first.')
+            if section=='restart' and not s.fresh_setting('bot_enabled',False):
+                raise ValueError('Resume the bot before restarting.')
+            s.put('bot_enabled',section!='stop')
+            s.put('bot_revision',int(s.fresh_setting('bot_revision',0) or 0)+1)
+            s.put('bot_poll_at',None)
+            s.put('bot_error',None)
+            s.audit(current_user.username,'sales_bot_'+section,'Plan shop runtime updated')
+        return bot_saved('Bot state saved. The worker applies it automatically.')
+    messages_only=section=='messages'
     if request.form.get('settings_section') == 'disconnect':
         with settings_transaction():
+            lock_shop_config()
             retire_replies()
             for key in ('bot_token', 'bot_username', 'bot_poll_at', 'bot_check_result', 'bot_check_at', 'bot_error'):
                 s.put(key, None)
             s.put('bot_enabled', False)
             s.put('bot_offset', 0)
             s.audit(current_user.username, 'sales_bot_disconnected', 'Plan shop token removed')
-        flash('Plan shop bot disconnected.', 'success')
-        return redirect_admin('bot')
+        return bot_saved('Plan shop bot disconnected.')
     with settings_transaction():
+        if not messages_only:lock_shop_config()
         s.cipher()
         if request.form.get('settings_section')!='messages':
             s.put('public_url',request.form.get('public_url','').strip().rstrip('/')); db.session.flush(); s.base_url()
@@ -500,15 +568,19 @@ def settings_save():
                 retire_replies()
                 s.put('bot_token',s.encrypt(token)); s.put('bot_offset',0)
                 s.put('bot_username',None); s.put('bot_poll_at',None)
-                s.put('bot_check_result',None)
+                s.put('bot_check_result',None); s.put('bot_error',None)
         for key,limit in [('bot_welcome',800),('bot_welcome_fa',800),('bot_support',300),('bot_support_fa',300)]:
             if key in request.form:s.put(key,request.form.get(key,'').strip()[:limit])
         if not messages_only:
             enabled = request.form.get('bot_enabled') == 'on'
             if enabled and not s.setting('bot_token'):
                 raise ValueError('Enter a BotFather token to enable the Plan shop bot.')
+            if enabled != bool(s.fresh_setting('bot_enabled',False)):
+                s.put('bot_revision',int(s.fresh_setting('bot_revision',0) or 0)+1)
+                s.put('bot_poll_at',None)
             s.put('bot_enabled', enabled)
         s.audit(current_user.username,'settings_updated','Plan shop settings updated.')
+    if request.accept_mimetypes.best=='application/json':return bot_saved('Settings saved. The worker applies changes automatically.')
     flash('Settings saved. The worker applies changes automatically.','success')
     return redirect(url_for('reseller.admin_page',tab='bot',view='messages' if request.form.get('settings_section')=='messages' else 'connection'))
 
@@ -526,19 +598,22 @@ def password_policy():
 @bp.post('/resellers/bot/test')
 @admin
 def bot_test():
-    from .worker import telegram
+    from .worker import telegram, lock_shop_config
     try:
         encrypted=s.setting('bot_token')
         if not encrypted: raise ValueError('Save a bot token first.')
         token=s.decrypt(encrypted)
+        db.session.rollback()
         info=telegram(token,'getMe',{})
+        if not isinstance(info,dict) or info.get('is_bot') is not True or str(info.get('id'))!=token.split(':',1)[0] or not isinstance(info.get('username'),str) or not info['username']:
+            raise ValueError('Telegram bot identity could not be verified.')
         hook=telegram(token,'getWebhookInfo',{})
         if hook.get('url'):
             result='Webhook detected. This dedicated bot must use polling; remove its webhook before starting this worker.'
         else:
             result='Telegram connection verified. No webhook is configured. Start the worker to receive commands.'
         with settings_transaction():
-            if s.setting('bot_token') != encrypted:
+            if lock_shop_config() != encrypted:
                 flash('The connected bot changed. Test the current connection again.', 'warning')
                 return redirect_admin('bot')
             s.put('bot_username',info.get('username'))
@@ -553,31 +628,40 @@ def bot_test():
 @bp.route('/resellers/api/purchase-alerts', methods=['GET','POST'])
 @admin
 def purchase_alerts():
-    from .inbox import mark_seen, seen_ids
-    from .models import InboxRead
+    from .inbox import mark_seen, mark_unseen, seen_ids
+    from .models import InboxRead, CommerceRequest
+    from .wallet import display
     viewer = 'admin:'+str(current_user.get_id())
+    commerce_viewer = 'commerce:'+str(current_user.get_id())
     queue = Order.awaiting_review()
+    requests = CommerceRequest.query.filter_by(state='pending')
     unread_queue = queue.filter(~Order.id.in_(seen_ids(viewer)))
+    unread_requests = requests.filter(~CommerceRequest.id.in_(seen_ids(commerce_viewer)))
     if request.method == 'POST':
         data = request.get_json(silent=True)
-        if not isinstance(data, dict):abort(400)
+        if not isinstance(data, dict) or type(data.get('unread', False)) is not bool:abort(400)
         with settings_transaction():
-            mark_seen(viewer, queue.with_entities(Order.id), data.get('ids'))
-        return {'ok':True, 'unread':unread_queue.count()}
-    count = queue.count()
-    unread = unread_queue.count()
-    read = []
-    items = []
+            from .database import lock_application_key
+            lock_application_key('inbox-lock:'+viewer)
+            change = mark_unseen if data.get('unread', False) else mark_seen
+            if 'ids' in data: change(viewer, queue.with_entities(Order.id), data['ids'])
+            if 'commerce_ids' in data: change(commerce_viewer, requests.with_entities(CommerceRequest.id), data['commerce_ids'])
+        return {'ok':True, 'unread':unread_queue.count()+unread_requests.count()}
+    count = queue.count()+requests.count()
+    unread = unread_queue.count()+unread_requests.count()
+    read, items, commerce_read = [], [], []
     if count and request.args.get('summary') != '1':
         orders = queue.order_by(Order.id.in_(seen_ids(viewer)), Order.id.desc()).limit(3).all()
+        rows = requests.order_by(CommerceRequest.id.in_(seen_ids(commerce_viewer)), CommerceRequest.id.desc()).limit(3).all()
         read = [i for i, in seen_ids(viewer).filter(InboxRead.item_id.in_([o.id for o in orders]))]
+        commerce_read = [i for i, in seen_ids(commerce_viewer).filter(InboxRead.item_id.in_([r.id for r in rows]))]
         for order in orders:
-            items.append({
-                'id': order.id, 'plan': order.spec.get('plan_name') or f'Plan #{order.plan_id}',
-                'amount': f"{order.spec['price']} {order.spec['currency']}",
-                'href': url_for('reseller.admin_page', tab='orders', order=order.id),
-            })
-    response = jsonify(count=count, unread=unread, read=read, items=items, href=url_for('reseller.admin_page', tab='orders', status='review'))
+            items.append({'id':order.id,'kind':'order','plan':order.spec.get('plan_name') or f'Plan #{order.plan_id}',
+                'amount':f"{order.spec['price']} {order.spec['currency']}",'href':url_for('reseller.admin_commerce')})
+        for row in rows:
+            items.append({'id':row.id,'kind':'commerce','plan':'Wallet deposit' if row.kind=='deposit' else 'Resource request',
+                'amount':f'{display(row.amount)} {row.currency}','href':url_for('reseller.admin_commerce')+'#finance-queue'})
+    response = jsonify(count=count, unread=unread, read=read, commerce_read=commerce_read, items=items, href=url_for('reseller.admin_commerce'))
     response.headers['Cache-Control'] = 'private, no-store'
     return response
 
@@ -592,12 +676,43 @@ def health_alert_reads():
         if not isinstance(patch, dict) or not set(patch) <= names:abort(400)
         if any(value is not None and (not isinstance(value,str) or len(value)>400) for value in patch.values()):abort(400)
         with settings_transaction():
+            from .database import lock_application_key
+            lock_application_key('inbox-lock:'+key)
             state = dict(s.setting(key, {}))
             for name,value in patch.items():
                 if value is None:state.pop(name,None)
                 else:state[name]=value
             s.put(key,state)
     return jsonify(s.setting(key, {}))
+
+
+@bp.route('/resellers/api/security-alerts', methods=['GET','POST'])
+@admin
+def security_alerts():
+    from .models import Audit
+    from .shield import Access
+    from datetime import datetime, timezone
+    key = 'security_alert_read:'+str(current_user.get_id())
+    rows = Audit.query.filter(Audit.action.in_(['staff_created','staff_disabled']) | Audit.action.like('team%') | Audit.action.like('shield%')).order_by(Audit.id.desc()).limit(30).all()
+    accesses = Access.query.filter(Access.alert != '').order_by(Access.started.desc()).limit(20).all()
+    items = [{'id':'audit:'+str(r.id),'kind':'team' if r.action.startswith(('team','staff')) or r.actor.startswith('team:') else 'shield','title':r.action.replace('_',' ').capitalize(), 'at':r.at.isoformat()+'Z' if r.at else None} for r in rows]
+    items += [{'id':'access:'+r.id,'kind':'shield','title':'Sign-in security change', 'at':datetime.fromtimestamp(r.started, timezone.utc).isoformat() if r.started else None} for r in accesses]
+    ids = {r['id'] for r in items}
+    if request.method == 'POST':
+        patch = request.get_json(silent=True)
+        if not isinstance(patch,dict) or type(patch.get('unread',False)) is not bool or not isinstance(patch.get('ids'),list) or len(patch['ids'])>50 or any(not isinstance(v,str) or v not in ids for v in patch['ids']): abort(400)
+        with settings_transaction():
+            from .database import lock_application_key
+            lock_application_key('inbox-lock:'+key)
+            seen = set(s.setting(key, []))
+            changed = set(patch['ids'])
+            seen = seen - changed if patch.get('unread', False) else seen | changed
+            s.put(key, sorted(seen & ids))
+    seen = set(s.setting(key, []))
+    items.sort(key=lambda row: row.get('at') or '', reverse=True)
+    response = jsonify(items=[dict(r, unread=r['id'] not in seen) for r in items])
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @bp.get('/resellers/orders/<int:oid>/receipt')
@@ -709,7 +824,7 @@ def delete_plan(pid):
 def delete_account(aid):
     from .retirement import remove_account
     with s.locked(aid,additional_interfaces=[]):
-        account = db.session.get(Account, aid)
+        account = db.session.get(Account, aid, with_for_update=True, populate_existing=True)
         if not account or account.state == 'deleted':abort(404)
         if request.form.get('confirm') != account.username:
             raise ValueError('Enter the reseller username to confirm deletion.')
@@ -730,7 +845,13 @@ def account_create():
         plan=Plan.catalog().filter_by(id=int(request.form.get('plan_id','0'))).first_or_404()
         tid=request.form.get('telegram_id','').strip() or None
         if tid and not re.fullmatch(r'[1-9][0-9]{3,19}',tid): raise ValueError('Use the numeric Telegram user ID, not a username.')
-        acc=s.new_account(request.form.get('username','').strip(),{**plan.spec,'plan_name':plan.name},tid)
+        spec={**plan.spec,'plan_name':plan.name}
+        if request.form.get('choose_interfaces')=='on':
+            try:
+                spec['interfaces']=sorted(set(int(v) for v in request.form.getlist('dedicated_interfaces')))
+            except (TypeError, ValueError):
+                raise ValueError('Invalid dedicated interface selection.') from None
+        acc=s.new_account(request.form.get('username','').strip(),spec,tid)
         if password:
             s.validate_password(password)
             acc.password_hash = password_hash
@@ -785,12 +906,22 @@ def review_order(oid, action, form, actor, recheck=None):
     if action not in ('approve', 'reject'):
         abort(404)
     if action == 'reject':
+        candidate = db.session.get(Order, oid) or abort(404)
+        buyer = s.order_buyer(candidate)
+        buyer_id = buyer.id if buyer else None
         with settings_transaction():
             if recheck:
                 recheck()
+            if buyer_id is not None:
+                db.session.get(Account, buyer_id, with_for_update=True)
             order = db.session.get(Order, oid, with_for_update=True) or abort(404)
             if order.state != 'pending':
                 raise ValueError('Order already reviewed.')
+            from .wallet import release
+            buyer = s.order_buyer(order)
+            if (buyer.id if buyer else None) != buyer_id:
+                raise ValueError('The reseller account changed. Refresh the order.')
+            release(order, buyer, actor)
             order.state, order.reviewed_at, order.reviewer = 'rejected', s.now(), actor
             order.note = form.get('note', '')[:500]
             buyer = s.order_buyer(order)
@@ -810,6 +941,8 @@ def review_order(oid, action, form, actor, recheck=None):
     with purchase_transaction(account_id) as (remote, local):
         if recheck:
             recheck()
+        if account_id is not None:
+            db.session.get(Account, account_id, with_for_update=True)
         order = db.session.get(Order, oid, with_for_update=True) or abort(404)
         if order.state != 'pending' or not order.payment_ref:
             raise ValueError('Only an order with a receipt awaiting review can be approved.')
@@ -828,7 +961,15 @@ def review_order(oid, action, form, actor, recheck=None):
         if not complete:
             raise ValueError('Current usage is unavailable. The receipt stays under review. Try again when the node is online.')
         from .payment_verification import record_verified
-        record_verified(order, actor, form.get('verification_method'), form.get('verification_reference'))
+        from .wallet import capture
+        if actor == 'wallet:auto':
+            from .commerce import config as commerce_config
+            from .wallet import checked_hold
+            cfg=commerce_config()
+            if not cfg.get('enabled') or not cfg.get('auto_spend') or not order.spec.get('_auto_wallet') or not buyer or buyer.state!='active' or not checked_hold(order,buyer):
+                raise ValueError('Automatic wallet settlement is unavailable.')
+        if not capture(order, buyer, actor):
+            record_verified(order, actor, form.get('verification_method'), form.get('verification_reference'))
         s.approve(oid, actor)
 
 
@@ -845,6 +986,7 @@ def review(oid,action):
                               payment_verifications={oid: verification})
         return {'ok': True, 'state': order.state, 'row': row}
     flash('Review saved. Delivery is queued.','success')
+    if request.form.get('return_commerce')=='yes':return redirect(url_for('reseller.admin_commerce'),code=303)
     return redirect_admin('orders')
 
 @bp.post('/resellers/accounts/<int:aid>/<action>')
@@ -852,7 +994,7 @@ def review(oid,action):
 def account_action(aid,action):
     from .database import settings_transaction
 
-    transaction = s.locked(aid,additional_interfaces=[]) if action in ('suspend','resume') else settings_transaction(wait_seconds=10)
+    transaction = s.locked(aid,additional_interfaces=[]) if action in ('suspend','resume','interfaces') else settings_transaction(wait_seconds=10)
     with transaction:
         acc=db.session.get(Account,aid,with_for_update=True) or abort(404)
         if acc.state=='deleted':abort(404)
@@ -887,6 +1029,14 @@ def account_action(aid,action):
             s.audit(current_user.username,'account_2fa_recovery',f'account={aid}; reason={reason}')
             s.notify(acc,'totp-reset:'+str(acc.session_version),
                      account_notice(acc,'totp'))
+        elif action=='interfaces':
+            from .interface_ownership import update_grants
+            try:
+                ids = [int(value) for value in request.form.getlist('interfaces')]
+            except (TypeError, ValueError):
+                raise ValueError('Invalid interface selection.') from None
+            update_grants(acc, ids)
+            s.audit(current_user.username, 'account_interfaces', f'account={aid}; interfaces={sorted(set(ids))}')
         elif action=='permissions':
             spec=dict(acc.spec); spec['permissions']=sorted(set(request.form.getlist('permissions')) & set(s.PERMISSIONS)); spec['panel_access']=request.form.get('panel_access')=='on'
             renewal.remember_workspace(acc, spec['permissions'], spec['panel_access'])
@@ -902,6 +1052,11 @@ def account_action(aid,action):
                 bot=db.session.get(ManagementBot,aid)
                 if bot:bot.revision+=1;bot.pending=None
                 s.put('bot_reply:'+str(aid),{})
+        elif action=='timezone':
+            from .regional import validate_override
+            zone=validate_override(request.form.get('regional_timezone',''))
+            s.put('reseller_timezone:'+str(aid),zone)
+            flash('Regional time updated.','success')
         elif action=='limits':
             from .limits import validate
             limits = validate(request.form)
@@ -994,6 +1149,12 @@ def password_setup(token):
     acc=Account.query.filter_by(setup_hash=s.digest(token)).first()
     if not acc or not acc.setup_expires or acc.setup_expires<s.now(): abort(404)
     if request.method=='POST':
+        from .request_guard import reserve
+        account_id = acc.id
+        db.session.rollback()
+        if not reserve([('reseller-setup-ip:'+s.digest(request.remote_addr or '?'), 25, 900),
+                        ('reseller-setup-account:'+str(account_id), 10, 900)]):
+            abort(429)
         password=request.form.get('password','')
         s.validate_password(password)
         if password!=request.form.get('confirm'):raise ValueError('Passwords do not match.')
@@ -1017,8 +1178,28 @@ def password_setup(token):
 @member('backup')
 def reseller_backup_page():
     from .backup_service import history
+    from .scheduled_backup import config
+    from .regional import zone_name
     return render_template('reseller/backup.html', section='backup', reseller_mode=True,
-                           account=g.reseller, backup_history=history(g.reseller.id), HAS_NODES=False, HAS_SETTINGS=False)
+                           account=g.reseller, backup_history=history(g.reseller.id), backup_schedule=config(g.reseller.id), backup_zone=zone_name(), HAS_NODES=False, HAS_SETTINGS=False)
+
+@bp.get('/r/backup/history')
+@member('backup')
+def reseller_backup_history():
+    from .backup_service import history
+    from .regional import zone_name
+    return {'items':[{'at':e.at.isoformat()+'Z','details':e.details} for e in history(g.reseller.id)], 'timezone':zone_name()},200,{'Cache-Control':'private, no-store'}
+
+@bp.post('/r/backup/schedule')
+@member('backup')
+def reseller_backup_schedule():
+    from .scheduled_backup import save
+    try:
+        save(g.reseller.id,session.get('rp_version'),request.form.get('enabled')=='on',request.form.get('at','03:00'),request.form.get('frequency','daily'))
+    except PermissionError:abort(403)
+    except ValueError as exc:flash(str(exc),'error')
+    else:flash('Automatic backup schedule saved.','success')
+    return redirect(url_for('reseller.reseller_backup_page',view='schedule'))
 
 @bp.get('/r/backup/export')
 @member('backup')
@@ -1049,11 +1230,12 @@ def reseller_backup_recovery():
     db.session.rollback()
     try:filename,binary=web_snapshot(aid,session.get('rp_version'),recovery_document)
     except PermissionError:abort(403)
-    record(aid,'Web',filename,len(binary))
+    recorded=record(aid,'Web',filename,len(binary))
     response=send_file(BytesIO(binary),mimetype='application/zip',as_attachment=True,download_name=filename,max_age=0)
     response.headers['Cache-Control']='private, no-store'
     response.headers['X-Content-Type-Options']='nosniff'
     response.headers['X-Backup-Created-At']=s.now().isoformat()+'Z'
+    response.headers['X-Backup-History-Recorded']='1' if recorded else '0'
     return response
 
 @bp.post('/r/backup/inspect')
@@ -1082,8 +1264,37 @@ def reseller_backup_restore():
         from .models import ProvisionJob
         if ProvisionJob.query.filter(ProvisionJob.account_id==aid,ProvisionJob.state.in_(['queued','running','review'])).first():
             raise ValueError('Complete or reconcile pending customer operations before restoring a backup.')
-        count=restore_document(account,binary,HOST)
-    return {'ok':True,'restored':count}
+        policy=request.form.get('recovery_policy','paused')
+        if policy not in ('paused','resume'):raise ValueError('Unknown recovery policy.')
+        if policy=='resume' and 'control_access' not in account.spec['permissions']:abort(403)
+        candidates=[]
+        count=restore_document(account,binary,HOST,resume_candidates=candidates)
+        queued=[];skipped=0;activation_note=None
+        if policy=='resume' and candidates:
+            from .management import check_recovery_resume
+            from .provision_queue import enqueue
+            from .queue_scheduler import MAX_PENDING_PER_ACCOUNT
+            import secrets
+            eligible=[]
+            for kind,rid in candidates:
+                try:check_recovery_resume(account,kind,rid)
+                except ValueError:skipped+=1
+                else:eligible.append((kind,rid))
+            if db.engine.dialect.name!='postgresql' or len(eligible)>MAX_PENDING_PER_ACCOUNT:
+                skipped+=len(eligible)
+                activation_note='Recovery saved. Automatic activation unavailable or batch too large; review customers manually.'
+            else:
+                
+                
+                try:
+                    with db.session.begin_nested():
+                        for kind,rid in eligible:
+                            queued.append(enqueue(account,dict(section=kind,action='enable',id=rid,recovery_resume=True),'web:recovery:'+secrets.token_hex(16)))
+                except ValueError:
+                    skipped+=len(eligible);queued=[]
+                    activation_note='Recovery saved. Activation could not be queued; review customers manually.'
+        if queued:s.audit('reseller:'+str(aid),'recovery_activation_queued',str(len(queued))+' customers')
+    return {'ok':True,'restored':count,'activation_queued':len(queued),'activation_skipped':skipped,'activation_note':activation_note,'operations_url':'/r/operations'}
 
 @bp.get('/r/security')
 @member()
@@ -1156,9 +1367,33 @@ def reseller_security_action(action):
     flash('Security settings updated.','success')
     return redirect(url_for('reseller.reseller_security'))
 
+@bp.get('/r/logout')
+def logout_confirm():
+    
+    acc = db.session.get(Account, session.get('rp_id')) if session.get('rp_id') else None
+    if not acc or session.get('rp_version') != acc.session_version or not session.get('rp_until') or session['rp_until'] < s.now().timestamp():
+        return render_template('nova-signout.html', tenant=True, completed=True), 200, {'Cache-Control':'private, no-store'}
+    return render_template('nova-signout.html', tenant=True, completed=False, cancel_url=landing(acc)), 200, {'Cache-Control':'private, no-store'}
+
 @bp.post('/r/logout')
 def logout():
-    session.clear(); return render_template('reseller/signed_out.html')
+    from cryptography.fernet import InvalidToken
+    target = None
+    acc = db.session.get(Account, session.get('rp_id')) if session.get('rp_id') else None
+    if (acc and acc.state == 'active' and acc.spec.get('panel_access')
+            and session.get('rp_version') == acc.session_version
+            and session.get('rp_until', 0) > s.now().timestamp()
+            and secrets.compare_digest(str(session.get('rp_entry', '')), acc.link_hash)):
+        try:
+            token = s.decrypt(acc.link_enc)
+            if secrets.compare_digest(s.digest(token), acc.link_hash):
+                target = url_for('reseller.login', token=token)
+        except (ValueError, TypeError, InvalidToken):
+            current_app.logger.warning('Reseller sign-out entry link unavailable')
+    session.clear()
+    if target:
+        return redirect(target, code=303), 303, {'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer'}
+    return render_template('reseller/signed_out.html'), 200, {'Cache-Control':'private, no-store'}
 
 @bp.get('/r/panel/<section>')
 @member()
@@ -1219,8 +1454,9 @@ def delete_peer(pid):
 @member('download')
 def config(pid):
     row,peer=s.own_peer(g.reseller,pid)
-    section='subscriptions' if row.subscription_id else 'peers'
-    if section not in g.reseller.spec['permissions']:abort(403)
+    from .management import authorized_peer_section
+    try:authorized_peer_section(g.reseller,row)
+    except ValueError:abort(403)
     s.require_active(g.reseller)
     text=HOST['_client_conf_txt'](peer)
     return Response(text,headers=attachment_headers(peer.name, f"peer-{pid}"))
@@ -1231,8 +1467,9 @@ def subscription_link(sid):
     if 'subscriptions' not in g.reseller.spec['permissions']: abort(403)
     s.require_active(g.reseller)
     if not Ownership.query.filter_by(account_id=g.reseller.id,subscription_id=sid,deleted=False).first(): abort(404)
-    from .management import own_subscription
-    sub,_=own_subscription(g.reseller,sid)
+    from .management import target
+    try:sub,_=target(g.reseller,'subscriptions',sid)
+    except ValueError:abort(403)
     return render_template('reseller/customer_link.html', customer_url=s.base_url()+'/s/'+sub.token)
 
 def error_page(message, title='Request not completed', retry_read=False, reference=None):
@@ -1321,6 +1558,16 @@ def bad_input(exc):
 from .management_bot import register as register_management_bot
 register_management_bot(bp,admin,member,lambda:HOST)
 
+from .wallet_routes import register as register_wallet
+register_wallet(bp,admin)
+from .commerce_routes import register as register_commerce
+register_commerce(bp,admin,member)
+from .finance_reports import register as register_finance
+register_finance(bp,admin,member)
+from .team_access import guard as team_guard, template_context as team_context
+from .staff_accounts import register as register_staff
+register_staff(bp,admin,member)
+
 from .billing import register as register_billing
 register_billing(bp,member)
 
@@ -1333,6 +1580,10 @@ register_provision_queue(bp,member,admin)
 
 from .bot_apps import api as bot_apps_api, register as register_bot_apps
 register_bot_apps(bp,admin,member)
+
+from . import shield, qos
+qos.register(bp,admin)
+shield.register(bp,admin)
 
 def init_app(app,host):
     global HOST
@@ -1351,11 +1602,17 @@ def init_app(app,host):
     app.session_interface=copy(app.session_interface)
     original_cookie_secure=app.session_interface.get_cookie_secure
     def reseller_cookie_secure(interface,current_app):
-        if request.blueprint=='reseller':return True
+        if request.blueprint=='reseller' or session.get('staff_id'):return True
         return original_cookie_secure(current_app)
     app.session_interface.get_cookie_secure=MethodType(reseller_cookie_secure,app.session_interface)
 
     def isolate():
+        if session.get('staff_id'):
+            if str(session.get('_user_id','')).startswith('team:'):
+                response=team_guard()
+                if response is not None:return response
+            elif request.endpoint not in ('reseller.staff_home','reseller.staff_logout','reseller.staff_login','static','reseller.static','login'):
+                abort(403)
         if request.blueprint=='reseller' and request.endpoint!='reseller.static':
             g._rp_started=time.perf_counter()
             _request_stage('request-guards')
@@ -1363,12 +1620,12 @@ def init_app(app,host):
             if not app.testing and not host['_is_https'](): abort(403, description='Reseller access requires HTTPS.')
             if request.endpoint in ('reseller.reseller_backup_restore','reseller.reseller_backup_inspect') and request.content_length is None:abort(411)
             limit = 8*1024*1024+65536 if request.endpoint in ('reseller.reseller_backup_restore','reseller.reseller_backup_inspect') else 32768
-            if request.endpoint == 'reseller.billing_action' and (request.view_args or {}).get('action') == 'receipt':
+            if (request.endpoint == 'reseller.billing_action' and (request.view_args or {}).get('action') == 'receipt') or (request.endpoint == 'reseller.wallet_action' and (request.view_args or {}).get('action') == 'deposit'):
                 if request.content_length is None:abort(411)
                 limit = 5*1024*1024+65536
             if request.content_length and request.content_length > limit: abort(413)
         if (request.endpoint or '').startswith('subscription_public'):
-            sub=Subscription.query.filter_by(token=(request.view_args or {}).get('token')).first()
+            sub=find_token(Subscription, (request.view_args or {}).get('token'))
             row=Ownership.query.filter_by(subscription_id=sub.id,deleted=False).first() if sub else None
             if row:
                 owner=db.session.get(Account,row.account_id)
@@ -1381,21 +1638,59 @@ def init_app(app,host):
             acc=db.session.get(Account,session['rp_id'])
             if not acc or acc.session_version!=session.get('rp_version') or acc.state!='active' or 'download' not in acc.spec['permissions'] or not session.get('rp_until') or session['rp_until']<s.now().timestamp():abort(403)
             if endpoint.startswith('subscription_public') and 'subscriptions' in acc.spec['permissions']:
-                sub=Subscription.query.filter_by(token=args.get('token')).first()
+                sub=find_token(Subscription, args.get('token'))
                 if sub:
                     from .management import own_subscription
                     try:own_subscription(acc,sub.id)
                     except ValueError:abort(404)
                     row=Ownership.query.filter_by(subscription_id=sub.id,account_id=acc.id,deleted=False).first()
-            elif endpoint in ('user_peer_page','user_peer','userpeer_config') and 'peers' in acc.spec['permissions']:
+            elif endpoint in ('user_peer_page','user_peer','userpeer_config'):
                 from models import ShortLink
-                link=ShortLink.query.filter_by(token=args.get('token')).first()
-                if link:row=Ownership.query.filter_by(peer_id=link.peer_id,account_id=acc.id,deleted=False).first()
+                from .management import authorized_peer_section
+                link=find_token(ShortLink, args.get('token'))
+                if link:
+                    try:row,_=s.own_peer(acc,link.peer_id);authorized_peer_section(acc,row)
+                    except ValueError:abort(404)
             if not row:abort(403)
             if not s.active(acc) or not acc.spec.get('panel_access'):abort(403)
         if request.blueprint=='reseller' and request.method not in ('GET','HEAD','OPTIONS') and app.config.get('WTF_CSRF_ENABLED',True):
             host['csrf'].protect()
     app.before_request_funcs.setdefault(None,[]).insert(0,isolate)
+    shield.install(app,host)
+    @app.context_processor
+    def speed_context():
+        def permitted():
+            if session.get('staff_id'):return False
+            if session.get('rp_id'):
+                account=getattr(g,'reseller',None)
+                if not account or 'qos' not in account.spec.get('permissions',[]):return False
+            elif not session.get('admin_binding'):return False
+            return db.session.get(qos.Policy,'enabled') is not None
+        return dict(speed_permitted=permitted)
+    app.context_processor(team_context)
+    from .finance_reports import finance_available
+    @app.context_processor
+    def finance_flags():
+        from auth import is_admin_session
+        return {'finance_available': is_admin_session() and finance_available() if current_user.is_authenticated else False}
+    @app.after_request
+    def team_response(response):
+        if getattr(g,'team_account',None):
+            from .team_policy import export_family, redact_team_data, INTERFACE_FIELDS
+            family=export_family(request.endpoint or '')
+            if response.is_json and request.endpoint in ('node_ifaces','get_interfaces'):
+                data=response.get_json(silent=True)
+                if isinstance(data,dict) and isinstance(data.get('interfaces'),list):
+                    data={'interfaces':[{k:v for k,v in item.items() if k in INTERFACE_FIELDS} for item in data['interfaces'] if isinstance(item,dict)]}
+                    response.set_data(app.json.dumps(redact_team_data(data)))
+            elif family and family+'_export' not in g.team_grants and response.is_json:
+                data=response.get_json(silent=True)
+                if isinstance(data,(dict,list)):
+                    response.set_data(app.json.dumps(redact_team_data(data)))
+            if request.method not in ('GET','HEAD','OPTIONS') and request.endpoint not in ('login','logout','reseller.staff_logout'):
+                app.logger.info('Team action actor=%s endpoint=%s method=%s status=%s',g.team_account.id,request.endpoint,request.method,response.status_code)
+            response.headers['Cache-Control']='private, no-store'
+        return response
     @app.after_request
     def admin_peer_owners(response):
         endpoint=request.endpoint
@@ -1403,14 +1698,9 @@ def init_app(app,host):
         interfaces=('get_interfaces','node_ifaces','api_subscriptions_locations')
         if endpoint not in lists+interfaces or request.method!='GET' or response.status_code!=200 or session.get('rp_id'):return response
         admin_session=current_user.is_authenticated and (getattr(current_user,'is_admin',False) or getattr(current_user,'is_superuser',False))
-        if not admin_session:
+        if not admin_session and not getattr(g,'team_account',None):
             if current_user.is_authenticated or endpoint not in interfaces:return response
-            from panel_core.auth_security import match_secret
-            auth=(request.headers.get('Authorization') or '').strip().split(None,1)
-            bearer=auth[1].strip() if len(auth)==2 and auth[0].lower()=='bearer' else ''
-            alternative=(request.headers.get('X-API-KEY') or '').strip()
-            if bearer and alternative and not match_secret(bearer,alternative):return response
-            if not match_secret(bearer or alternative,(current_app.config.get('API_KEY') or '').strip()):return response
+            if not getattr(g,'controller_api_principal',None):return response
         payload=response.get_json(silent=True)
         if not isinstance(payload,dict):return response
         from .presentation import annotate_owners, annotate_subscription_owners, annotate_interface_assignments, resource_mode, filter_owned_resources
@@ -1418,13 +1708,18 @@ def init_app(app,host):
         if endpoint in interfaces:
             annotate_interface_assignments(payload,endpoint,nid if endpoint=='node_ifaces' else None)
         else:
-            mode=resource_mode(s.setting('admin_resource_visibility:'+str(current_user.id),True))
-            if isinstance(payload.get('peers'),list):
-                annotate_owners(payload['peers'])
-                payload['peers']=filter_owned_resources(payload['peers'],mode)
-            if isinstance(payload.get('subscriptions'),list):
-                annotate_subscription_owners(payload['subscriptions'])
-                payload['subscriptions']=filter_owned_resources(payload['subscriptions'],mode)
+            mode=getattr(g, '_inventory_page_visibility', None)
+            if mode is None:
+                mode=resource_mode(s.setting('admin_resource_visibility:'+str('1' if getattr(g,'team_account',None) else current_user.id),True))
+            for family, annotate in (('peers', annotate_owners), ('subscriptions', annotate_subscription_owners)):
+                if isinstance(payload.get(family), list):
+                    before = len(payload[family])
+                    annotate(payload[family])
+                    payload[family] = filter_owned_resources(payload[family], mode)
+                    if 'pagination' in payload and len(payload[family]) != before:
+                        response.status_code = 409
+                        payload = {'error':'inventory_changed','detail':'Inventory ownership changed; refresh and retry.'}
+                        break
         response.set_data(current_app.json.dumps(payload));response.headers['Cache-Control']='no-store'
         return response
 
@@ -1499,6 +1794,7 @@ def migrate():
         with db.engine.begin() as connection:
             if db.engine.dialect.name=='sqlite':connection.exec_driver_sql('PRAGMA busy_timeout=30000')
             try:
+                qos.migrate(connection)
                 insp=inspect(connection)
                 for table in tables:
                     if insp.has_table(table.name):

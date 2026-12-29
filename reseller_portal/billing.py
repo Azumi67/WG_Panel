@@ -7,10 +7,12 @@ from .bot_ui import valid_payment
 from .database import SettingsWriterBusy, settings_transaction
 from .models import Account, HiddenOrder, Order, OrderReceipt, Plan
 from .receipts import MAX_PHOTO, photo_response
+from . import wallet as w
+from .models import WalletEntry, WalletHold
 
 
 def _current_account():
-    account = db.session.get(Account, g.reseller.id, with_for_update=True)
+    account = db.session.get(Account, g.reseller.id, with_for_update=True, populate_existing=True)
     if not account or account.state != 'active' or not account.spec.get('panel_access') or account.session_version != session.get('rp_version'):
         abort(403)
     return account
@@ -18,6 +20,18 @@ def _current_account():
 
 def terms_key(plan):
     return s.digest(json.dumps([plan.name, plan.spec], sort_keys=True))
+
+
+def checkout_balance(wallet, order):
+    if not wallet or not order:
+        return False, None
+    try:
+        if wallet['currency'] != w.currency(order.spec.get('currency')):
+            return False, None
+        remaining=wallet['available_units']-w.plan_units(order.spec.get('price'))
+    except ValueError:
+        return False, None
+    return (True,w.display(remaining)) if remaining>=0 else (False,None)
 
 
 def uploaded_image(file):
@@ -37,6 +51,11 @@ def register(bp, member):
     @bp.get('/r/billing')
     @member()
     def billing():
+        if not request.args:
+            return redirect(url_for('reseller.member_wallet'))
+        
+        if request.args.get('order', type=int) is not None and request.args.get('history') != 'hidden':
+            return redirect(url_for('reseller.member_wallet', order=request.args.get('order', type=int)))
         account = g.reseller
         owned = s.buyer_orders(account=account)
         oid = request.args.get('order', type=int)
@@ -61,8 +80,13 @@ def register(bp, member):
             return item.spec.get('plan_name') or names.get(item.plan_id) or 'Plan '+str(item.plan_id)
         current_name = account.spec.get('plan_name') or (plan_name(latest) if latest else 'Current plan')
         percent = min(100, max(0, round(100 * account.used_bytes / max(1, account.spec['traffic_gib'] * s.GIB), 1)))
-        return render_template('reseller/billing.html', current_name=current_name, plan_name=plan_name, percent=percent, slots=s.counts(account), section='billing', reseller_mode=True, account=account,
-                               usable=s.active(account), expired=account.expires_at <= s.now(), order=order, pending=pending, history=history,
+        wallet = w.view(account.id)
+        wallet_entries = WalletEntry.query.filter_by(account_id=account.id).order_by(WalletEntry.id.desc()).limit(20).all() if wallet else []
+        wallet_hold = db.session.get(WalletHold, order.id) if order else None
+        from .commerce import config
+        wallet_can_pay,wallet_after=checkout_balance(wallet,order)
+        return render_template('reseller/billing.html', cfg=config(), wallet_can_pay=wallet_can_pay, wallet_after=wallet_after, wallet=wallet, wallet_entries=wallet_entries, wallet_hold=wallet_hold, wallet_display=w.display, current_name=current_name, plan_name=plan_name, percent=percent, slots=s.counts(account), section='billing', reseller_mode=True, account=account,
+                               renewal_status=s.renewal_status(account),usable=s.active(account), expired=account.expires_at <= s.now(), order=order, pending=pending, history=history,
                                plan_page=plan_page, valid_payment=valid_payment, terms_key=terms_key, show_hidden=show_hidden,
                                order_hidden=order and db.session.get(HiddenOrder,(account.id,order.id)) is not None,
                                has_hidden=show_hidden or bool(HiddenOrder.query.filter_by(account_id=account.id).first()),
@@ -105,12 +129,12 @@ def register(bp, member):
                 return jsonify(error=str(exc)),400
             flash(str(exc), 'error')
             return redirect(url_for('reseller.billing'), code=303)
-        destination=url_for('reseller.billing',order=oid)
+        destination=url_for('reseller.member_wallet',order=oid)
         if request.accept_mimetypes.best == 'application/json':
-            return jsonify(location=destination+'#current-order')
+            return jsonify(location=destination)
         return redirect(destination,code=303)
 
-    @bp.post('/r/billing/orders/<int:oid>/<any(receipt,cancel,hide,unhide):action>')
+    @bp.post('/r/billing/orders/<int:oid>/<any(receipt,cancel,hide,unhide,wallet):action>')
     @member()
     def billing_action(oid, action):
         s.buyer_orders(account=g.reseller).filter_by(id=oid).first_or_404()
@@ -136,18 +160,22 @@ def register(bp, member):
                         db.session.add(HiddenOrder(account_id=account.id, order_id=oid))
                     elif action == 'unhide' and row is not None:
                         db.session.delete(row)
+                elif action == 'wallet':
+                    if request.form.get('wallet_only') != 'yes':
+                        raise ValueError('Confirm that you have not sent an external transfer for this order.')
+                    w.reserve(account, order)
                 elif action == 'cancel':
                     s.cancel_order(account.telegram_id, oid, account=account)
                 else:
                     had_proof = bool(order.payment_ref)
-                    s.receipt(account.telegram_id, oid, reference, account=account)
+                    s.receipt(account.telegram_id, oid, reference, account=account, proof_image=bool(image))
                     if image and not had_proof:
                         db.session.add(OrderReceipt(order_id=oid, image_enc=encrypted, mime=image[1]))
                         s.put('receipt_photo:'+str(oid), {'source':'workspace', 'caption':request.form.get('caption','').strip()[:500]})
             message = {'cancel':'Order cancelled.', 'receipt':'Receipt submitted for review.',
-                       'hide':'Order removed from your history.', 'unhide':'Order returned to your history.'}[action]
+                       'wallet':'Wallet payment submitted. Check the order status; do not pay again.', 'hide':'Order removed from your history.', 'unhide':'Order returned to your history.'}[action]
             flash(message, 'success')
-            destination = url_for('reseller.billing', order=oid) if action == 'receipt' else url_for('reseller.billing')
+            destination = url_for('reseller.member_wallet', order=oid) if action in ('receipt','wallet') else url_for('reseller.member_wallet')
             if request.accept_mimetypes.best == 'application/json':
                 return jsonify(location=destination)
             return redirect(destination, code=303)

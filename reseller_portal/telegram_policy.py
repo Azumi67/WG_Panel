@@ -5,24 +5,24 @@ FEATURES={
  'usage':'Plan usage & expiry', 'peers':'Peer directory', 'subscriptions':'Subscriptions',
  'create':'Create customers', 'bulk':'Bulk peer creation', 'profiles':'Saved customer profiles', 'edit':'Edit customer settings',
  'reset_data':'Reset customer traffic', 'reset_timer':'Reset customer timer', 'rotate_link':'Replace subscription links', 'control_access':'Pause & resume', 'delete':'Delete customers',
- 'download':'Configurations & links', 'notifications':'Notification preferences', 'logs':'Own activity logs', 'backup':'Encrypted customer backup', 'problems':'Problem & recovery alerts',
+ 'download':'Configurations & links', 'notifications':'Notification preferences', 'logs':'Own activity logs', 'backup':'Encrypted customer backup', 'problems':'Problem & recovery alerts', 'manage_content_protection':'AdGuard customer protection',
 }
 EVENTS={'plan_expiry':'Plan expiry','plan_usage':'Plan traffic','customer_expiry':'Customer expiry','customer_usage':'Customer traffic','problems':'Problems & recovery'}
 
 
 SAFE_DEFAULTS=frozenset({'usage','peers','subscriptions','notifications','logs'})
-SENSITIVE_FEATURES=frozenset({'create','bulk','profiles','edit','reset_data','reset_timer','rotate_link','control_access','delete','download','backup'})
+SENSITIVE_FEATURES=frozenset({'create','bulk','profiles','edit','reset_data','reset_timer','rotate_link','control_access','delete','download','backup','manage_content_protection'})
 
 
-def configured(a):
-    saved=s.setting('telegram_access:'+str(a.id),None)
+def configured(a, *, fresh=False):
+    saved=(s.fresh_setting if fresh else s.setting)('telegram_access:'+str(a.id),None)
     if saved is None:
         return [k for k in FEATURES if k in SAFE_DEFAULTS]
     return [k for k in FEATURES if k in saved] if isinstance(saved,(list,tuple,set)) else []
 
-def effective(a):
+def effective(a, *, fresh=False):
     grants=set(a.spec.get('permissions',[]))
-    return {k for k in configured(a) if k in ('usage','notifications','problems') or k in grants}
+    return {k for k in configured(a,fresh=fresh) if k in ('usage','notifications','problems') or k in grants}
 
 def preferences(a):
     saved=s.setting('telegram_preferences:'+str(a.id),{}) or {}

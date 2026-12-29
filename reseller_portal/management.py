@@ -2,7 +2,7 @@
 import ipaddress
 import math
 from datetime import datetime, timedelta
-from models import db, Peer, Subscription, InterfaceConfig
+from models import db, Peer, Subscription, InterfaceConfig, SubscriptionPeer
 from .models import Ownership, UsagePoint
 from . import service as s
 
@@ -92,10 +92,14 @@ def validate_options(account,data):
     values=dict(endpoint=endpoint('endpoint'),peer_endpoint=endpoint('peer_endpoint'),name=name,data_limit_value=limit,data_limit_unit=unit,time_limit_days=days+hours/24+minutes/1440,
         start_on_first_use=first,phone_number=text('phone_number',32),telegram_id=text('telegram_id',64),
         note=text('note',256),allowed_ips=nets,dns=dns,mtu=integer('mtu',1420,576,9000),persistent_keepalive=integer('persistent_keepalive',25,0,65535))
+    from .qos import values as speed_values
+    values.update(speed_values(data,account))
     from .network_policy import apply
     return apply(account,data,values)
 
 def apply_options(resource,values,account):
+    from .qos import update
+    update(resource,values,account)
     for key in FIELDS:setattr(resource,key,values[key])
     resource.unlimited=False
     if isinstance(resource,Peer):
@@ -135,9 +139,31 @@ def own_subscription(account,sid):
     sub=db.session.get(Subscription,sid)
     if not sub:raise ValueError('Subscription not found.')
 
-    owned={r.peer_id for r in rows}
-    if any(link.peer_id not in owned for link in sub.links):raise ValueError('Subscription requires administrator review.')
-    return sub,[db.session.get(Peer,r.peer_id) for r in rows if db.session.get(Peer,r.peer_id)]
+    from panel_core.authorization_checks import subscription_membership_valid
+    owned=[r.peer_id for r in rows]
+    linked=[link.peer_id for link in sub.links]
+    peers=[db.session.get(Peer,pid) for pid in owned]
+    if not subscription_membership_valid(owned, linked, [p.id for p in peers if p is not None]):
+        raise ValueError('Subscription requires administrator review.')
+    
+    if SubscriptionPeer.query.filter(SubscriptionPeer.peer_id.in_(owned), SubscriptionPeer.subscription_id!=sid).first():
+        raise ValueError('Subscription requires administrator review.')
+    return sub,peers
+
+def authorized_peer_section(account,row):
+    """Enforce the actual owning section, including subscription children."""
+    if row.subscription_id:
+        _,peers=own_subscription(account,row.subscription_id)
+        if any(p.iface_id not in account.spec.get('interfaces',[]) for p in peers):raise ValueError('Interface no longer assigned.')
+        section='subscriptions'
+    else:
+        _,peer=s.own_peer(account,row.peer_id)
+        if peer.iface_id not in account.spec.get('interfaces',[]):raise ValueError('Interface no longer assigned.')
+        if SubscriptionPeer.query.filter_by(peer_id=row.peer_id).first():
+            raise ValueError('Peer membership requires administrator review.')
+        section='peers'
+    if section not in account.spec.get('permissions',[]):raise ValueError('Customer section is not permitted.')
+    return section
 
 def usage(resource):
     if isinstance(resource,Peer):return int(resource.used_bytes_total or 0)
@@ -198,9 +224,13 @@ def record_usage(account,cleanup=True):
 def target(account,kind,rid):
     if kind=='peers':
         row,p=s.own_peer(account,rid)
-        if row.subscription_id:raise ValueError('Manage this peer through its subscription.')
+        if p.iface_id not in account.spec.get('interfaces',[]):raise ValueError('Interface no longer assigned.')
+        if row.subscription_id or SubscriptionPeer.query.filter_by(peer_id=p.id).first():raise ValueError('Manage this peer through its subscription.')
         return p,[p]
-    if kind=='subscriptions':return own_subscription(account,rid)
+    if kind=='subscriptions':
+        sub,peers=own_subscription(account,rid)
+        if any(p.iface_id not in account.spec.get('interfaces',[]) for p in peers):raise ValueError('Interface no longer assigned.')
+        return sub,peers
     raise ValueError('Unknown resource type.')
 
 def renew_exhausted_customer(account,resource,peers,host):
@@ -245,7 +275,24 @@ def renew_exhausted_customer(account,resource,peers,host):
             f'{type(resource).__name__}:{resource.id}; data={bool(exhausted)}; timer={bool(expired)}')
 
 
-def change(account,kind,rid,action,data,host,*,fields=None):
+def check_recovery_resume(account,kind,rid):
+    resource,peers=target(account,kind,rid)
+    if 'control_access' not in account.spec['permissions'] or not peers:
+        raise ValueError('Recovery activation is not permitted.')
+    if any(p.status!='offline' or not s.setting('recovery_pending:'+str(p.id),False) for p in peers):
+        raise ValueError('Recovered customer access changed; review it manually.')
+    from panel_core.awg_runtime import is_awg_iface
+    from panel_core.remote_awg import is_remote
+    if any(is_awg_iface(p.iface) or is_remote(p.iface) for p in peers):
+        raise ValueError('AmneziaWG recovery requires manual configuration review before activation.')
+    if reason(resource,account) not in (None,'Paused') or any(reason(p,account) for p in peers):
+        raise ValueError('Current customer limits do not permit recovery activation.')
+    if isinstance(resource,Subscription) and resource.enabled:
+        raise ValueError('Subscription access changed; review it manually.')
+    return resource,peers
+
+
+def change(account,kind,rid,action,data,host,*,fields=None,recovery_resume=False,on_external_start=None):
     resource,peers=target(account,kind,rid)
     if action=='delete':
         s.remove_many(account,[p.id for p in peers],host)
@@ -275,6 +322,10 @@ def change(account,kind,rid,action,data,host,*,fields=None):
             from .network_policy import normalize_inherited_endpoint
             data=normalize_inherited_endpoint(account,resource.iface,data,host)
         values=validate_options(account,data)
+        if isinstance(resource,Subscription) and any(k in values for k in ('qos_down','qos_up')) and any(p.iface.node_id or ':' in p.iface.name for p in peers):
+            raise ValueError('Speed limits require local subscription connections.')
+        if isinstance(resource,Peer) and (resource.iface.node_id or ':' in resource.iface.name) and any(k in values for k in ('qos_down','qos_up')):
+            raise ValueError('Remote node speed limits are unavailable.')
         if resource.timer_started_at and values['start_on_first_use']!=resource.start_on_first_use:
             raise ValueError('This timer has started. Keep its start mode and adjust the duration instead.')
 
@@ -305,8 +356,17 @@ def change(account,kind,rid,action,data,host,*,fields=None):
                 for key in NETWORK:setattr(p,key,assigned[key])
                 if p.status=='online':host['reapply_peer_external'](p)
     elif action in ('enable','disable'):
-        if action=='enable':renew_exhausted_customer(account,resource,peers,host)
+        if action=='enable':
+            from .interface_ownership import ensure_available
+            ensure_available([p.iface_id for p in peers], account.id)
+            from .content_policy import check as check_protection
+            check_protection(account.spec, [p.iface_id for p in peers])
+            if recovery_resume:
+                check_recovery_resume(account,kind,rid)
+            else:
+                renew_exhausted_customer(account,resource,peers,host)
         if action=='enable' and reason(resource,account) not in (None,'Paused'):raise ValueError('Customer limits do not permit activation.')
+        if recovery_resume and on_external_start is not None:on_external_start()
         if isinstance(resource,Subscription):resource.enabled=action=='enable'
         for p in peers:
             row,_=s.own_peer(account,p.id)
@@ -315,7 +375,7 @@ def change(account,kind,rid,action,data,host,*,fields=None):
                 row.blocked=False
             else:
                 if not child_allowed(p,account):raise ValueError('Customer limits do not permit activation.')
-                activate=host.get('activate_reseller_peer',host.get('reapply_peer_external'))
+                activate=host.get('activate_reseller_peer') if recovery_resume else host.get('activate_reseller_peer',host.get('reapply_peer_external'))
                 if not callable(activate):raise ValueError('Peer activation is unavailable.')
                 activate(p);p.status='online';row.blocked=False
                 s.put('recovery_pending:'+str(p.id),False)
@@ -354,7 +414,13 @@ def attach_existing(account,ids,data,host):
         if row.subscription_id or SubscriptionPeer.query.filter_by(peer_id=pid).first():raise ValueError('A selected peer is already in a subscription.')
         if p.iface_id not in account.spec['interfaces']:raise ValueError('Interface is not permitted.')
         peers.append((row,p))
+    from .content_policy import check as check_protection
+    from .interface_ownership import ensure_available
+    ensure_available([p.iface_id for _,p in peers], account.id)
+    check_protection(account.spec, [p.iface_id for _,p in peers])
     values=validate_options(account,data)
+    if (values.get('qos_down') or values.get('qos_up')) and any(p.iface.node_id for _,p in peers):
+        raise ValueError('Speed limits require local peers.')
     sub=Subscription(name=values['name'],token=secrets.token_urlsafe(32),enabled=True)
     apply_options(sub,values,account);db.session.add(sub);db.session.flush()
     for row,p in peers:

@@ -47,9 +47,11 @@ def record(aid, source, filename, size):
         try:
             s.audit('reseller:' + str(aid), 'backup_generated', f'{source} · {filename} · {size} bytes')
             db.session.commit()
+            return True
         except Exception as exc:
             db.session.rollback()
             app.logger.warning('Backup history unavailable account=%s error=%s', aid, type(exc).__name__)
+            return False
 
 
 def history(aid):

@@ -4,6 +4,8 @@ from datetime import timedelta, timezone
 from html import escape
 
 from models import db, InterfaceConfig
+from panel_core.qos_values import KEYS as SPEED_KEYS, parse_pair, pair_label
+from . import qos
 from . import management as m, network_policy, service as s
 from .limits import effective as limits, profile_capacity
 from .models import CustomerProfile
@@ -13,6 +15,8 @@ from .regional import display
 
 
 FIELDS = {
+    'speed_limits': ('Speed limits', 'محدودیت سرعت'),
+    'rp_protection_preset': ('AdGuard protection', 'محافظت DNS'),
     'count': ('Number of peers', 'تعداد کاربران'),
     'name': ('Name', 'نام'),
     'traffic': ('Traffic allowance', 'حجم مجاز'),
@@ -32,6 +36,8 @@ FIELDS = {
     'persistent_keepalive': ('Keepalive', 'فاصلهٔ ارسال Keepalive'),
 }
 HINTS = {
+    'speed_limits': ('Enter download and upload in Mbps, e.g. 25 10. Zero means no customer limit; shared ceilings still apply.', 'سرعت دانلود و آپلود را به مگابیت بر ثانیه وارد کنید؛ مثلاً 25 10. صفر یعنی بدون محدودیت اختصاصی؛ سقف مشترک همچنان اعمال می‌شود.'),
+    'rp_protection_preset': ('Choose protection or enter custom followed by comma-separated category IDs: adult,malware,phishing,gambling,social,ads. No override preserves mandatory administrator protection.', 'نوع محافظت را انتخاب کنید. برای حالت سفارشی custom و سپس شناسه دسته‌ها را وارد کنید.'),
     'count': ('How many peers do you want to create?', 'چند کاربر می‌خواهید بسازید؟'),
     'name': ('Enter a name, up to 48 characters.', 'یک نام با حداکثر ۴۸ نویسه وارد کنید.'),
     'traffic': ('Choose a unit, then enter the amount.', 'واحد را انتخاب کنید و سپس مقدار حجم را بنویسید.'),
@@ -50,7 +56,7 @@ HINTS = {
     'awg_client_options': ('Enter Jc Jmin Jmax as three integers, or inherit. Other parameters match the interface.', 'سه عدد Jc Jmin Jmax را با فاصله وارد کنید یا inherit را برای تنظیمات پیش‌فرض بنویسید.'),
     'persistent_keepalive': ('Enter the interval in seconds (0 to turn it off).', 'فاصله را به ثانیه وارد کنید. صفر یعنی خاموش.'),
 }
-KEYS = {'traffic':('data_limit_value','data_limit_unit','customer_unlimited'),
+KEYS = {'speed_limits': SPEED_KEYS,'rp_protection_preset':('rp_protection_preset','rp_protection_categories'),'traffic':('data_limit_value','data_limit_unit','customer_unlimited'),
         'days':('time_limit_days','time_limit_hours','time_limit_minutes'),
         'phone_number':('phone_number','phone_numbers'), 'telegram_id':('telegram_id','telegram_ids')}
 DEFAULTS = {'allowed_ips':'0.0.0.0/0, ::/0','mtu':1420,'persistent_keepalive':25}
@@ -83,6 +89,8 @@ def detail(account, section, resource, peers, host, language):
                        (tr('Interface','رابط'),resource.iface.name),(tr('Client address','آدرس کاربر'),resource.address)])
     else:
         fields.extend([(tr('Access','دسترسی'),tr(*labels[state or 'Enabled'])),(tr('Locations','تعداد موقعیت‌ها'),n(len(peers)))])
+    if qos.customer_available(account,[resource.iface] if section=='peers' else [p.iface for p in peers]):
+        fields.append((tr('Configured speed','سرعت تنظیم‌شده'),pair_label(resource.qos_down,resource.qos_up,fa=fa)))
     used=m.usage(resource)
     cap=resource.limit_bytes()
     used_text=n(f'{used/s.GIB:.2f}')+' '+tr('GiB','گیگابایت')
@@ -100,20 +108,37 @@ def detail(account, section, resource, peers, host, language):
 
 def peer_short_link(account, peer):
     from urllib.parse import quote
-    from models import ShortLink
+    from models import ShortLink, Peer
+    from panel_core.peer_links import ensure_peer_link
+    from .management import target
 
+    # Revalidate ownership and identity inside the account transaction.
     base = s.base_url()
-    s.own_peer(account, peer.id)
-    link = ShortLink.query.filter_by(peer_id=peer.id).order_by(ShortLink.id).first()
-    if link is None:
-        with s.account_settings(account.id) as current:
-            s.own_peer(current, peer.id)
-            link = ShortLink.query.filter_by(peer_id=peer.id).order_by(ShortLink.id).first()
-            if link is None:
-                link = ShortLink(peer_id=peer.id, token=secrets.token_urlsafe(16))
-                db.session.add(link)
-                db.session.flush()
-    return base + '/u/' + quote(link.token, safe='')
+    aid, pid = account.id, peer.id
+    expected_key, expected_iface = peer.public_key, peer.iface_id
+    target(account, 'peers', pid)
+    with s.account_settings(aid) as current:
+        target(current, 'peers', pid)
+        s.require_active(current)
+        link = ensure_peer_link(db.session, Peer, ShortLink, pid, expected_key, expected_iface, commit=False)
+        if link is None:
+            raise ValueError('Peer not found. Refresh the customer list.')
+        token = link.token
+    return base + '/u/' + quote(token, safe='')
+
+
+def subscription_short_link(account, rid):
+    """Call inside the current authorized transaction; never rotate a valid token."""
+    from urllib.parse import quote
+    from models import Subscription
+    from panel_core.subscription_links import ensure_subscription_token
+    from .management import target
+
+    sub, _ = target(account, 'subscriptions', rid)
+    sub = ensure_subscription_token(db.session, Subscription, sub.id, commit=False)
+    if sub is None:
+        raise ValueError('Subscription not found. Refresh the customer list.')
+    return s.base_url() + '/s/' + quote(sub.token, safe='')
 
 
 def export_peer(peer, host, *, qr=False, config=None):
@@ -136,12 +161,12 @@ def edit_values(account, op, host):
     iface=obj.iface if section=='peers' else next((p.iface for p in peers if p.iface_id in account.spec['interfaces']),None)
     if not iface or iface.id not in account.spec['interfaces']:
         raise ValueError('Interface no longer available.')
-    fields=authorized_fields(account,iface,section,'guided',host,editing=True)
+    fields=authorized_fields(account,iface,section,'guided',host,editing=True,peers=peers)
     changes=op['changes']
     if field not in fields or not changes or set(changes)-set(field_keys(field)) or {'customer_unlimited','phone_numbers','telegram_ids'} & set(changes):
         raise ValueError('Permission changed.')
     value_keys={'traffic':('data_limit_value','data_limit_unit'),'days':('time_limit_days',),
-                'include_internal_network':('allowed_ips',)}.get(field,(field,))
+                'include_internal_network':('allowed_ips',),'speed_limits':SPEED_KEYS}.get(field,(field,))
     data={'name':obj.name,'start_on_first_use':bool(obj.start_on_first_use)}
     if field=='include_internal_network':
         routes=[route.strip() for route in (obj.allowed_ips or DEFAULTS['allowed_ips']).split(',')]
@@ -169,14 +194,18 @@ def button(text, command):
     return {'text':text, 'callback_data':command}
 
 
-def authorized_fields(account, iface, section, mode, host, *, editing=False):
+def authorized_fields(account, iface, section, mode, host, *, editing=False, peers=None):
     permissions = account.spec.get('permissions', ())
     fields = ['count'] if mode == 'bulk' else []
     fields.extend(('name','traffic','days'))
+    if qos.customer_available(account, [p.iface for p in (peers or [])] if section=='subscriptions' and editing else [iface]):
+        fields.append('speed_limits')
+    protection = not editing and 'manage_content_protection' in grants(account) and account.spec.get('content_protection','none')=='none'
     if mode == 'quick':
         from panel_core.awg_runtime import is_customer_awg
         if 'network_options' in permissions and is_customer_awg(iface):
             fields.append('awg_client_options')
+        if protection:fields.append('rp_protection_preset')
         return fields
     fields.extend(('start_on_first_use','phone_number','telegram_id'))
     if section == 'subscriptions':
@@ -198,6 +227,7 @@ def authorized_fields(account, iface, section, mode, host, *, editing=False):
         if not editing:
             from panel_core.awg_runtime import is_customer_awg
             if is_customer_awg(iface): fields.append('awg_client_options')
+    if protection:fields.append('rp_protection_preset')
     return fields
 
 
@@ -228,6 +258,8 @@ def checked_operation(account, operation, host):
         raise ValueError('Batch size exceeds the account limit.')
     if 'address' in opts:
         m.requested_address(iface,opts['address'])
+    from .delegated_adguard import creation_protection
+    creation_protection(account,opts)
     m.validate_options(account,opts)
     if opts.get('awg_client_options'):
         from panel_core.awg_runtime import interface_parameters, validate_client_options
@@ -274,7 +306,8 @@ class CustomerWizard:
         if not required <= access:
             raise ValueError('Permission changed.')
         s.require_active(account)
-        self.fields = authorized_fields(account,self.iface,self.section,self.mode,host,editing=self.editing)
+        peers = m.target(account,self.section,draft['edit_id'])[1] if self.editing and self.section=='subscriptions' else None
+        self.fields = authorized_fields(account,self.iface,self.section,self.mode,host,editing=self.editing,peers=peers)
         if self.editing:
             self.fields = [field for field in self.fields if field == draft['edit_field']]
             if not self.fields:
@@ -285,6 +318,8 @@ class CustomerWizard:
             if 'name' in draft:self.values['name'] = draft['name']
             if 'gib' in draft:self.values.update(data_limit_value=draft['gib'], data_limit_unit='Gi')
             if 'days' in draft:self.values['time_limit_days'] = draft['days']
+        if any(k in self.values for k in SPEED_KEYS) and 'speed_limits' not in self.fields:
+            raise ValueError('Speed permission or interface changed. Start again.')
         self.values = clean_options(account,{'values':self.values},self.fields)
         if self.values.get('customer_unlimited'):
             self.fields = [f for f in self.fields if f not in ('days','start_on_first_use')]
@@ -328,6 +363,10 @@ class CustomerWizard:
 
     def value(self, field):
         values = self.values
+        if field=='speed_limits':
+            return pair_label(values['qos_down'],values['qos_up'],fa=self.fa) if all(k in values for k in SPEED_KEYS) else ''
+        if field=='rp_protection_preset':
+            return values.get(field,'inherit')+(' · '+values.get('rp_protection_categories','') if values.get(field)=='custom' else '')
         if field == 'awg_client_options':
             options = values.get(field) or {}
             return ' '.join(str(options[k]) for k in ('Jc','Jmin','Jmax')) if options else self.tr('Interface defaults','پیش‌فرض رابط')
@@ -378,6 +417,8 @@ class CustomerWizard:
                 if self.editing and value=='':value=self.tr('Clear this value','پاک شود')
                 if value:
                     lines.append(self.tr(*FIELDS[field])+' · '+escape(isolated(value[:180])))
+            if 'rp_protection_preset' in self.fields and not self.editing:
+                rows.append([choice(self.tr('Change AdGuard protection','تغییر محافظت DNS'),'protection')])
             rows.append([button(self.tr('Save change','ذخیرهٔ تغییر') if self.editing else self.tr('Confirm creation','تأیید و ساخت'),'confirm '+nonce)])
             if not self.editing and 'profiles' in grants(self.account) and not self.draft.get('saved_profile'):
                 rows.append([choice(self.tr('Save as profile','ذخیره به‌عنوان الگو'),'save-profile')])
@@ -403,6 +444,8 @@ class CustomerWizard:
                     current=(self.n(total//1440)+':'+self.n(f'{(total//60)%24:02d}')+':'+self.n(f'{total%60:02d}')) if total else self.tr('Until plan expiry','تا پایان پلن')
                 elif step=='start_on_first_use':
                     current=self.tr('First connection','اولین اتصال') if obj.start_on_first_use else self.tr('Immediately','همین حالا')
+                elif step=='speed_limits':
+                    current=pair_label(obj.qos_down,obj.qos_up,fa=self.fa)
                 elif step not in ('traffic','include_internal_network'):
                     stored=getattr(obj,step,None)
                     if stored is not None:current=str(stored)
@@ -415,6 +458,8 @@ class CustomerWizard:
                     rows.append([choice(self.tr('Use a saved profile','انتخاب الگوی ذخیره‌شده'),'profiles')])
             if step=='name' and self.mode=='guided' and not self.editing:
                 rows.append([choice(self.tr('Quick setup','ساخت سریع'),'quick')])
+            if step=='rp_protection_preset':
+                rows.extend([[choice(self.tr('Inherit','پیش‌فرض'),'ag inherit'),choice(self.tr('No override','بدون تغییر'),'ag off')],[choice(self.tr('Security','امنیت'),'ag security'),choice(self.tr('Family','خانواده'),'ag family')]])
             if step=='traffic':
                 selected=self.values.get('data_limit_unit','Gi')
                 rows.append([choice(('✓ ' if selected==unit else '')+self.tr(unit+'B',fa),'unit '+unit)
@@ -480,6 +525,17 @@ class CustomerWizard:
         return self.render()
 
     def text_value(self, field, raw):
+        if field=='speed_limits':
+            if field not in self.fields:raise ValueError('Speed controls unavailable.')
+            return qos.values(parse_pair(raw),self.account)
+        if field=='rp_protection_preset':
+            if field not in self.fields or self.editing:raise ValueError()
+            parts=raw.lower().split(None,1)
+            if not parts:raise ValueError()
+            result={'rp_protection_preset':parts[0],'rp_protection_categories':','.join(x.strip() for x in parts[1].split(',')) if len(parts)>1 else ''}
+            from .delegated_adguard import creation_protection
+            creation_protection(self.account,result)
+            return result
         if field == 'name':
             if not 1<=len(raw)<=48 or not raw.replace('‌','').isprintable():raise ValueError()
             return {'name':raw}
@@ -538,7 +594,9 @@ class CustomerWizard:
 
     def invalid(self):
         step=self.draft['step']
-        if step=='traffic':
+        if step=='speed_limits':
+            error=self.tr('Enter two whole Mbps values within your reseller ceilings (0–100000).','دو عدد صحیح برای سرعت در محدوده سقف نمایندگی وارد کنید (۰ تا ۱۰۰۰۰۰).')
+        elif step=='traffic':
             unit=self.values.get('data_limit_unit','Gi')
             max_value=self.account.spec['traffic_gib']*(1024 if unit=='Mi' else 1)
             error=self.tr(f'Enter a whole number from 1 to {max_value}.',f'عددی صحیح بین ۱ و {self.n(max_value)} وارد کنید.')
@@ -589,7 +647,13 @@ class CustomerWizard:
             return self.render()
         if cmd=='cw' and len(parts)>=3:
             action=parts[2]
-            if action=='save-profile' and step=='review' and not self.editing and 'profiles' in grants(self.account) and not self.draft.get('saved_profile'):
+            if action=='protection' and step=='review' and 'rp_protection_preset' in self.fields and not self.editing:
+                self.save('rp_protection_preset')
+            elif action=='ag' and step=='rp_protection_preset' and step in self.fields and len(parts)==4:
+                try: self.values.update(self.text_value(step,parts[3]))
+                except ValueError:return self.invalid()
+                return self.advance()
+            elif action=='save-profile' and step=='review' and not self.editing and 'profiles' in grants(self.account) and not self.draft.get('saved_profile'):
                 self.save('profile-name')
             elif step=='name' and self.mode=='guided' and action=='quick' and not self.editing:
                 self.mode=self.draft['mode']='quick'

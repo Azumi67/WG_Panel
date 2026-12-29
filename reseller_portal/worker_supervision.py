@@ -22,12 +22,12 @@ LOCK_NAMES = {'workspace-bots': 'reseller-worker.lock', 'shop': 'reseller-plan-s
               'provision': 'reseller-provision.lock', 'monitor': 'reseller-monitor.lock'}
 HEALTH_GROUPS = {
     'worker': ('workspace-bots',),
-    'provision': ('provision-lane-0', 'provision-lane-1', 'provision-results', 'provision-results-1'),
-    'monitor': ('quota-monitor', 'reseller-history-cleanup'),
+    'provision': ('provision-lane-0', 'provision-lane-1', 'provision-results', 'provision-results-1', 'adguard-operations', 'peer-link-repair'),
+    'monitor': ('quota-monitor', 'reseller-history-cleanup', 'reseller-scheduled-backup'),
     'shop_worker': ('plan-shop', 'plan-shop-delivery', 'plan-shop-notices', 'purchase-alerts'),
 }
 ROLE_HEALTH_GROUP = {'workspace-bots':'worker','provision':'provision','monitor':'monitor','shop':'shop_worker'}
-THRESHOLDS = {'reseller-history-cleanup': 420, 'quota-monitor': 180,
+THRESHOLDS = {'adguard-operations': 360, 'peer-link-repair': 360,'reseller-scheduled-backup': 360,'reseller-history-cleanup': 420, 'quota-monitor': 180,
               'provision-lane-0': 180, 'provision-lane-1': 180,
               'provision-results': 180, 'provision-results-1': 180, 'plan-shop-notices': 240, 'purchase-alerts': 240}
 _local = threading.local()
@@ -55,7 +55,15 @@ def record(instance, component, state, *, now=None):
     fd, path = tempfile.mkstemp(prefix='.'+component+'-', dir=directory)
     try:
         with os.fdopen(fd, 'w') as stream:
-            json.dump({'state': state, 'at': at, 'pid': os.getpid()}, stream)
+            data = {'state': state, 'at': at, 'pid': os.getpid()}
+            if component in ('provision-lane-0', 'provision-lane-1'):
+                import sys
+                
+                
+                queue = sys.modules.get('reseller_portal.provision_queue')
+                if queue is not None and getattr(queue, 'WORKER_RELEASE', None):
+                    data.update(release=queue.WORKER_RELEASE, fingerprint=queue.WORKER_FINGERPRINT)
+            json.dump(data, stream)
         os.replace(path, directory / (component+'.json'))
     finally:
         if os.path.exists(path):

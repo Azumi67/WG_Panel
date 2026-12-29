@@ -20,6 +20,14 @@ def heartbeat(value, threshold=120):
     except (TypeError,ValueError):
         return {'state':'stale','label':'Invalid heartbeat','at':None,'age':None}
 
+def shop_bot_status(settings=None):
+    read=(lambda k,d=None: settings.get(k,d)) if settings is not None else s.setting
+    if not read('bot_token'):return {'state':'missing','label':'Disconnected','at':None,'age':None}
+    if not read('bot_enabled',False):return {'state':'missing','label':'Stopped','at':None,'age':None}
+    if read('bot_error'):return {'state':'stale','label':'Needs attention','at':None,'age':None}
+    return heartbeat(read('bot_poll_at'))
+
+
 def service_status(group):
     status=group_status(current_app.instance_path,group)
     if status['at']:
@@ -80,7 +88,7 @@ def setup_status(check_links=True, settings=None, include_counts=True):
                 provision=service_status('provision'),
                 monitor=monitor_status(settings),
                 monitor_last_healthy=read('monitor_last_healthy_at'),
-                telegram=heartbeat(read('bot_poll_at')),
+                telegram=shop_bot_status(settings),
                 enabled=read('bot_enabled',False),
                 plan_count=Plan.query.filter_by(active=True).count() if include_counts else 0,
                 pending=Notice.query.filter(Notice.sent_at.is_(None),Notice.telegram_id.isnot(None)).count() if include_counts else 0)

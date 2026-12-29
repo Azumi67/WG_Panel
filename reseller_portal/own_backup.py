@@ -126,12 +126,12 @@ def inspect_document(acc,binary):
             'subscriptions':sum(isinstance(resource,Subscription) for resource,_ in prepared),
             'fields':['Names and contacts','Limits and timers','Subscription notes']}
 
-def restore_document(acc,binary,host):
+def restore_document(acc,binary,host,*,resume_candidates=None):
     from . import management as m
     payload,prepared=prepare_restore(acc,binary)
     if payload.get('schema')==2:
         from .customer_recovery import restore
-        return restore(acc,payload,prepared,host)
+        return restore(acc,payload,prepared,host,resume_candidates=resume_candidates)
     if not s.sample(acc,host):raise ValueError('Usage is unavailable. Try again when connectivity recovers.')
     s.require_active(acc)
     for resource,values in prepared:m.apply_options(resource,values,acc)

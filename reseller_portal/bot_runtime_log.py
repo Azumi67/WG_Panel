@@ -4,6 +4,8 @@ from pathlib import Path
 import fcntl
 import os
 import re
+import stat
+from panel_core.log_redaction import redact
 
 NAMES = {"reseller": "reseller-telegram-runtime.log", "shop": "plan-shop-telegram-runtime.log"}
 MAX_BYTES = 4 * 1024 * 1024
@@ -18,10 +20,10 @@ def log_path(instance_path, stream):
 
 def _safe_word(value):
 
-    return re.sub(r"[^A-Za-z0-9_-]", "_", str(value))[:48]
+    return re.sub(r"[^A-Za-z0-9_-]", "_", redact(value))[:48]
 
 
-def record(instance_path, stream, level, event, *, account_id=None, update_id=None, kind=None, error=None):
+def record(instance_path, stream, level, event, *, account_id=None, update_id=None, kind=None, error=None, duration_ms=None):
     if stream not in NAMES or level not in ("INFO", "WARNING", "ERROR"):
         raise ValueError("Unknown bot log stream or level")
     parts = [_safe_word(event)]
@@ -31,6 +33,8 @@ def record(instance_path, stream, level, event, *, account_id=None, update_id=No
         parts.append("update=" + str(int(update_id)))
     if kind is not None:
         parts.append("action=" + _safe_word(kind))
+    if type(duration_ms) is int and duration_ms >= 0:
+        parts.append("duration_ms=" + str(min(duration_ms, 86400000)))
     if error is not None:
 
         parts.append("error=" + _safe_word(error if isinstance(error, str) else type(error).__name__))
@@ -54,9 +58,12 @@ def record(instance_path, stream, level, event, *, account_id=None, update_id=No
     path = log_path(instance_path, stream)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o600)
+    fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         with os.fdopen(fd, "r+b", buffering=0) as file:
+            st=os.fstat(file.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_uid!=os.geteuid() or st.st_mode & 0o077:
+                return
             fcntl.flock(file.fileno(), fcntl.LOCK_EX)
             length = os.fstat(file.fileno()).st_size
             if length + len(line) > MAX_BYTES:
@@ -75,10 +82,10 @@ def record(instance_path, stream, level, event, *, account_id=None, update_id=No
         pass
 
 
-def event(stream, level, action, *, account_id=None, update_id=None, kind=None, error=None):
+def event(stream, level, action, *, account_id=None, update_id=None, kind=None, error=None, duration_ms=None):
     try:
         from flask import current_app
         record(current_app.instance_path, stream, level, action, account_id=account_id,
-               update_id=update_id, kind=kind, error=error)
+               update_id=update_id, kind=kind, error=error, duration_ms=duration_ms)
     except Exception:
         pass

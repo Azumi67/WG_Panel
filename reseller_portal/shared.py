@@ -1,7 +1,9 @@
+from panel_core.subscription_network import subscription_network_details
+from panel_core.inventory_paging import parse_page, page_query, authorized_subscription_query
 from panel_core.config_download import attachment_headers
 from panel_core.qr import PNGImage
 
-from flask import request,g,abort,render_template,redirect,url_for,Response,session,current_app
+from flask import request,g,abort,render_template,redirect,url_for,Response,session,current_app,jsonify
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import OperationalError
 import secrets
@@ -175,7 +177,7 @@ def register(bp,member,host_get):
         running = iface_running(i, host)
         from panel_core.awg_runtime import is_customer_awg, catalog_parameters
         return dict(protocol='amneziawg' if is_customer_awg(i) else 'wireguard',awg_parameters=catalog_parameters(i),available_ips=list(ips or [])[:512],endpoint=endpoint,endpoint_default=endpoint,effective_endpoint=endpoint,endpoint_locked=bool(endpoint),scope_networks=networks,id=i.id,iface_id=i.id,name=i.name.split(':',1)[-1],iface=i.name.split(':',1)[-1],node_id=i.node_id,scope='node' if i.node_id else 'local',address=i.address,server_cidr=i.address,interface_address=i.address,dns=i.dns,mtu=i.mtu,listen_port=i.listen_port,label=i.name,location=i.name,online=running,is_up=running,status_source='live' if running is not None else 'unavailable')
-    def owned_peers(node_scope=False,node=None,iface_id=None):
+    def owned_peers_query(node_scope=False,node=None,iface_id=None):
 
         ids=db.session.query(Ownership.peer_id).filter(
             Ownership.account_id==g.reseller.id,Ownership.deleted.is_(False))
@@ -189,9 +191,12 @@ def register(bp,member,host_get):
         interface_id=_optional_db_id(iface_id,'iface_id')
         if interface_id is not None:
             query=query.filter(Peer.iface_id==interface_id)
-        return query.all()
+        return query
 
-    def authorized_subscriptions(rows):
+    def owned_peers(node_scope=False,node=None,iface_id=None):
+        return owned_peers_query(node_scope, node, iface_id).all()
+
+    def authorized_subscriptions(rows, *, recheck=False):
 
 
         ids={r.subscription_id for r in rows if r.subscription_id}
@@ -199,7 +204,8 @@ def register(bp,member,host_get):
         memberships=Ownership.query.filter(Ownership.subscription_id.in_(ids),Ownership.deleted.is_(False)).all()
         by_id={}
         for row in memberships:by_id.setdefault(row.subscription_id,[]).append(row)
-        subs=Subscription.query.options(selectinload(Subscription.links).joinedload(SubscriptionPeer.peer)).filter(Subscription.id.in_(ids)).all()
+        query=Subscription.query.options(selectinload(Subscription.links).joinedload(SubscriptionPeer.peer).joinedload(Peer.iface)).filter(Subscription.id.in_(ids))
+        subs=(query.populate_existing() if recheck else query).all()
         allowed={}
         for sub in subs:
             own=by_id.get(sub.id,[])
@@ -223,6 +229,10 @@ def register(bp,member,host_get):
         result={k:getattr(p,k,None) for k in m.FIELDS+m.NETWORK}
         from panel_core.awg_runtime import client_option_values, is_customer_awg
         result.update(awg_client_options=client_option_values(p),protocol='amneziawg' if is_customer_awg(p.iface) else 'wireguard',id=p.id,public_key=p.public_key,iface=p.iface.name.split(':',1)[-1],iface_id=p.iface_id,node_id=p.iface.node_id,scope='node' if p.iface.node_id else 'local',reseller_owner={'id':g.reseller.id,'username':g.reseller.username},address=p.address,endpoint=p.endpoint or '',endpoint_saved=p.endpoint or '',peer_endpoint=getattr(p,'peer_endpoint','') or '',status=p.status if access_ok else 'blocked',panel_status=p.status,conn_status=state['connection'],connection_status=state['connection'],data_limit=resource.data_limit_value,limit_unit=resource.data_limit_unit,used_bytes=m.usage(resource),unlimited=False,subscription_managed=bool(sub),subscription_id=row.subscription_id,subscription_name=sub.name if sub else '',rx=(state['rx'] or 0)/1048576,tx=(state['tx'] or 0)/1048576,display_timezone=zone_name())
+        result.update(qos_down=p.qos_down,qos_up=p.qos_up)
+        result['latest_handshake_age'] = state.get('latest_handshake_age')
+        if not access_ok:
+            result['conn_status'] = result['connection_status'] = 'offline'
         for key in ('created_at','first_used_at','expires_at'):
             val=getattr(resource,key,None);result[key]=val.isoformat()+'Z' if val else None;result[key+'_ts']=val.replace(tzinfo=timezone.utc).timestamp() if val else None
         expiry=min(resource.expires_at,g.reseller.expires_at) if resource.expires_at else g.reseller.expires_at
@@ -331,16 +341,38 @@ def register(bp,member,host_get):
                 return {'available_ips':host['_available_ips'](i,limit=512),'revalidated_on_create':True}
             return {'available_ips':address_candidates(i),'revalidated_on_create':True}
         if path=='peers' and method=='GET':
-            allow('peers');items=owned_peers(node_scope=True,node=node,iface_id=request.args.get('iface_id'))
-            if request.args.get('iface'):items=[p for p in items if p.iface.name.split(':',1)[-1]==request.args['iface']]
+            allow('peers')
+            try:
+                paging = parse_page(request.args)
+            except ValueError as exc:
+                return {'error':'invalid_pagination','detail':str(exc)}, 400
+            page_meta = None
+            query = owned_peers_query(node_scope=True,node=node,iface_id=request.args.get('iface_id'))
+            if paging is None:
+                items = query.all()
+                if request.args.get('iface'):items=[p for p in items if p.iface.name.split(':',1)[-1]==request.args['iface']]
+            else:
+                if request.args.get('iface'):
+                    # Preserve the existing short-name comparison, without loading customer rows.
+                    node_id = _optional_db_id(node, 'node_id')
+                    interfaces_query = db.session.query(InterfaceConfig.id, InterfaceConfig.name).filter(
+                        InterfaceConfig.node_id == node_id if node_id is not None else InterfaceConfig.node_id.is_(None))
+                    interface_ids = [iid for iid, name in interfaces_query if name.split(':',1)[-1] == request.args['iface']]
+                    query = query.filter(Peer.iface_id.in_(interface_ids))
+                items, page_meta = page_query(query, paging,
+                    columns=(Peer.name, Peer.address, Peer.phone_number, Peer.telegram_id), order=(Peer.id.asc(),))
             states=peer_states(items,host,live=False,owner_account_id=acc.id)
             owners={r.peer_id:r for r in Ownership.query.filter_by(account_id=acc.id,deleted=False).filter(Ownership.peer_id.in_([p.id for p in items])).all()}
+            if any(p.id not in owners for p in items):
+                return {'error':'inventory_changed','detail':'Inventory ownership changed; refresh and retry.'}, 409
             subs=authorized_subscriptions(list(owners.values()))
             sub_access={sid:m.reason(sub,acc) is None for sid,sub in subs.items()}
             access={p.id:(m.reason(p,acc) is None and (not owners[p.id].subscription_id or
                     sub_access.get(owners[p.id].subscription_id,False))) for p in items}
             g._rp_bulk_peer_context=dict(owners=owners,subscriptions=subs,access=access)
-            return {'peers':[peer_row(p,states) for p in items]}
+            payload = {'peers':[peer_row(p,states) for p in items]}
+            if page_meta is not None:payload['pagination'] = page_meta
+            return payload
         if path in ('peers','peers/bulk') and method=='POST':return create_peer(input_data(),path.endswith('/bulk'))
         if parts[0]=='peer' and len(parts) in (2,3):
             if not node and len(parts)==2 and parts[1].isdigit() and method=='DELETE':
@@ -348,9 +380,11 @@ def register(bp,member,host_get):
                 return submit_web(acc,dict(section='peers',action='delete',id=rid,options={}),
                                   validate=lambda:m.target(acc,'peers',rid))
             if node:
-                candidates=[p for p in owned_peers() if str(p.iface.node_id)==node and p.public_key==parts[1]]
-                if not candidates:abort(404)
-                p=candidates[0];row,_=s.own_peer(acc,p.id)
+                # Resolve a single authorized remote peer in SQL rather than materializing
+                # the reseller's complete inventory. Keep the authoritative ownership recheck.
+                p=owned_peers_query(node_scope=True,node=node).filter(Peer.public_key==parts[1]).order_by(Peer.id.asc()).first()
+                if not p:abort(404)
+                row,_=s.own_peer(acc,p.id)
             else:
                 if not parts[1].isdigit():abort(404)
                 row,p=s.own_peer(acc,int(parts[1]))
@@ -364,7 +398,12 @@ def register(bp,member,host_get):
                 return {'peer':peer_row(p),'logs':[{'time':e.timestamp.isoformat()+'Z','time_ts':e.timestamp.replace(tzinfo=timezone.utc).timestamp(),'event':e.event,'details':''} for e in PeerEvent.query.filter_by(peer_id=p.id).order_by(PeerEvent.id.desc()).limit(100)]}
             if action in ('config','config_qr','shortlink'):
                 allow(peer_section,'download');s.require_active(acc)
-                if action=='shortlink' and method in ('POST','GET'):return host['_shortlink_response_for_peer'](p)
+                if action=='shortlink' and method in ('POST','GET'):
+                    identity=request.get_json(silent=True) if method=='POST' else {}
+                    identity=identity if isinstance(identity,dict) else {}
+                    if (identity.get('expected_public_key') is not None and identity['expected_public_key']!=p.public_key) or (identity.get('expected_iface_id') is not None and identity['expected_iface_id']!=p.iface_id):
+                        return {'error':'peer_not_found','detail':'Peer inventory changed. Refresh the peer list.'},404
+                    return host['_shortlink_response_for_peer'](p)
                 if method=='GET':
                     if action=='config':return Response(host['_client_conf_txt'](p),headers=attachment_headers(p.name, f"peer-{p.id}"))
                     import qrcode,io
@@ -396,9 +435,26 @@ def register(bp,member,host_get):
             return {'inbounds':[dict(peer_row(p,states),peer_id=p.id) for p in peers]}
         if path=='subscriptions' and method=='GET':
             allow('subscriptions')
-            rows=Ownership.query.filter_by(account_id=acc.id,deleted=False).all()
-            subs=authorized_subscriptions(rows)
-            return {'subscriptions':[subscription_row(subs[sid]) for sid in sorted(subs)]}
+            try:
+                paging = parse_page(request.args)
+            except ValueError as exc:
+                return {'error':'invalid_pagination','detail':str(exc)}, 400
+            if paging is None:
+                rows=Ownership.query.filter_by(account_id=acc.id,deleted=False).all()
+                subs=authorized_subscriptions(rows)
+                return {'subscriptions':[subscription_row(subs[sid]) for sid in sorted(subs)]}
+            query = Subscription.query.options(selectinload(Subscription.links).joinedload(SubscriptionPeer.peer).joinedload(Peer.iface))
+            query = authorized_subscription_query(query, Subscription, SubscriptionPeer, Ownership, acc.id)
+            items, page_meta = page_query(query, paging,
+                columns=(Subscription.name, Subscription.note, Subscription.phone_number, Subscription.telegram_id),
+                order=(Subscription.id.asc(),))
+            # Recheck the existing membership predicate before serialization, as for legacy reads.
+            ownership_rows = Ownership.query.filter_by(account_id=acc.id, deleted=False).filter(
+                Ownership.subscription_id.in_([item.id for item in items])).all() if items else []
+            allowed = authorized_subscriptions(ownership_rows, recheck=True)
+            if any(item.id not in allowed for item in items):
+                return {'error':'inventory_changed','detail':'Inventory ownership changed; refresh and retry.'}, 409
+            return {'subscriptions':[subscription_row(allowed[item.id]) for item in items], 'pagination':page_meta}
         if path=='subscriptions' and method=='POST':
             allow('subscriptions','create');data=input_data();opts=options(data);opts.pop('time_limit_hours',None);opts.pop('time_limit_minutes',None);targets=data.get('targets')
             if not isinstance(targets,list) or not targets or len(targets)>100:raise ValueError('Select allowed locations.')
@@ -424,7 +480,20 @@ def register(bp,member,host_get):
                                   validate=lambda:m.target(acc,'subscriptions',sid))
             sub,_=m.own_subscription(acc,sid)
             if action=='portal-settings':return design('subscription',sid,sub)
-            if method=='GET' and not action:return subscription_row(sub)
+            if action=='shortlink' and method in ('GET','POST'):
+                allow('subscriptions','download');s.require_active(acc)
+                from panel_core.subscription_links import ensure_subscription_token
+                sub=ensure_subscription_token(db.session,type(sub),sid)
+                if sub is None:return {'error':'subscription_not_found'},404
+                response=jsonify(url=host['_sub_public_url'](sub),config_url=host['_sub_config_url'](sub))
+                response.headers['Cache-Control']='no-store'
+                return response
+
+            if method=='GET' and not action:
+                if request.args.get('network_details') == '1':
+                    
+                    return {'network_details': subscription_network_details(sub, host['_effective_client_endpoint'], host['_effective_dns'])}
+                return subscription_row(sub)
             change='delete' if method=='DELETE' and not action else 'edit' if method=='PUT' and not action else action
             permission={'enable':'control_access','disable':'control_access','delete':'delete','edit':'edit','reset_data':'reset_data','reset_timer':'reset_timer'}.get(change)
             if permission and method in ('POST','PUT','DELETE'):
@@ -474,9 +543,15 @@ def register(bp,member,host_get):
                 if not link:abort(404)
                 row,p=s.own_peer(acc,link.peer_id)
                 if request.method=='PATCH':
-                    label=str(input_data().get('location_label','')).strip()
-                    if len(label)>80 or any(ord(c)<32 for c in label):raise ValueError('Invalid location label.')
-                    link.location_label=label
+                    data = input_data()
+                    if 'awg_client_options' in data:
+                        from panel_core.awg_runtime import reseller_peer_options
+                        allow('subscriptions', 'edit')
+                        p.awg_client_options = reseller_peer_options(acc, p.iface, data['awg_client_options'])
+                    if 'location_label' in data:
+                        label = str(data['location_label'] or '').strip()
+                        if len(label)>80 or any(ord(c)<32 for c in label):raise ValueError('Invalid location label.')
+                        link.location_label = label
                 elif request.method=='DELETE':
                     if len(peers)<=1:raise ValueError('Keep one configuration, or delete this subscription.')
                     if request.args.get('delete_peer') in ('1','true'):

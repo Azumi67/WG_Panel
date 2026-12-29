@@ -12,7 +12,7 @@ from .bot_runtime_log import event as bot_event
 
 def destinations(host):
     settings = host['_load_tg_settings']()
-    if not settings['enabled'] or not settings.get('notify', {}).get('reseller_purchase', True):
+    if not settings['enabled'] or not settings.get('bot_running',True) or not settings.get('notify', {}).get('reseller_purchase', True):
         return '', set()
     token = settings.get('bot_token', '')
     if not token:

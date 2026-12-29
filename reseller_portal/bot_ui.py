@@ -6,14 +6,15 @@ from html import escape
 from datetime import timedelta
 from models import db
 from .models import Account,Plan,Order,Notice
-from . import service as s
+from . import service as s, commerce as commerce, wallet as wallet_service
+from .models import CommerceRequest, WalletRenewal, WalletEntry
 from .regional import display
 from .telegram_text import isolated, number, persian_price, persian_time, rtl_lines
 
 
 def payment_problem(spec):
     if not isinstance(spec,dict):return 'Provide instructions for the buyer.'
-    text=spec.get('payment_instructions')
+    text=commerce.payment_instructions(spec)
     if not isinstance(text,str) or not text.strip():return 'Provide instructions for the buyer.'
     if len(text.strip())>1500:return 'Keep buyer instructions within 1500 characters.'
     return None
@@ -60,7 +61,7 @@ def handle(update):
     aliases={'📦 Plans':'/plans','📊 My account':'/status','🔐 Open workspace':'/link','❓ Help':'/help','‹ Main menu':'/start'}
     text=aliases.get(text,text);parts=text.split(maxsplit=2)
     command=parts[0].split('@')[0].lower() if parts else ''
-    action={'/start':'home','/help':'help','/plans':'plans','/status':'account','/orders':'orders','/menu':'home','/link':'link','/language':'language','/id':'identity'}.get(command,'input');arg=''
+    action={'/start':'home','/help':'help','/plans':'plans','/status':'account','/orders':'orders','/menu':'home','/link':'link','/language':'language','/id':'identity','/wallet':'wallet','/recharge':'recharge'}.get(command,'input');arg=''
     nav=s.setting('bot_nav:'+tid,{})
     if cb:
         fields=str(cb.get('data','')).split(':')
@@ -77,7 +78,7 @@ def handle(update):
     rows=[];body='';edit_id=msg.get('message_id') if cb and action!='stale' else None
     icons = {'plans':'◇', 'account':'◷', 'orders':'≡', 'help':'?', 'identity':'⌖', 'language':'◎',
              'order':'▤', 'plan':'◇', 'receipt':'▣', 'cancelcheck':'×', 'cancel':'×',
-             'home':'‹', 'buy':'＋', 'checkout':'›', 'lang':'◎'}
+             'home':'‹', 'wallet':'◇', 'wallet_history':'≡', 'store':'▦', 'recharge':'＋', 'addresources':'▦', 'schedule':'↻', 'buy':'＋', 'checkout':'›', 'lang':'◎'}
     def button(en,fa,act,ident=''):
         return {'text':('‏' if lang=='fa' else '')+icons.get(act, '›')+' '+(fa if lang=='fa' else en),'callback_data':f'rp:{nonce}:{act}:{ident}'}
     def home_button():return button('Main menu','منوی اصلی','home')
@@ -108,21 +109,138 @@ def handle(update):
         body = f'<b>{status}</b>  ·  ' + tr(f'Order #{order.id}', f'سفارش {number(order.id)}') + '\n' + plan_title + '\n\n' + summary(order.spec)
         if order.state=='pending' and not order.payment_ref:
             body+='\n\n'+tr('<b>Payment instructions</b>','<b>راهنمای پرداخت</b>')+'\n'+escape(order.spec['payment_instructions'])
-            body+='\n\n'+tr('After paying, submit your receipt photo or transaction reference. Activation requires admin approval.','پس از پرداخت، تصویر رسید یا کد پیگیری را ارسال کنید. فعال‌سازی پس از تأیید مدیر انجام می‌شود.')
+            body+='\n\n'+(tr('After paying, send a payment screenshot. Activation requires admin approval.','پس از پرداخت، تصویر رسید را ارسال کنید. فعال‌سازی پس از تأیید مدیر انجام می‌شود.') if order.spec.get('_receipt_required') else tr('After paying, submit your receipt photo or transaction reference. Activation requires admin approval.','پس از پرداخت، تصویر رسید یا کد پیگیری را ارسال کنید. فعال‌سازی پس از تأیید مدیر انجام می‌شود.'))
             rows=[[button('Submit receipt','ارسال رسید','receipt',str(order.id))],[button('Cancel order','لغو سفارش','cancelcheck',str(order.id)),button('Refresh status','وضعیت سفارش','order',str(order.id))]]
         elif order.state=='pending':
-            body+='\n\n'+tr('Receipt received. Your order stays here until the administrator approves or declines it. Your new plan period starts on approval. Please do not pay again.','رسید دریافت شد و تا تصمیم مدیر در صف بررسی می‌ماند. دوره جدید از زمان تأیید شروع می‌شود. دوباره پرداخت نکنید.')
+            body+='\n\n'+(tr('Wallet payment queued for automatic settlement. Do not pay again.','پرداخت کیف پول در صف انجام خودکار است. دوباره پرداخت نکنید.') if order.spec.get('_auto_wallet') else tr('Payment is under review. Your new plan period starts on approval. Please do not pay again.','پرداخت در حال بررسی مدیر است. دوره جدید از زمان تأیید شروع می‌شود. دوباره پرداخت نکنید.'))
             rows=[[button('Refresh status','وضعیت سفارش','order',str(order.id))]]
         else:rows=[]
+        if order.state=='pending' and not order.payment_ref and account and account.state=='active':
+            wallet=wallet_service.view(account.id)
+            if wallet and wallet['currency']==order.spec.get('currency'):
+                rows.insert(0,[button('Pay from wallet','پرداخت از کیف پول','walletpay',str(order.id))])
         rows.append([home_button()])
     account=None
     try:
         account=Account.query.filter_by(telegram_id=tid).first()
-        if action=='home':
+        deposit_state=s.setting('bot_wallet_receipt:'+tid,{}) or {}
+        if action=='input' and deposit_state.get('until','')>s.now().isoformat() and deposit_state.get('account')==(account.id if account else None):
+            action='rechargephoto'
+        elif deposit_state and action not in ('recharge','rechargephoto'):
+            s.put('bot_wallet_receipt:'+tid,{})
+        if action in ('wallet','wallet_history','store','recharge','rechargephoto','addresources','addonquote','addonconfirm','walletpay','walletconfirm','schedule','scheduleconfirm','recurring','unschedule'):
+            if not account or account.state!='active':raise ValueError(tr('An active reseller account is required.','حساب نمایندگی فعال لازم است.'))
+            account=commerce.locked_account(account.id)
+            cfg=commerce.config();wallet=wallet_service.view(account.id)
+            s.put('bot_receipt:'+tid,{})
+            if action=='wallet':
+                body=tr('My billing','حساب مالی من')+'\n'+tr('Plan: ','پلن: ')+str(account.spec.get('plan_name') or '—')+'\n'+tr('Valid until: ','پایان اعتبار: ')+display(account.expires_at)+'\n'+(tr('Available: ','موجودی قابل استفاده: ')+wallet['available']+' '+wallet['currency']+'\n'+tr('Reserved: ','رزرو شده: ')+wallet['reserved']+' '+wallet['currency'] if wallet else tr('No posted balance yet.','هنوز موجودی ثبت نشده است.'))
+                pending=CommerceRequest.query.filter_by(account_id=account.id,state='pending').count()
+                body+='\n'+tr('Pending requests: ','درخواست‌های در انتظار: ')+str(pending)
+                rows=[[button('Add funds','افزایش موجودی','recharge'),button('Store','فروشگاه','store')],[button('Renew at expiry','تمدید در پایان دوره','schedule'),button('Wallet history','گردش کیف پول','wallet_history')],[home_button()]]
+                renewal=db.session.get(WalletRenewal,account.id)
+                if renewal:
+                    body+='\n'+tr('Renewal: ','تمدید: ')+renewal.state+' · '+display(renewal.due_at)
+                    if renewal.state in ('scheduled','submitted'): rows.insert(0,[button('Cancel schedule','لغو زمان‌بندی','unschedule')])
+            elif action=='wallet_history':
+                body=tr('Wallet activity','گردش کیف پول')
+                for item in CommerceRequest.query.filter_by(account_id=account.id).order_by(CommerceRequest.id.desc()).limit(5).all():
+                    body+='\n'+f'#{item.id} · {wallet_service.display(item.amount)} {item.currency} · '+tr(item.state,{'pending':'در انتظار','approved':'تأیید شد','rejected':'رد شد'}.get(item.state,item.state))
+                body+='\n\n'+tr('Posted entries','تراکنش‌های ثبت شده')
+                for entry in WalletEntry.query.filter_by(account_id=account.id).order_by(WalletEntry.id.desc()).limit(5).all():
+                    body+='\n'+f'{wallet_service.display(entry.amount)} {entry.currency}'
+                rows=[[button('Plan orders','سفارش‌های پلن','orders'),button('My billing','حساب مالی من','wallet')],[home_button()]]
+            elif action=='store':
+                body=tr('Store · Choose what you need','فروشگاه · انتخاب محصول')
+                rows=[[button('Plans','پلن‌ها','plans')],[button('Traffic','حجم','addresources','traffic_gib'),button('Peer slots','کاربر','addresources','peers')],[button('Subscriptions','اشتراک','addresources','subscriptions')],[button('My billing','حساب مالی من','wallet'),home_button()]]
+            elif action in ('recharge','rechargephoto'):
+                if not cfg.get('enabled'):raise ValueError(tr('Recharge is not enabled.','شارژ کیف پول فعال نیست.'))
+                if action=='recharge':
+                    s.put('bot_wallet_receipt:'+tid,dict(account=account.id,currency=cfg['currency'],instructions=cfg['instructions'],until=(s.now()+timedelta(minutes=30)).isoformat()))
+                    body=tr('Transfer money using these instructions. Then send a receipt photo with caption: AMOUNT REFERENCE (for example: 100000 123456789).','طبق راهنمای زیر واریز کنید، سپس عکس رسید را با توضیح شامل مبلغ و کد پیگیری ارسال کنید. مثال: 100000 123456789')+'\n\n'+cfg['instructions']+'\n'+tr('Currency: ','ارز: ')+cfg['currency']
+                else:
+                    if deposit_state.get('currency')!=cfg['currency'] or deposit_state.get('instructions')!=cfg['instructions']:
+                        raise ValueError(tr('Payment instructions changed. Open Recharge again.','راهنمای پرداخت تغییر کرده است. دوباره شارژ کیف پول را باز کنید.'))
+                    photos=msg.get('photo') or []
+                    caption=str(msg.get('caption') or '').strip().split(maxsplit=1)
+                    if not photos or len(caption)!=2:
+                        raise ValueError(tr('Send a receipt photo with caption: AMOUNT REFERENCE.','عکس رسید را با توضیح مبلغ و کد پیگیری بفرستید.'))
+                    photo=photos[-1]
+                    from panel_core.telegram_security import photo_reference
+                    try:file_id,unique=photo_reference(photo)
+                    except ValueError:
+                        raise ValueError('Receipt image is unavailable or too large.')
+                    evidence=dict(source='telegram',proof='photo:'+s.digest(unique),file_enc=s.encrypt(file_id))
+                    with db.session.begin_nested():
+                        row=commerce.deposit(account,caption[0],caption[1],s.digest(uid)[:32],expected_currency=cfg['currency'],evidence=evidence)
+                        s.put('bot_wallet_receipt:'+tid,{})
+                    body=tr('Receipt submitted for manual verification. Request #','رسید برای بررسی مدیر ثبت شد. شماره ')+str(row.id)
+                rows=[[button('My billing','حساب مالی من','wallet'),home_button()]]
+            elif action=='addresources':
+                body=tr('Choose a resource pack. Usage and expiry stay unchanged. Verified wallet funds settle automatically when enabled.','بسته منابع را انتخاب کنید. زمان و مصرف تغییر نمی‌کند. در صورت فعال بودن، خرید با موجودی تأییدشده به صورت خودکار انجام می‌شود.')
+                rows=[]
+                if cfg.get('enabled'):
+                    for key,offer in [(k,v) for k,v in commerce.offers(cfg).items() if not arg or v['product']==arg][:50]:
+                        qty=(50 if offer['product']=='traffic_gib' else 5) if offer['custom'] else offer['quantity']
+                        amount=offer['price']*qty if offer['custom'] else offer['price']
+                        title=f'{offer["name"]} +{qty} · {wallet_service.display(amount)} {cfg["currency"]}'
+                        fa={'traffic_gib':'حجم','peers':'کاربر','subscriptions':'اشتراک'}[offer['product']]
+                        rows.append([button(title,f'{fa} +{qty} · {wallet_service.display(amount)} {cfg["currency"]}','addonquote',key)])
+                rows.append([button('Store','فروشگاه','store'),home_button()])
+            elif action=='addonquote':
+                offer=commerce.offers(cfg).get(arg)
+                if not cfg.get('enabled') or not offer:raise ValueError('Add-on unavailable.')
+                qty=(50 if offer['product']=='traffic_gib' else 5) if offer['custom'] else offer['quantity'];price=offer['price']
+                s.put('bot_commerce_quote:'+tid,dict(kind='addon',product=arg,quantity=qty,price=price,currency=cfg['currency'],nonce=nonce,account=account.id))
+                body=tr('Confirm resource purchase: ','تأیید خرید منابع: ')+f'+{qty} {commerce.PRODUCTS[offer["product"]][1]} · {wallet_service.display(qty*price if offer["custom"] else price)} {cfg["currency"]}'
+                rows=[[button('Confirm purchase','تأیید خرید','addonconfirm',arg)],[button('Back','بازگشت','addresources')]]
+            elif action=='addonconfirm':
+                q=s.setting('bot_commerce_quote:'+tid,{})
+                if q.get('nonce')!=nav.get('nonce') or q.get('account')!=account.id or q.get('kind')!='addon' or q.get('product')!=arg:raise ValueError('Offer expired.')
+                with db.session.begin_nested():
+                    row=commerce.addon(account,arg,q['quantity'],s.digest(uid)[:32],expected_price=q['price'],expected_currency=q['currency'])
+                body=tr('Purchase queued. Request #','خرید در صف انجام است. شماره درخواست ')+str(row.id)
+                rows=[[button('My billing','حساب مالی من','wallet'),home_button()]]
+            elif action in ('walletpay','walletconfirm'):
+                order=own(arg)
+                order=db.session.get(Order,order.id,with_for_update=True,populate_existing=True)
+                if order.account_id!=account.id or order.state!='pending' or order.payment_ref:raise ValueError('Order unavailable.')
+                if action=='walletpay':
+                    body=tr('Reserve wallet funds for this order? ','مبلغ این سفارش از کیف پول رزرو شود؟ ')+str(order.spec['price'])+' '+str(order.spec['currency'])
+                    rows=[[button('Confirm wallet payment','تأیید پرداخت','walletconfirm',arg)],[button('Back','بازگشت','order',arg)]]
+                else:
+                    with db.session.begin_nested():wallet_service.reserve(account,order)
+                    order_screen(order)
+            elif action=='schedule':
+                body=tr('Choose a plan to renew at expiry. You can also enable recurring renewal when automatic settlement is enabled.','پلن تمدید در پایان اعتبار را انتخاب کنید. در صورت فعال بودن پرداخت خودکار، تمدید دوره‌ای نیز در دسترس است.')
+                rows=[]
+                from .billing import terms_key
+                quotes={}
+                if cfg.get('enabled') and wallet:
+                    for plan in Plan.query.filter_by(active=True).order_by(Plan.id.desc()).limit(20).all():
+                        if plan.spec.get('currency')!=wallet['currency']:continue
+                        quotes[str(plan.id)]=terms_key(plan)
+                        rows.append([button(f'{plan.name} · {plan.spec["price"]} {wallet["currency"]}',f'{plan.name} · {plan.spec["price"]} {wallet["currency"]}','scheduleconfirm',str(plan.id))])
+                        if cfg.get('auto_spend'):rows.append([button('Auto-renew '+plan.name,'تمدید خودکار '+plan.name,'recurring',str(plan.id))])
+                s.put('bot_commerce_quote:'+tid,dict(kind='schedule',terms=quotes,nonce=nonce,account=account.id))
+                rows.append([button('My billing','حساب مالی من','wallet'),home_button()])
+            elif action in ('scheduleconfirm','recurring'):
+                q=s.setting('bot_commerce_quote:'+tid,{})
+                if q.get('nonce')!=nav.get('nonce') or q.get('account')!=account.id or q.get('kind')!='schedule' or arg not in q.get('terms',{}):raise ValueError('Offer expired.')
+                with db.session.begin_nested():commerce.schedule(account,db.session.get(Plan,int(arg)),q['terms'][arg],recurring=action=='recurring')
+                body=tr('Renewal scheduled for ','تمدید زمان‌بندی شد برای ')+display(account.expires_at)
+                rows=[[button('My billing','حساب مالی من','wallet'),home_button()]]
+            else:
+                row=db.session.get(WalletRenewal,account.id)
+                s.put('wallet_recurring:'+str(account.id),{'enabled':False})
+                if row and row.state=='scheduled':row.state='cancelled';row.note='Cancelled by reseller.'
+                body=tr('Schedule cancelled if still pending.','زمان‌بندی در صورت باز بودن لغو شد.')
+                rows=[[button('My billing','حساب مالی من','wallet'),home_button()]]
+        elif action=='home':
             s.put('bot_receipt:'+tid,{})
             welcome=s.setting('bot_welcome_fa' if lang=='fa' else 'bot_welcome','')
             body=welcome or tr('Welcome to your reseller desk.\nChoose a plan or manage your account below.','خوش آمدید. برای خرید یا تمدید، یک پلن انتخاب کنید.')
-            rows=[[button('Browse plans','مشاهده پلن‌ها','plans'),button('My account','حساب من','account')],[button('My orders','سفارش‌های من','orders'),button('Help','راهنما','help')],[button('My ID','شناسه من','identity'),button('Language · زبان','زبان','language')]]
+            rows=[[button('Browse plans','مشاهده پلن‌ها','plans'),button('My orders','سفارش‌های من','orders')],[button('My ID','شناسه من','identity'),button('Help','راهنما','help')],[button('Language · زبان','زبان','language')]]
             formatted = True
             body = tr('◇ <b>Plan shop</b>', '◇ <b>خرید و تمدید پلن</b>') + '\n' + escape(body)
             open_order = s.buyer_orders(tid).filter_by(state='pending').order_by(Order.id.desc()).first()
@@ -138,14 +256,22 @@ def handle(update):
                 body+='\n'+tr(f'<code>{meter}</code> {percent}% used',f'حجم مصرف‌شده: {number(percent)}٪')
                 body+='\n'+tr(f'<b>{remaining:,.2f} GiB</b> left of {limit:,} GiB',f'حجم باقی‌مانده: <b>{number(round(remaining,2))} گیگابایت</b> از {number(limit)} گیگابایت')
                 body+='\n'+tr('Valid until: ','پایان اعتبار: ')+escape(persian_time(account.expires_at) if lang=='fa' else display(account.expires_at))
+                from . import qos
+                from panel_core.qos_values import pair_label
+                if qos.enabled():
+                    cap=qos.ceiling_values(account)
+                    body+='\n'+tr('Local shared speed ceiling (configured): ','سقف سرعت مشترک محلی (تنظیم‌شده): ')+escape(pair_label(cap['qos_down'],cap['qos_up'],fa=lang=='fa'))
+                    body+='\n'+tr('Customer speed controls: ','تنظیم سرعت مشتری: ')+(tr('Allowed','مجاز') if 'qos' in account.spec.get('permissions',[]) else tr('Admin only','فقط مدیر'))
                 if welcome:
                     body+='\n\n'+escape(welcome)
                 rows.insert(0, [{'text': tr('⌁ Open workspace', '⌁ ورود به پنل'), 'url': workspace}])
+            if account and account.state=='active':
+                rows=([row for row in rows if any('url' in item for item in row)] + [[button('My billing','حساب مالی من','wallet'),button('Store','فروشگاه','store')],[button('Payments','پرداخت‌ها','wallet_history'),button('My account','حساب من','account')],[button('Help','راهنما','help'),button('Language · زبان','زبان','language')]])
             if open_order:
                 status = tr('Under review', 'در انتظار بررسی') if open_order.payment_ref else tr('Awaiting receipt', 'در انتظار رسید')
                 body += '\n\n' + tr(f'Order #{open_order.id}', f'سفارش {number(open_order.id)}') + ' · ' + status
                 if open_order.payment_ref:
-                    body += '\n' + tr('Your receipt is saved. We will message you after review.', 'رسیدتان ثبت شد. نتیجه را همین‌جا به شما خبر می‌دهیم.')
+                    body += '\n' + tr('Payment is under review. We will message you after review.', 'پرداخت در حال بررسی است. نتیجه را همین‌جا به شما خبر می‌دهیم.')
                 rows.insert(1 if workspace else 0, [button('View open order', 'پیگیری سفارش', 'order', str(open_order.id))])
         elif action=='identity':
             body=tr(f'Your Telegram ID: {tid}',f'شناسه تلگرام شما: {isolated(tid)}')
@@ -253,10 +379,10 @@ def handle(update):
             if order.payment_ref:order_screen(order)
             elif msg.get('photo'):
                 photo=msg['photo'][-1]
-                if int(photo.get('file_size',0))>5*1024*1024:raise ValueError(tr('The photo is too large. Send one under 5 MB.','حجم عکس زیاد است. عکس کمتر از ۵ مگابایت ارسال کنید.'))
-                file_id=str(photo.get('file_id',''));unique=str(photo.get('file_unique_id',''))
-                if not re.fullmatch(r'[A-Za-z0-9_-]{1,256}',unique) or not re.fullmatch(r'[A-Za-z0-9_-]{1,512}',file_id):raise ValueError(tr('Invalid photo. Send it again as a Telegram photo.','عکس معتبر نیست. دوباره به‌صورت عکس تلگرام بفرستید.'))
-                s.receipt(tid,order.id,'photo:'+s.digest(unique))
+                from panel_core.telegram_security import photo_reference
+                try:file_id,unique=photo_reference(photo)
+                except ValueError:raise ValueError(tr('Invalid or oversized photo. Send a Telegram photo under 5 MB.','عکس معتبر نیست یا حجم آن زیاد است. عکس کمتر از ۵ مگابایت ارسال کنید.')) from None
+                s.receipt(tid,order.id,'photo:'+s.digest(unique),proof_image=True)
                 s.put('receipt_photo:'+str(order.id),{'file_id':file_id,'unique':unique,'caption':str(msg.get('caption',''))[:500]})
                 s.put('bot_receipt:'+tid,{});order_screen(order)
             elif msg.get('document') or msg.get('sticker') or not text or (command.startswith('/') and command != '/receipt'):

@@ -15,9 +15,10 @@ from flask import current_app
 from werkzeug.security import generate_password_hash
 from models import db, Peer, Subscription, SubscriptionPeer, InterfaceConfig, Node
 from .models import Plan, Account, Ownership, Order, Setting, Audit, Notice, Throttle
+from .renewal_lifecycle import renewal_status
 
 GIB = 1024**3
-PERMISSIONS = ('dashboard', 'peers', 'subscriptions', 'create', 'edit', 'bulk', 'delete', 'download', 'control_access', 'logs', 'rotate_link', 'network_options', 'choose_address', 'customer_unlimited', 'profiles', 'attach_existing', 'export', 'peer_template', 'portal_design', 'reset_data', 'reset_timer', 'manage_inbounds', 'backup', 'restore')
+PERMISSIONS = ('dashboard', 'peers', 'subscriptions', 'create', 'edit', 'bulk', 'delete', 'download', 'control_access', 'logs', 'rotate_link', 'network_options', 'qos', 'choose_address', 'customer_unlimited', 'profiles', 'attach_existing', 'export', 'peer_template', 'portal_design', 'reset_data', 'reset_timer', 'manage_inbounds', 'backup', 'restore', 'view_content_protection', 'manage_content_protection', 'manage_custom_content_protection', 'staff_accounts')
 
 def now(): return datetime.utcnow()
 def digest(value): return hashlib.sha256(value.encode()).hexdigest()
@@ -26,6 +27,13 @@ def setting(key, default=None):
     if row is None:
         row = db.session.get(Setting, key)
     return row.value if row else default
+
+def fresh_setting(key, default=None):
+    """Read a security policy from PostgreSQL, bypassing the ORM identity cache."""
+    pending = next((item for item in db.session.new if isinstance(item, Setting) and item.key == key), None)
+    if pending is not None:return pending.value
+    row = db.session.query(Setting.value).filter(Setting.key==key).one_or_none()
+    return row[0] if row is not None else default
 
 def settings_many(keys):
     names=tuple(dict.fromkeys(str(k) for k in keys if k))
@@ -267,7 +275,8 @@ def validate_spec(data):
         from .network_policy import validate as network_validate
         from .telegram_policy import FEATURES
         extras={'network_policy':network_validate(data),'telegram_access':{'approved':data.get('approved')=='on','features':[key for key in FEATURES if key in data.get('telegram_features',[])]}}
-    return dict(**extras,operation_limits=operation_limits, price=str(price), currency=currency, days=integer(data,'days',1,3650),
+    from .content_policy import parse
+    return dict(**extras,renewal_window_days=integer({'renewal_window_days':data.get('renewal_window_days',7)},'renewal_window_days',0,3650),renewal_max=integer({'renewal_max':data.get('renewal_max',0)},'renewal_max',0,100000),content_protection=parse(data.get('content_protection','none')),operation_limits=operation_limits, price=str(price), currency=currency, days=integer(data,'days',1,3650),
                 traffic_gib=integer(data,'traffic_gib',1,10000000), peers=integer(data,'peers',1,100000),
                 subscriptions=integer(data,'subscriptions',0,100000), interfaces=interfaces,
                 permissions=perms, panel_access=bool(data.get('panel_access')),
@@ -332,6 +341,11 @@ def new_account(username, spec, telegram_id=None, password=None):
     if not re.fullmatch(r'[a-zA-Z0-9_.-]{3,64}', username): raise ValueError('Username must be 3–64 letters, numbers, dots, hyphens or underscores.')
     if Account.query.filter_by(username=username).first(): raise ValueError('Username already exists.')
     if telegram_id and Account.query.filter_by(telegram_id=telegram_id).first(): raise ValueError('This Telegram account already has a reseller account. Use renewal.')
+    from .interface_ownership import claim_lock, ensure_available
+    claim_lock()
+    if not spec.get('interfaces'):
+        raise ValueError('Select at least one dedicated interface.')
+    ensure_available(spec['interfaces'], admin=True)
     if password: validate_password(password)
     base_url()
     token = secrets.token_urlsafe(32)
@@ -361,16 +375,19 @@ def order_buyer(order):
     return Account.query.filter_by(telegram_id=order.telegram_id).first() if order.telegram_id else None
 
 
-def order_new(telegram_id, plan_id, *, account=None):
+def order_new(telegram_id, plan_id, *, account=None, require_new=False):
     if not telegram_id and account is None:
         raise ValueError('An order requires an account or a private Telegram chat.')
+    account = account or (Account.query.filter_by(telegram_id=telegram_id).first() if telegram_id else None)
     if db.engine.dialect.name == 'sqlite':
         connection = db.session.connection()
         if not connection.connection.driver_connection.in_transaction:
             connection.exec_driver_sql('BEGIN IMMEDIATE')
     elif db.engine.dialect.name == 'postgresql':
         from sqlalchemy import text
-        buyer = str(telegram_id or 'account:'+str(account.id))
+        if account is not None:
+            account=db.session.get(Account,account.id,with_for_update=True,populate_existing=True)
+        buyer = str((account.telegram_id if account else telegram_id) or 'account:'+str(account.id))
         key = int.from_bytes(hashlib.sha256(('rp-order:'+buyer).encode()).digest()[:8], 'big', signed=True)
         db.session.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key':key})
     account = account or (Account.query.filter_by(telegram_id=telegram_id).first() if telegram_id else None)
@@ -386,14 +403,24 @@ def order_new(telegram_id, plan_id, *, account=None):
     if problem: raise ValueError('Payment setup is incomplete: ' + problem)
     pending = buyer_orders(telegram_id, account).filter_by(state='pending').order_by(Order.id.desc()).first()
     if pending:
-
+        if require_new:raise ValueError("An open order already exists.")
 
         if pending.plan_id != plan.id:
             raise ValueError('You already have a pending order for another plan. Open My orders to resume or cancel the unpaid order. If it is under review, contact support.')
         return pending
+    if account:
+        eligibility=renewal_status(account)
+        if not eligibility['allowed']:raise ValueError(eligibility['reason'])
+    from .interface_ownership import ensure_available
+    requested_interfaces = account.spec.get('interfaces', []) if account else plan.spec.get('interfaces', [])
+    if not requested_interfaces:
+        raise ValueError('No dedicated interfaces are assigned. Contact the administrator.')
+    ensure_available(requested_interfaces, account.id if account else None)
     budget = telegram_id or 'account:'+str(account.id)
     if not throttle('orders:'+budget, 5, 86400): raise ValueError('Daily purchase limit reached.')
-    order = Order(telegram_id=telegram_id, account_id=account.id if account else None, plan_id=plan.id, spec={**plan.spec, 'plan_name': plan.name})
+    from .commerce import payment_instructions, config as commerce_config
+    shared=commerce_config()
+    order = Order(telegram_id=telegram_id, account_id=account.id if account else None, plan_id=plan.id, spec={**plan.spec, 'plan_name': plan.name, 'payment_instructions':payment_instructions(plan.spec), '_receipt_required':bool(shared.get('shared_payment') and shared.get('currency')==plan.spec.get('currency'))})
     db.session.add(order); db.session.flush()
     return order
 
@@ -409,10 +436,16 @@ def cancel_order(telegram_id, order_id, *, account=None):
     return order
 
 
-def receipt(telegram_id, order_id, reference, *, account=None):
+def receipt(telegram_id, order_id, reference, *, account=None, proof_image=False):
     order = buyer_orders(telegram_id, account).filter_by(id=order_id, state='pending').with_for_update().populate_existing().first()
     if not order: raise ValueError('Pending order not found.')
     reference = reference.strip()
+    if reference.lower().startswith(('photo:','upload:')) and not proof_image:
+        raise ValueError('Attach the actual receipt screenshot.')
+    if order.spec.get('_receipt_required') and not proof_image:
+        raise ValueError('Attach the payment screenshot for this order.')
+    if reference.lower().startswith('wallet:order:'):
+        raise ValueError('Reserved payment reference. Use the wallet payment option.')
     if reference.casefold() in ('paid', 'done', 'payment sent', 'واریز شد', 'پرداخت شد'):
         raise ValueError('Send the receipt photo or the transaction reference so the administrator can check the payment.')
     if not reference or len(reference) > 160 or not reference.isprintable():
@@ -421,7 +454,8 @@ def receipt(telegram_id, order_id, reference, *, account=None):
         if order.payment_ref == reference:
             return
         raise ValueError('A receipt is already under review for this order.')
-    fingerprint = digest(reference.lower())
+    from .commerce import check_external_reference
+    fingerprint = check_external_reference(reference, order_id=order.id)
     duplicate = Order.query.filter_by(reference_hash=fingerprint).first()
     if duplicate and duplicate.id != order.id: raise ValueError('This reference has already been submitted.')
     order.payment_ref, order.reference_hash = reference, fingerprint
@@ -432,12 +466,17 @@ def approve(order_id, actor):
     if not order or order.state != 'pending': raise ValueError('Order is no longer pending.')
     if not order.payment_ref: raise ValueError('A payment reference is required; independently verify the payment before approval.')
     ids=(order.spec or {}).get('interfaces',[])
-    if not ids or any(db.session.get(InterfaceConfig,i) is None for i in ids):
-        raise ValueError('The purchased interface is no longer available. Review the order before approval.')
     from .models import PaymentVerification
     if not PaymentVerification.query.filter_by(order_id=order.id).first():
         raise ValueError('Settlement verification record is required before approval. Review payment independently.')
     account = order_buyer(order)
+    from .interface_ownership import claim_lock, ensure_available
+    claim_lock()
+    if account:
+        ids = account.spec.get('interfaces', [])
+    if not ids or any(db.session.get(InterfaceConfig,i) is None for i in ids):
+        raise ValueError('The dedicated interface is no longer available. Review the order before approval.')
+    ensure_available(ids, account.id if account else None, admin=True)
     is_renewal = account is not None
     if account is None and (order.account_id is not None or not order.telegram_id):
         raise ValueError('The account for this order is unavailable.')
@@ -448,13 +487,15 @@ def approve(order_id, actor):
             raise ValueError('The new plan is smaller than current resource use; remove excess resources first.')
         excluded = (db.session.query(Ownership.id).join(Peer, Peer.id == Ownership.peer_id)
                     .filter(Ownership.account_id == account.id, Ownership.deleted.is_(False),
-                            ~Peer.iface_id.in_(order.spec['interfaces'])).first())
+                            ~Peer.iface_id.in_(ids)).first())
         if excluded:
             raise ValueError('New plan excludes an interface used by existing peers.')
         if account.state == 'suspended': raise ValueError('Resolve the suspension before approving a renewal.')
 
         audit(actor, 'renewal_previous_period', f'account={account.id} bytes={account.used_bytes}')
         previous_expiry = account.expires_at
+        from .commerce import release_period_addons
+        release_period_addons(account, actor)
         from .renewal import apply_purchase
         previous_access = account.spec.get('panel_access')
         account.spec, account.used_bytes = apply_purchase(account, order.spec), 0
@@ -467,11 +508,14 @@ def approve(order_id, actor):
         apply_plan_defaults(account, account.spec)
     else:
         account = new_account('reseller_'+order.telegram_id, order.spec, order.telegram_id)
+    order.spec={**order.spec,'_renewal':is_renewal}
     order.state, order.account_id, order.reviewed_at, order.reviewer = 'approved', account.id, now(), str(actor)
     from .notices import account_notice
     password_url = setup(account) if workspace_link(account) and not account.password_hash else None
     message = account_notice(account, 'renewed' if is_renewal else 'approved', order=order, password_url=password_url)
     notify(account, 'approved:'+str(order.id), message)
+    from .commerce import renewal_approved
+    renewal_approved(account, order)
     audit(actor, 'order_approved', f'order={order.id} account={account.id}')
     return account
 
@@ -778,6 +822,10 @@ def provision(account, iface_ids, name, subscription, host, options=None, count=
     require_active(account)
     iface_ids = sorted(set(int(i) for i in iface_ids))
     if not iface_ids or any(i not in account.spec['interfaces'] for i in iface_ids): raise ValueError('Interface is not permitted.')
+    from .interface_ownership import ensure_available
+    ensure_available(iface_ids, account.id)
+    from .content_policy import check as check_protection
+    check_protection(account.spec, iface_ids)
     if not subscription and len(iface_ids)!=1: raise ValueError('Choose one interface for a peer.')
     from .limits import batch, effective
     batch(account,len(iface_ids)*count)
@@ -789,6 +837,9 @@ def provision(account, iface_ids, name, subscription, host, options=None, count=
     if not 1<=count<=50 or (subscription and count!=1): raise ValueError('Choose 1–50 peers; one subscription at a time.')
     from .management import validate_options, apply_options
     values=validate_options(account, options if options is not None else {'name':name})
+    from .qos import customer_available
+    if any(k in values for k in ('qos_down','qos_up')) and not customer_available(account,[db.session.get(InterfaceConfig,i) for i in iface_ids]):
+        raise ValueError('Choose local interfaces for speed limits.')
     aid=account.id
     sub_id=existing_sub.id if existing_sub is not None else None
     budget_key='resource_create:'+str(aid)
@@ -879,10 +930,10 @@ def provision(account, iface_ids, name, subscription, host, options=None, count=
             db.session.flush()
             for peer in peers:
                 db.session.add(Ownership(account_id=aid,peer_id=peer.id,subscription_id=sub.id if sub else None,observed_bytes=0))
+                from models import ShortLink
+                from panel_core.peer_links import add_new_peer_link
+                add_new_peer_link(db.session, peer, ShortLink)
                 if sub:
-                    from models import ShortLink
-                    from panel_core.peer_links import add_new_peer_link
-                    add_new_peer_link(db.session, peer, ShortLink)
                     db.session.add(SubscriptionPeer(subscription_id=sub.id,peer_id=peer.id,owned=True))
             result=dict(section='subscriptions' if sub else 'peers',ids=[sub.id] if sub else [p.id for p in peers])
             identities=[(p.id,p.public_key) for p in peers]

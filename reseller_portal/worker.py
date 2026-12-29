@@ -9,13 +9,14 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from . import service as s
-from .models import Account, Plan, Order, Notice
+from .models import Account, Plan, Order, Notice, Setting
 from models import db
 from sqlalchemy.exc import OperationalError
 from cryptography.fernet import InvalidToken
 from .database import SettingsWriterBusy, settings_transaction
 from .bot_runtime_log import event as bot_event
 from .worker_supervision import pulse
+from panel_core.telegram_reliability import poll_health_due, wait_with_progress
 
 class MessageEditUnavailable(RuntimeError):
     pass
@@ -43,12 +44,15 @@ def workspace_telegram_clients():
     opened=[]
     lock=threading.Lock()
     def connect():
-        client=requests.Session()
+        from panel_core.telegram_security import telegram_session
+        client=telegram_session()
         _telegram_http.client=client
         with lock:opened.append(client)
     try:yield connect
     finally:
         for client in opened:client.close()
+        if getattr(_telegram_http,'client',None) in opened:
+            del _telegram_http.client
 
 
 @contextmanager
@@ -71,6 +75,9 @@ def callback_answers(connect, prefix):
 
 
 def telegram(token, method, payload, *, files=None):
+    from panel_core.telegram_security import valid_id
+    if 'chat_id' in payload and not valid_id(payload['chat_id']):
+        raise TelegramTransportError('Private Telegram recipient required.',retryable=False,code=400)
     if method == 'getUpdates' and 'timeout' in payload:
         timeout = (3, max(5, int(payload['timeout']) + 5))
     elif method == 'answerCallbackQuery':
@@ -80,15 +87,20 @@ def telegram(token, method, payload, *, files=None):
     else:
         timeout = (5, 25)
     try:
-        client = getattr(_telegram_http,'client',requests)
-        response = client.post('https://api.telegram.org/bot'+token+'/'+method,
-                                 **({'data':payload,'files':files} if files is not None else {'json':payload}),
-                                 timeout=timeout, allow_redirects=False)
+        from panel_core.telegram_security import telegram_session, telegram_url
+        client = getattr(_telegram_http,'client',None)
+        kwargs = dict(timeout=timeout, **({'data':payload,'files':files} if files is not None else {'json':payload}))
+        url = telegram_url(token,method)
+        if client is None:
+            with telegram_session() as temporary:
+                response = temporary.post(url, **kwargs)
+        else:
+            response = client.post(url, **kwargs)
     except requests.Timeout:
         raise TelegramTransportError('Telegram timed out during '+method+'.') from None
     except requests.ConnectionError:
         raise TelegramTransportError('Telegram connection failed during '+method+'.') from None
-    except requests.RequestException:
+    except (requests.RequestException, ValueError, RuntimeError):
         raise TelegramTransportError('Telegram transport failed during '+method+'.') from None
     try:
         data = response.json()
@@ -113,7 +125,7 @@ def telegram(token, method, payload, *, files=None):
         retry_after=max(1,int(retry)) if code==429 and type(retry) in (float,int) and 0<retry<=86400 else 0
         reason={400:'invalid request',401:'authentication rejected',403:'access forbidden',409:'another poller or webhook is active',429:'rate limited'}.get(code,'request rejected')
         raise TelegramTransportError('Telegram '+method+': '+reason+'.',retryable=code not in (400,401,403,404),retry_after=retry_after,code=code)
-    if 'result' not in data:
+    if response.status_code != 200 or 'result' not in data:
         raise TelegramTransportError('Telegram response was incomplete during '+method+'.')
     return data['result']
 
@@ -214,6 +226,16 @@ def deliver(token, expected_token=None, *, confirmed=None, stop=None, chat=None,
             deliver_one(nid, telegram)
             continue
         try:
+            
+            
+            current=db.session.get(Notice,nid,populate_existing=True)
+            owner=db.session.get(Account,current.account_id,populate_existing=True) if current and current.account_id else None
+            permitted=bool(current and not current.sent_at and current.telegram_id==args['chat_id'] and
+                           (not current.account_id or (owner and owner.telegram_id==current.telegram_id)) and
+                           (expected_token is None or (s.fresh_setting('bot_token')==expected_token and s.fresh_setting('bot_enabled',False))))
+            db.session.rollback()
+            if not permitted:
+                continue
             show_message(token, args, payload.get('edit_id'))
         except RuntimeError as exc:
             bot_event('shop','WARNING','notice_delivery_deferred',error=exc)
@@ -225,6 +247,8 @@ def deliver(token, expected_token=None, *, confirmed=None, stop=None, chat=None,
                         notice.error=str(exc)[:160]
                     else:
                         retry_notice(notice, str(exc) if isinstance(exc, TelegramTransportError) else 'Delivery failed. A retry is scheduled.',getattr(exc,'retry_after',0))
+            if isinstance(exc,TelegramTransportError) and exc.code==429:
+                return
         else:
             confirmed.add(nid)
             acknowledge_notices(confirmed)
@@ -310,23 +334,41 @@ def run_shop_notices(app, stop):
             stop.wait(1)
 
 
+def lock_shop_config():
+    """Lock an existing token row before changing poll state or connection settings.
+
+    The disabled/unconfigured state has no polling writer. A real token row is
+    required for polling, and PostgreSQL holds this lock until commit/rollback.
+    """
+    row=db.session.query(Setting.value).filter(Setting.key=='bot_token').with_for_update().one_or_none()
+    return row[0] if row is not None else None
+
+
 def telegram_cycle(wake=None, acknowledge=None, publish_menu=None):
-    config = s.settings_many(('bot_enabled','bot_token','bot_username','bot_offset','bot_poll_at','bot_error'))
+    config = s.settings_many(('bot_enabled','bot_token','bot_username','bot_offset','bot_poll_at','bot_error','bot_revision'))
     encrypted=config.get('bot_token')
     if not config.get('bot_enabled') or not encrypted:return
     token=s.decrypt(encrypted)
+    revision=config.get('bot_revision') or 0
     username=config.get('bot_username')
     offset=config.get('bot_offset',0)
     last_poll=config.get('bot_poll_at')
-    update_health=not last_poll or config.get('bot_error') or (s.now()-datetime.fromisoformat(last_poll)).total_seconds()>=30
+    update_health=bool(config.get('bot_error')) or poll_health_due(last_poll, s.now())
     db.session.rollback()
     if publish_menu:
         from panel_core.telegram_commands import SHOP
         publish_menu.submit(token,None,'shop-menu',SHOP)
     if not username:
-        info=telegram(token,'getMe',{})
+        try:
+            info=telegram(token,'getMe',{})
+            if not isinstance(info,dict) or info.get('is_bot') is not True or str(info.get('id')) != token.split(':',1)[0] or not isinstance(info.get('username'),str) or not info['username']:
+                raise TelegramTransportError('Telegram returned an unexpected bot identity.',retryable=False)
+        except TelegramTransportError as exc:
+            exc.expected_token=encrypted
+            raise
         with settings_transaction():
-            if s.setting('bot_token')==encrypted:s.put('bot_username',info.get('username'))
+            if lock_shop_config()!=encrypted or not s.fresh_setting('bot_enabled',False) or (s.fresh_setting('bot_revision',0) or 0)!=revision:return
+            s.put('bot_username',info.get('username'))
     db.session.rollback()
     try:
         updates=telegram(token,'getUpdates',{'offset':offset,'timeout':10,'limit':20,'allowed_updates':['message','callback_query']})
@@ -339,8 +381,6 @@ def telegram_cycle(wake=None, acknowledge=None, publish_menu=None):
         exc.expected_token=encrypted
         raise
     for update in updates:
-
-
         callback_id = (update.get('callback_query') or {}).get('id')
         if update['update_id']>=offset and callback_id:
             from .management_bot import answer_callback
@@ -349,19 +389,20 @@ def telegram_cycle(wake=None, acknowledge=None, publish_menu=None):
         if update['update_id']<offset:continue
         menu_preference=None
         with settings_transaction(label='plan-shop:update'):
-            if s.setting('bot_token')!=encrypted or not s.setting('bot_enabled',False):return
-            if update['update_id']>=s.setting('bot_offset',0):
-                menu_preference=handle(update);s.put('bot_offset',update['update_id']+1)
+            if lock_shop_config()!=encrypted or not s.fresh_setting('bot_enabled',False) or (s.fresh_setting('bot_revision',0) or 0)!=revision:return
+            if update['update_id']<s.fresh_setting('bot_offset',0):continue
+            began=time.monotonic()
+            menu_preference=handle(update);s.put('bot_offset',update['update_id']+1)
         if publish_menu and menu_preference:
             from panel_core.telegram_commands import SHOP
             chat,language=menu_preference
             publish_menu.submit(token,chat,('shop',language),SHOP,language,selected=True)
-        bot_event('shop','INFO','update_processed',update_id=update['update_id'],kind='callback' if update.get('callback_query') else 'message')
+        bot_event('shop','INFO','update_processed',update_id=update['update_id'],kind='callback' if update.get('callback_query') else 'message',duration_ms=int((time.monotonic()-began)*1000))
         if wake is not None:
             wake.set()
     if update_health:
         with settings_transaction(label='shop:poll-health', health_only=True):
-            if s.setting('bot_token')!=encrypted or not s.setting('bot_enabled',False):return
+            if lock_shop_config()!=encrypted or not s.fresh_setting('bot_enabled',False) or (s.fresh_setting('bot_revision',0) or 0)!=revision:return
             s.put('bot_error',None);s.put('bot_poll_at',s.now().isoformat())
     return True
 
@@ -376,7 +417,11 @@ def run_telegram(app,stop):
         while not stop.is_set():
             started = time.monotonic()
             delay = 1
+            retry_token = None
+            revision_before=None
             try:
+                revision_before=s.fresh_setting('bot_revision',0) or 0
+                db.session.rollback()
                 if telegram_cycle(wake, acknowledge, publisher):
                     consecutive_transport_errors=0
                     delay = max(0, .02-(time.monotonic()-started))
@@ -393,13 +438,14 @@ def run_telegram(app,stop):
                 if isinstance(exc, TelegramTransportError):
                     consecutive_transport_errors += 1
                     delay = max(min(30, 2 ** min(consecutive_transport_errors, 5)), getattr(exc, 'retry_after', 0))
+                    retry_token = getattr(exc,'expected_token',None)
                 try:
                     expected = getattr(exc, 'expected_token', None)
                     current = s.settings_many(('bot_error', 'bot_token', 'bot_enabled'))
                     if current.get('bot_enabled') and current.get('bot_error') != detail and (expected is None or current.get('bot_token') == expected):
                         app.logger.warning('%s', detail)
                         with settings_transaction(label='shop:poll-error', health_only=True):
-                            if s.setting('bot_enabled', False) and s.setting('bot_token') == current.get('bot_token'):
+                            if lock_shop_config() == current.get('bot_token') and s.fresh_setting('bot_enabled', False) and (s.fresh_setting('bot_revision',0) or 0)==revision_before:
                                 s.put('bot_error', detail)
                 except (SettingsWriterBusy, OperationalError):
                     db.session.rollback()
@@ -407,7 +453,15 @@ def run_telegram(app,stop):
                 bot_event('shop','ERROR','update_processing_failed',error=exc)
                 app.logger.error('Plan shop updates could not be processed (%s).', type(exc).__name__)
             finally:db.session.remove()
-            stop.wait(delay)
+            def token_changed():
+                try:
+                    return (s.fresh_setting('bot_revision',0) or 0)!=revision_before or (retry_token is not None and s.fresh_setting('bot_token') != retry_token)
+                except Exception:
+                    return False
+                finally:
+                    db.session.remove()
+            if wait_with_progress(stop,delay,pulse,changed=token_changed if retry_token or revision_before is not None else None):
+                consecutive_transport_errors=0
 
 
 def monitor_local_samples(host):
@@ -543,6 +597,7 @@ def run_monitor(app,host,stop):
     from .request_guard import import_events
     last_health = None
     last_failures = None
+    last_finance = None
     with app.app_context():
         while not stop.is_set():
             try:
@@ -623,6 +678,15 @@ def run_monitor(app,host,stop):
                             s.put('monitor_last_healthy_at',s.now().isoformat())
                     last_health = time.monotonic()
                     last_failures = failure_state
+                try:
+                    if last_finance is None or time.monotonic()-last_finance>=15:
+                        last_finance=time.monotonic()
+                        from .commerce import run_due, settle_automatic
+                        run_due()
+                        settle_automatic()
+                except Exception:
+                    db.session.rollback()
+                    app.logger.exception('Scheduled wallet renewal scan failed; monitoring continues.')
                 pulse()
             except SettingsWriterBusy:
                 db.session.rollback()
@@ -669,6 +733,8 @@ def main(argv=None):
         if 'workspace-bots' in roles:
             jobs.append((run_management, (app, HOST, stop), 'workspace-bots'))
         if 'monitor' in roles:
+            from .scheduled_backup import run as run_scheduled_backup
+            jobs.append((run_scheduled_backup,(app,stop),'reseller-scheduled-backup'))
             jobs.extend(((run_monitor, (app, HOST, stop), 'quota-monitor'),
                          (run_history_cleanup, (app, stop), 'reseller-history-cleanup')))
         if 'provision' in roles:
@@ -677,6 +743,10 @@ def main(argv=None):
                 for name in names:record(app.instance_path,name,'stopped')
                 return
             jobs.extend((run_lane, (app, HOST, stop), 'provision-lane-'+str(i)) for i in range(2))
+            from panel_core.adguard_operations import run as run_adguard_operations
+            jobs.append((run_adguard_operations, (app, stop), 'adguard-operations'))
+            from panel_core.peer_links import run_repair
+            jobs.append((run_repair, (app, stop), 'peer-link-repair'))
             jobs.extend((run_notifications, (app, stop, i), name) for i, name in enumerate(('provision-results', 'provision-results-1')))
         if 'shop' in roles:
             jobs.extend(((run_telegram, (app, stop), 'plan-shop'),

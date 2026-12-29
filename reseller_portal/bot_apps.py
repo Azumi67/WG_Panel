@@ -3,7 +3,7 @@ import hmac
 import re
 import secrets
 from datetime import timezone
-from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for, Response
+from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for, Response, session
 from flask_login import current_user
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import OperationalError
@@ -27,7 +27,7 @@ APP_SCOPES = ('usage','peers','subscriptions','create','bulk','edit','control_ac
 
 
 def app_policy(aid):
-    value = s.setting('app_policy:workspace:'+str(aid), {})
+    value = s.fresh_setting('app_policy:workspace:'+str(aid), {})
     if not isinstance(value,dict): value={}
     scopes=value.get('scopes',[])
     return {'enabled':value.get('enabled') is True,'self_issue':value.get('self_issue') is True,
@@ -36,7 +36,7 @@ def app_policy(aid):
 
 def app_grants(account, credential=None):
     policy=app_policy(account.id)
-    grants=set(policy['scopes']) & effective(account) if policy['enabled'] else set()
+    grants=set(policy['scopes']) & effective(account,fresh=True) if policy['enabled'] else set()
     return grants if credential is None else grants & set(credential.get('scopes',[]))
 
 
@@ -51,13 +51,16 @@ def require_app_grants(account,*scopes):
     if not set(scopes)<=app_grants(account,getattr(g,'named_credential',None)):abort(403)
 
 
-def authorize():
+def authorize(*, lock=False):
     header = request.headers.get('Authorization','')
     match = re.fullmatch(r'Bearer (wgapp\.(admin|shop|workspace)\.(\d{1,18})\.(?:([a-f0-9]{10})\.)?[A-Za-z0-9_-]{43})',header)
     if not match:abort(401)
     key, role, raw_id, kid = match.groups()
+    alternative=(request.headers.get('X-API-KEY') or '').strip()
+    if alternative and not hmac.compare_digest(alternative.encode(),key.encode()):abort(401)
     aid = int(raw_id)
     if (role == 'workspace') != (aid > 0) or raw_id != str(aid):abort(401)
+    if lock and not lock_application_key(key_name(role,aid),shared=True):abort(401)
     row=None
     if kid:
         from .application_credentials import credential, matches, role_scope
@@ -67,11 +70,14 @@ def authorize():
         if role!='workspace' and role_scope(request.endpoint,request.method) not in row['scopes']:abort(403)
         saved=row['digest']
     else:
-        saved = s.setting(key_name(role,aid))
+        saved = s.fresh_setting(key_name(role,aid))
         if not isinstance(saved,str) or not hmac.compare_digest(saved,s.digest(key)):abort(401)
     if request.path.split('/')[3] != role:abort(403)
+    if role!='workspace':
+        from .application_credentials import role_scope
+        if role_scope(request.endpoint,request.method) is None:abort(403)
     from panel_core.application_limits import limits_key, permits
-    if not permits(s.setting(limits_key(role,aid)),getattr(request,'remote_addr',None)):abort(403)
+    if not permits(s.fresh_setting(limits_key(role,aid)),getattr(request,'remote_addr',None)):abort(403)
     g.app_role, g.app_account_id = role, aid
     g.app_key_digest = saved
     g.named_credential, g.named_key_id = row, kid
@@ -155,9 +161,10 @@ def admin_reviews():
 def shop_plans():
     from .billing import terms_key
     from .bot_ui import valid_payment
+    from .commerce import payment_instructions
     from panel_core.awg_telegram import plan_protocols
     plans=Plan.query.filter_by(active=True).filter(Plan.id>max(0,request.args.get('after',0,type=int))).order_by(Plan.id).limit(50)
-    return jsonify(items=[dict(id=p.id,name=p.name,terms=terms_key(p),protocols=plan_protocols(p.spec),**{k:p.spec.get(k) for k in ('price','currency','days','traffic_gib','peers','subscriptions','payment_instructions')}) for p in plans if valid_payment(p.spec)])
+    return jsonify(items=[dict(id=p.id,name=p.name,terms=terms_key(p),protocols=plan_protocols(p.spec),**{k:p.spec.get(k) for k in ('price','currency','days','traffic_gib','peers','subscriptions')},payment_instructions=payment_instructions(p.spec)) for p in plans if valid_payment(p.spec)])
 
 
 @api.route('/shop/orders',methods=['GET','POST'])
@@ -169,7 +176,7 @@ def shop_orders():
     data=payload()
     tid=buyer(data)
     with settings_transaction():
-        authorize()
+        authorize(lock=True)
         try:pid=int(data.get('plan_id'))
         except (ValueError,TypeError):raise ValueError('Choose a published plan.') from None
         plan=Plan.query.filter_by(id=pid,active=True).first_or_404()
@@ -193,10 +200,10 @@ def shop_receipt(oid):
         reference='upload:'+hashlib.sha256(image[0]).hexdigest()
         encrypted=s.cipher().encrypt(image[0])
     with settings_transaction():
-        authorize()
+        authorize(lock=True)
         order=s.buyer_orders(tid).filter_by(id=oid).with_for_update().first_or_404()
         first=not order.payment_ref
-        s.receipt(tid,oid,reference)
+        s.receipt(tid,oid,reference,proof_image=bool(image))
         if image and first:
             db.session.add(OrderReceipt(order_id=oid,mime=image[1],image_enc=encrypted))
             s.put('receipt_photo:'+str(oid),{'source':'workspace','caption':''})
@@ -215,16 +222,27 @@ def workspace_customers():
     owned=db.session.query(column).filter(Ownership.account_id==account.id, Ownership.deleted.is_(False))
     if kind=='peers':owned=owned.filter(Ownership.subscription_id.is_(None))
     query=model.query.filter(model.id.in_(owned),model.id>max(0,request.args.get('after',0,type=int)))
+    if kind=='peers':
+        from sqlalchemy import exists, select
+        query=query.filter(Peer.iface_id.in_(account.spec.get('interfaces',[])),~exists(select(SubscriptionPeer.id).where(SubscriptionPeer.peer_id==Peer.id)))
     if kind=='subscriptions':
         from sqlalchemy.orm import aliased
-        from sqlalchemy import exists, and_, select
+        from sqlalchemy import exists, select
         foreign=aliased(Ownership)
         child=aliased(SubscriptionPeer)
         link_owner=aliased(Ownership)
         foreign_exists=exists(select(foreign.id).where(foreign.subscription_id==Subscription.id,foreign.deleted.is_(False),foreign.account_id!=account.id))
         child_owner=exists(select(link_owner.id).where(link_owner.subscription_id==child.subscription_id,link_owner.peer_id==child.peer_id,link_owner.account_id==account.id,link_owner.deleted.is_(False)))
         missing=exists(select(child.id).where(child.subscription_id==Subscription.id,~child_owner))
-        query=query.filter(~foreign_exists,~missing)
+        extra_owner=aliased(Ownership)
+        extra_link=aliased(SubscriptionPeer)
+        owner_link=exists(select(extra_link.id).where(extra_link.subscription_id==extra_owner.subscription_id,extra_link.peer_id==extra_owner.peer_id))
+        extra=exists(select(extra_owner.id).where(extra_owner.subscription_id==Subscription.id,extra_owner.deleted.is_(False),~owner_link))
+        other=aliased(SubscriptionPeer)
+        shared=exists(select(child.id).where(child.subscription_id==Subscription.id,exists(select(other.id).where(other.peer_id==child.peer_id,other.subscription_id!=child.subscription_id))))
+        unassigned=exists(select(child.id).join(Peer,Peer.id==child.peer_id).where(child.subscription_id==Subscription.id,~Peer.iface_id.in_(account.spec.get('interfaces',[]))))
+        has_children=exists(select(child.id).where(child.subscription_id==Subscription.id))
+        query=query.filter(has_children,~foreign_exists,~missing,~extra,~shared,~unassigned)
     rows=query.order_by(model.id).limit(50)
     return jsonify(account_id=account.id,items=[dict(id=r.id,name=r.name,enabled=r.status=='online' if kind=='peers' else bool(r.enabled)) for r in rows])
 
@@ -234,7 +252,9 @@ def workspace_status():
     a=workspace_access(g.app_account_id)
     require_app_grants(a,'usage')
     peers,subs=s.counts(a)
-    return jsonify(account_id=a.id,username=a.username,expires_at=a.expires_at.isoformat()+'Z',
+    from . import qos
+    speed_controls = qos.enabled() and 'qos' in a.spec.get('permissions',[])
+    return jsonify(qos_enabled=qos.enabled(),qos_permitted=bool(speed_controls),account_id=a.id,username=a.username,expires_at=a.expires_at.isoformat()+'Z',
         used_bytes=int(a.used_bytes or 0),traffic_gib=a.spec['traffic_gib'],peers=peers,
         peer_limit=a.spec['peers'],subscriptions=subs,subscription_limit=a.spec['subscriptions'],
         permissions=sorted(app_grants(a,getattr(g,'named_credential',None))))
@@ -246,7 +266,8 @@ def workspace_interfaces():
     if not app_grants(a,getattr(g,'named_credential',None))&{'peers','subscriptions'}:abort(403)
     rows=InterfaceConfig.query.filter(InterfaceConfig.id.in_(a.spec['interfaces'])).order_by(InterfaceConfig.id).all()
     from panel_core.awg_telegram import protocol_name
-    return jsonify(items=[dict(id=i.id,name=i.name,remote=bool(i.node_id),protocol='amneziawg' if protocol_name(i)=='AmneziaWG' else 'wireguard') for i in rows])
+    from . import qos
+    return jsonify(items=[dict(id=i.id,name=i.name,remote=bool(i.node_id),qos_available=qos.customer_available(a,[i]),protocol='amneziawg' if protocol_name(i)=='AmneziaWG' else 'wireguard') for i in rows])
 
 
 @api.get('/workspace/customers/<any(peers,subscriptions):kind>/<int:rid>')
@@ -257,6 +278,10 @@ def workspace_customer(kind,rid):
     result=dict(id=obj.id,name=obj.name,enabled=obj.status=='online' if kind=='peers' else bool(obj.enabled),
         data_limit_value=obj.data_limit_value,data_limit_unit=obj.data_limit_unit,time_limit_days=obj.time_limit_days,
         start_on_first_use=bool(obj.start_on_first_use),expires_at=obj.expires_at.isoformat()+'Z' if obj.expires_at else None)
+    from . import qos
+    result['qos_available']=qos.customer_available(a,[obj.iface] if kind=='peers' else [p.iface for p in children])
+    if result['qos_available']:
+        result.update(qos_down=obj.qos_down,qos_up=obj.qos_up)
     if 'edit' in app_grants(a,getattr(g,'named_credential',None)):
         from .management import NETWORK
         result.update(phone_number=obj.phone_number,telegram_id=obj.telegram_id)
@@ -291,8 +316,9 @@ def app_submit(a,op,*,validate=None):
         if not matches(row,digest,request.remote_addr):abort(401)
         prefix=request_prefix(kid)
         op={**op,'application_key_id':kid}
-    elif not digest or s.setting(key_name('workspace',a.id))!=digest:abort(401)
-    op={**op,'application_key_digest':digest}
+    elif not digest or s.fresh_setting(key_name('workspace',a.id))!=digest:abort(401)
+    from panel_core.authorization_checks import canonical_client_ip
+    op={**op,'application_key_digest':digest,'application_client_ip':canonical_client_ip(request.remote_addr)}
     try:result=enqueue(a,op,prefix+key,commit=True,validate=validate)
     except JobConflict as exc:
         db.session.rollback();return jsonify(error=str(exc)),409
@@ -309,8 +335,11 @@ def workspace_create(kind):
     if not set(ids)<=set(a.spec['interfaces']):abort(403)
     if type(count) is not int or not 1<=count<=50 or (kind=='subscriptions' and count!=1) or (kind=='peers' and len(ids)!=1):raise ValueError('Invalid customer count or interfaces.')
     if count>1:require_app_grants(a,'bulk')
-    if not isinstance(options,dict) or set(options)-set(FIELDS+NETWORK+('note','time_limit_hours','time_limit_minutes','address','start_index')):raise ValueError('Invalid customer options.')
+    if not isinstance(options,dict) or set(options)-set(FIELDS+NETWORK+('note','time_limit_hours','time_limit_minutes','address','start_index','qos_down','qos_up')):raise ValueError('Invalid customer options.')
     if options.get('address') and ('choose_address' not in a.spec['permissions'] or kind!='peers' or count!=1):abort(403)
+    from . import qos
+    if any(k in options for k in qos.KEYS) and not qos.customer_available(a,[db.session.get(InterfaceConfig,i) for i in ids]):
+        raise ValueError('Speed limits require an enabled local interface and reseller permission.')
     validate_options(a,options)
     return app_submit(a,dict(section=kind,action='create',interfaces=ids,options=options,count=count))
 
@@ -326,28 +355,34 @@ def workspace_action(kind,rid):
     opts=data.get('options',{})
     if not isinstance(opts,dict):raise ValueError('Invalid options.')
     if action=='edit':
-        if set(opts)-set(FIELDS+NETWORK+('note','time_limit_hours','time_limit_minutes')):raise ValueError('Invalid customer options.')
+        if set(opts)-set(FIELDS+NETWORK+('note','time_limit_hours','time_limit_minutes','qos_down','qos_up')):raise ValueError('Invalid customer options.')
         if not {'name','data_limit_value','data_limit_unit','time_limit_days','start_on_first_use'}<=set(opts):raise ValueError('Send the complete customer settings for edit.')
     elif opts:raise ValueError('Options are supported only for edit.')
     def validate():
-        target(a,kind,rid)
-        if action=='edit':validate_options(a,opts)
+        resource,children=target(a,kind,rid)
+        if action=='edit':
+            from . import qos
+            if any(k in opts for k in qos.KEYS) and not qos.customer_available(a,[resource.iface] if kind=='peers' else [p.iface for p in children]):
+                raise ValueError('Speed limits require enabled local connections and reseller permission.')
+            validate_options(a,opts)
     return app_submit(a,dict(section=kind,action=action,id=rid,options=opts),validate=validate)
 
 
 @api.get('/workspace/customers/subscriptions/<int:rid>/link')
 def workspace_subscription_link(rid):
-    from .management import target
+    from .bot_customers import subscription_short_link
     a=workspace_access(g.app_account_id);require_app_grants(a,'subscriptions','download')
-    sub,_=target(a,'subscriptions',rid)
-    return jsonify(url=s.base_url()+'/s/'+sub.token)
+    url=subscription_short_link(a,rid)
+    db.session.commit()
+    return jsonify(url=url)
 
 
 def app_operation_response(a,job):
     from .provision_queue import serialize
     from .application_credentials import owns_request
-    if not job or not owns_request(job.request_key,getattr(g,'named_key_id',None)):abort(404)
-    require_app_grants(a,job.section)
+    if not job or job.account_id!=a.id or not owns_request(job.request_key,getattr(g,'named_key_id',None)):abort(404)
+    from .provision_queue import GRANTS
+    require_app_grants(a,job.section,GRANTS.get(job.action))
     result=serialize(job);result['status_url']='/api/bot-apps/workspace/operations/'+job.id
     return jsonify(operation=result)
 
@@ -382,9 +417,9 @@ def customer_access(kind,rid):
 @api.post('/admin/reviews/<int:oid>/<any(approve,reject):action>')
 def admin_decision(oid,action):
     from . import review_order
-    def check():
-        authorize()
-        if not getattr(g,'named_key_id',None) and not s.setting('app_review_enabled',False):abort(403)
+    def check(lock=False):
+        authorize(lock=lock)
+        if not getattr(g,'named_key_id',None) and not s.fresh_setting('app_review_enabled',False):abort(403)
     check()
     data=payload()
     if data.get('verified') is not True and action=='approve':
@@ -393,7 +428,7 @@ def admin_decision(oid,action):
     if not isinstance(note,str):raise ValueError('Enter a short review note.')
     form={'verified':'yes' if data.get('verified') is True else '', 'note':note,
           'verification_method':data.get('verification_method','manual'), 'verification_reference':data.get('verification_reference','')}
-    review_order(oid,action,form,'admin application',recheck=check)
+    review_order(oid,action,form,'admin application',recheck=lambda:check(lock=True))
     return jsonify(summary(db.session.get(Order,oid)))
 
 
@@ -424,7 +459,7 @@ def send_message(role):
     else:
         chat=buyer({'buyer_id':data.get('recipient_id','')})
         settings=HOST['_load_tg_settings']()
-        if not settings.get('enabled') or not settings.get('bot_token'):abort(409)
+        if not settings.get('enabled') or not settings.get('bot_running',True) or not settings.get('bot_token'):abort(409)
         if chat not in {str(r.get('id')) for r in HOST['_load_tg_admins']() if not r.get('muted')}:abort(403)
         token,lang=settings['bot_token'],settings.get('language','en')
     if not reserve([('app-msg:'+role+':'+chat,10,60)]):abort(429)
@@ -445,12 +480,16 @@ def register(bp,admin,member):
         if request.method=='POST':
             action=request.form.get('action')
             if action not in ('issue','revoke','policy','credential_policy','named_issue','named_rotate','named_revoke'):abort(400)
+            if administrator:
+                from panel_core.controller_credentials import recent_login
+                import time
+                if not recent_login(session.get('admin_until'),time.time()):abort(403,description='Sign out and sign in again before changing application credentials.')
             with settings_transaction(wait_seconds=10):
                 if aid:
                     account=db.session.get(Account,aid,with_for_update=True)
                     if not account:abort(404)
                     policy=app_policy(aid)
-                    if not administrator and (not policy['enabled'] or not policy['self_issue']):abort(403)
+                    if not administrator and (not policy['enabled'] or not policy['self_issue'] or session.get('rp_id')!=account.id or session.get('rp_version')!=account.session_version or session.get('rp_until',0)<=s.now().timestamp()):abort(403)
                 lock_application_key(name)
                 from panel_core.application_limits import limits_key, parse_limits, permits
                 if action.startswith('named_'):
