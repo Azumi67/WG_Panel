@@ -1,0 +1,7 @@
+{% if (reseller_mode|default(false) and 'create' in account.spec.permissions) or (not reseller_mode|default(false) and current_user.is_authenticated and current_user.is_admin|default(false)) %}
+<section class="smart-placement peerx-form-card" data-smart-placement data-url="{{url_for('reseller.member_candidates' if reseller_mode|default(false) else 'reseller.admin_candidates')}}" data-kind="{{smart_kind}}">
+  <div class="smart-head"><span><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> <b>Smart Node</b></span><small>Optional · capacity-based placement</small></div>
+  <div class="smart-controls"><label>Protocol<select class="input" data-smart-protocol><option value="wireguard">WireGuard</option><option value="amneziawg">AmneziaWG</option></select></label><button class="btn secondary" type="button" data-smart-load>Find interfaces</button></div>
+  <p data-smart-status role="status">{% if smart_kind=='subscription' %}Select compatible interfaces from the existing configuration catalog.{% else %}Choose an interface on the selected server. To compare other servers, use the server selector before opening this dialog.{% endif %} Registered IP occupancy is an estimate, not live CPU or bandwidth.</p><div data-smart-results class="smart-results"></div>
+</section>
+{% endif %}

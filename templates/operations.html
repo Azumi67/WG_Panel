@@ -1,4 +1,5 @@
-{% extends 'base.html' %} {% block head_extras %}
+{% extends 'base.html' %}
+{% import 'nova-service-room.html' as nsr %} {% block head_extras %}
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/panel-tools.css') }}"
@@ -13,22 +14,23 @@
 </script>
 
 <section class="ops2-shell" id="operations-workspace">
-  <header class="ops2-hero">
-    <div class="ops2-hero-title">
+  <header class="nova-pan-header ops2-hero nv-stable-hero">{% with pan_kind='diagnostics' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    <div class="ops2-hero-title nv-hero-copy">
       <span class="ops2-hero-icon"
         ><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i
       ></span>
       <div>
+        <span class="nsr-only nsr-kicker">NOVA / SYSTEM WORKSHOP</span>
         <h1>
-          <span class="legacy-only">Panel Center</span
-          ><span class="modern-only">Panel Center</span>
+          Panel Center
         </h1>
         <p>
           System health, diagnostics and recovery.
         </p>
       </div>
     </div>
-    <div class="ops2-hero-actions">
+    {{nsr.scene('diagnostics')}}
+    <div class="ops2-hero-actions nv-hero-actions">
       <button class="btn" id="ops-scan" type="button">
         <i class="fas fa-play" aria-hidden="true"></i>
         <span>Run diagnostic</span>
@@ -42,7 +44,7 @@
         id="ops-export"
         type="button"
         disabled
-        title="Export diagnostic report"
+        title="Export diagnostic report" aria-label="Export diagnostic report"
       >
         <i class="fas fa-file-arrow-down" aria-hidden="true"></i>
         <span>Export report</span>
@@ -50,7 +52,8 @@
     </div>
   </header>
 
-<details class="ops-host-details"><summary><i class="fas fa-server" aria-hidden="true"></i> Server details & diagnostic target</summary>
+
+<details class="ops-host-details"><summary><i class="fas fa-server" aria-hidden="true"></i> Server details &amp; diagnostic target <span class="nsr-only nsr-chip"><i class="fas fa-shield-halved" aria-hidden="true"></i> Read-only scan</span></summary>
   <section class="ops2-host" aria-label="Diagnostic target">
     <div class="ops2-host-main ops2-host-card">
       <span class="ops2-host-icon"
@@ -93,6 +96,18 @@
   </section>
 
 </details>
+  <details class="ops-perf" id="ops-perf">
+    <summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg> <span>Performance &amp; operational health</span><small>Local panel · read-only</small></summary>
+    <div class="ops-perf-body">
+      <div class="ops-perf-toolbar">
+        <p id="ops-perf-status" role="status" aria-live="polite">Open this section to collect a snapshot.</p>
+        <div><button type="button" class="btn secondary" id="ops-perf-refresh">Refresh</button>
+        <button type="button" class="btn secondary" id="ops-perf-export" disabled>Export metrics</button></div>
+      </div>
+      <div class="ops-perf-grid" id="ops-perf-grid"></div>
+      <p class="ops-perf-note">API timing is local to the responding web worker (up to 1,024 recent completed API requests over five minutes), not a cluster-wide measurement. Heartbeats indicate worker progress, not Telegram delivery or packet-level enforcement. No repair is performed.</p>
+    </div>
+  </details>
   <section hidden class="ops2-journey" id="ops-journey" aria-label="Recovery workflow">
     <div class="ops2-journey-step is-current" data-journey="diagnose">
       <span>1</span>
@@ -120,13 +135,17 @@
     </div>
   </section>
 
+  <section class="ops-summary-panel" aria-label="Diagnostic overview">
+  <div class="ops-summary-heading"><h2>Diagnostic summary</h2>
   <div id="ops-status" class="ops2-status" role="status" aria-live="polite">
     <span class="ops2-status-dot"></span>
+    <svg class="layout-diagnostic-scan" viewBox="0 0 24 18" fill="none" aria-hidden="true"><rect x="3" y="1.5" width="18" height="15" rx="3" stroke="currentColor" stroke-width="1.3"/><path d="M7 6h10M7 9h7M7 12h10" stroke="currentColor" stroke-width="1" opacity=".45"/><path class="scan-line" d="M4 9h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <span
       >Ready to check your server. Diagnostics do not change settings.</span
     >
   </div>
 
+  </div>
   <section
     id="ops-summary"
     class="ops2-summary"
@@ -140,6 +159,7 @@
         ><b>—</b><strong>Problems found</strong
         ><small>Need attention</small></span
       >
+      {{nsr.metric('problems')}}
     </button>
     <button type="button" data-summary-status="fixable" disabled>
       <span class="ops2-summary-icon fix"
@@ -147,8 +167,9 @@
       ></span>
       <span class="ops2-summary-copy"
         ><b>—</b><strong>Auto-fix available</strong
-        ><small>Can be fixed safely</small></span
+        ><small>Review available repairs</small></span
       >
+      {{nsr.metric('fixable')}}
     </button>
     <button type="button" data-summary-status="advisories" disabled>
       <span class="ops2-summary-icon advisory"
@@ -158,6 +179,7 @@
         ><b>—</b><strong>Needs your decision</strong
         ><small>Requires manual review</small></span
       >
+      {{nsr.metric('advisories')}}
     </button>
     <button type="button" data-summary-status="healthy" disabled>
       <span class="ops2-summary-icon healthy"
@@ -166,7 +188,10 @@
       <span class="ops2-summary-copy"
         ><b>—</b><strong>Healthy</strong><small>No action needed</small></span
       >
+      {{nsr.metric('healthy')}}
     </button>
+  </section>
+
   </section>
 
   <div class="ops2-workspace">
@@ -179,7 +204,7 @@
           <div>
             <h2 id="ops-findings-title">Findings</h2>
             <p id="ops-findings-sub">
-              Issues and recommendations from the diagnostic scan.
+              Choose a finding to review its recovery plan.
             </p>
           </div>
         </div>
@@ -304,7 +329,7 @@
     >
       <div class="ops2-resolution-head">
         <div>
-          <small>Resolution</small>
+          <small>RECOVERY PLAN</small>
           <h2 id="ops-fix-title">Select a problem</h2>
         </div>
         <span
@@ -319,9 +344,10 @@
           aria-label="Close resolution"
           title="Close"
         >
-          <i class="fas fa-xmark"></i>
+          <i class="fas fa-arrow-left"></i><span class="ops-back-label">Back to findings</span>
         </button>
       </div>
+      <div id="ops-recovery-progress" class="nova-ops-progress" role="status" aria-live="polite" hidden><i class="fas fa-stethoscope" aria-hidden="true"></i><span></span></div>
       <div id="ops-fix-body" class="ops2-resolution-body">
         <div class="ops2-resolution-empty">
           <span class="ops2-resolution-empty-icon"

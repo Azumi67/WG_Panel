@@ -1,0 +1,21 @@
+{% import 'nova-login-room-art.html' as loginroom %}
+{% macro contents(dialog=false, tenant=false) -%}
+<div class="nl-logout-content">
+ <header class="nl-logout-head">
+  <div class="nl-logout-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3 4 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3Z"/><path d="M9 12h12m-4-4 4 4-4 4"/></svg></div>
+  <div><h2 id="{{ 'nova-logout-title' if dialog else 'nova-logout-page-title' }}">Leaving your workspace?</h2><p>NOVA / SESSION SECURITY</p></div>
+  {% if dialog %}<button type="button" class="nl-logout-close" data-nl-cancel aria-label="Close sign-out confirmation"><svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>{% endif %}
+ </header>
+ <svg class="nova-login-room-art" viewBox="0 0 640 160" aria-hidden="true" focusable="false">{{ loginroom.room('logout') }}</svg>
+ <p class="nl-logout-copy" id="{{ 'nova-logout-description' if dialog else 'nova-logout-page-description' }}">{% if team_mode|default(false) %}Sign out of your team account?{% elif tenant %}Sign out of this reseller workspace?{% else %}Signing out will end your current session and invalidate all other administrator browser sessions.{% endif %}</p>
+ <div class="nl-logout-info">
+  <div class="nl-logout-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><div><strong>{% if tenant or team_mode|default(false) %}Workspace access{% else %}All admin browser sessions{% endif %}</strong>{% if tenant or team_mode|default(false) %}You will need to authenticate again to access the workspace.{% else %}You and any other signed-in admin browsers will need to authenticate again.{% endif %}</div></div>
+  <div class="nl-logout-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.1M7 16.5h.1M11 7.5h6M11 16.5h6"/></svg><div><strong>Services keep running</strong>Signing out does not stop tunnels or Telegram bots. Unsaved changes in open forms may be lost.</div></div>
+ </div>
+ <form class="nl-logout-actions" method="post" action="{{url_for('reseller.logout') if tenant else url_for('logout')}}">
+  <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+  {% if dialog %}<button type="button" class="nl-stay" data-nl-cancel autofocus>Stay in workspace</button>{% else %}<a class="nl-stay" href="{{url_for(team_pages[0][0]) if team_mode|default(false) and team_pages else url_for('index')}}">Stay in workspace</a>{% endif %}
+  <button type="submit" class="nl-leave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H5v16h6m-2-8h12m-5-5 5 5-5 5"/></svg><span>{% if tenant or team_mode|default(false) %}Sign out{% else %}Sign out all admin sessions{% endif %}</span></button>
+ </form>
+</div>
+{%- endmacro %}

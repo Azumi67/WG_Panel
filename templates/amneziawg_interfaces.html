@@ -1,34 +1,71 @@
+{% from "nova-workflow-art.html" import workflow %}
 <section class="awg-panel awg-interfaces" data-awg-interfaces>
-  <header class="awg-section-head"><div><h2>Interfaces <span class="awg-count" data-awg-count>0</span></h2><p>Create and manage VPN interfaces.</p></div><div class="awg-interface-header-actions"><button class="btn" type="button" data-awg-history-open><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> History</button><button class="btn primary" type="button" data-awg-new disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> New interface</button></div></header>
-  <div class="awg-notice" data-awg-notice><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><span data-awg-scope-note>Local interfaces appear in the main interface selectors.</span></span></div>
+  <div class="awg-operation-dialog" data-awg-operation-dialog role="status" hidden>
+    <div class="awg-operation-art" aria-hidden="true"><svg viewBox="0 0 132 84" focusable="false"><rect class="awg-op-panel" x="3" y="21" width="37" height="42" rx="8"/><rect class="awg-op-panel" x="92" y="21" width="37" height="42" rx="8"/><path class="awg-op-link" d="M40 42h19m14 0h19"/><path class="awg-op-shield" d="M66 8l20 9v22c0 16-20 29-20 29S46 55 46 39V17z"/><path class="awg-op-mark" d="M56 39l7 7 13-16"/><path class="awg-op-mark" d="M12 33h19m-19 9h19m-19 9h12m69-18h19m-19 9h19m-19 9h12"/><circle class="awg-op-packet awg-op-packet-a" cx="41" cy="42" r="3"/><circle class="awg-op-packet awg-op-packet-b" cx="76" cy="42" r="3"/></svg><div class="awg-op-bars"><i></i><i></i><i></i><i></i></div></div>
+    <h3 id="awg-operation-title">Working on interface</h3><p id="awg-operation-copy" data-awg-operation-copy>Waiting for the selected server.</p><small data-awg-operation-time>Elapsed 0s</small>
+  </div>
+  <header class="awg-section-head"><div><h2><span class="nova-infra-only nova-awg-title-icon"><i class="fas fa-layer-group"></i></span> <span class="nova-awg-title-modern">Interfaces</span><span class="nova-infra-only nova-awg-title-nova">Interface directory</span> <span class="awg-count" data-awg-count>0</span></h2><p>Create and manage AWG interfaces for the selected runtime.</p></div><div class="awg-interface-header-actions"><button class="btn" type="button" data-awg-history-open><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> History</button><button class="btn primary" type="button" data-awg-new disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> New interface</button></div></header>
+  <div class="nova-awg-inventory-stats" aria-label="Tunnel inventory status">
+    <button type="button" data-nup-awg-filter="all" aria-pressed="true" title="Filter: Total"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> <b data-nova-awg-total>—</b> Total</button><button type="button" class="nova-awg-active" data-nup-awg-filter="active" aria-pressed="false" title="Filter: Active"><i class="fa-solid fa-circle" aria-hidden="true"></i> <b data-nova-awg-active>—</b> Active</button><button type="button" data-nup-awg-filter="inactive" aria-pressed="false" title="Filter: Inactive"><i class="fa-solid fa-pause" aria-hidden="true"></i> <b data-nova-awg-inactive>—</b> Inactive</button><button type="button" class="nova-awg-failed" data-nup-awg-filter="failed" aria-pressed="false" title="Filter: Failed"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <b data-nova-awg-failed>—</b> Failed</button>
+  </div>
+  <div class="awg-notice" data-awg-notice><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span><span data-awg-scope-note>Manage customers in Peers or Subscriptions. Runtime actions below are scoped to the selected server.</span></span></div>
   <p class="awg-status" data-awg-if-status role="status" aria-live="polite">Checking interfaces…</p>
-  <div class="awg-interface-filter"><label for="awg-interface-search">Find interface</label><input id="awg-interface-search" class="input" type="search" placeholder="Name, network or port" data-awg-search><span data-awg-visible-count aria-live="polite"></span></div>
-  <div class="awg-table" role="region" aria-label="Managed interfaces"><div class="awg-table-head" aria-hidden="true"><span>Interface</span><span>Network / port</span><span>Status / boot</span><span>Actions</span></div><div data-awg-if-list></div></div>
-  <dialog class="awg-dialog" data-awg-dialog>
+  <div class="awg-interface-filter"><label for="awg-interface-search">Find interface</label><input id="awg-interface-search" class="input" type="search" placeholder="Search name, network or port…" data-awg-search><select class="input nova-infra-only" data-nova-awg-filter aria-label="Filter by interface state"><option value="all">All states</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="failed">Failed</option></select><button type="button" class="btn nova-infra-only nup-awg-clear" data-nup-awg-clear hidden title="Clear search and state filter"><i class="fas fa-rotate-left" aria-hidden="true"></i> Clear</button><span data-awg-visible-count aria-live="polite"></span></div>
+  <div class="awg-table" role="region" aria-label="Managed interfaces"><div class="awg-table-head" aria-hidden="true"><span>Interface</span><span>Network / port</span><span>Status / boot</span><span>Actions</span></div><div data-awg-if-list></div></div><p class="nup-awg-no-results" data-nup-awg-no-results hidden role="status"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> No interfaces match these filters. Clear filters to see the inventory.</p>
+  <nav class="nova-awg-pager" data-awg-pager hidden aria-label="Interface pages"><span data-awg-range role="status"></span><div class="nova-awg-page-controls"><button type="button" class="btn" data-awg-first aria-label="First page">«</button><button type="button" class="btn" data-awg-prev aria-label="Previous page">‹</button><span data-awg-page></span><button type="button" class="btn" data-awg-next aria-label="Next page">›</button><button type="button" class="btn" data-awg-last aria-label="Last page">»</button><select class="input" data-awg-page-size aria-label="Interfaces per page"><option value="8">8 / page</option><option value="16">16 / page</option><option value="32">32 / page</option></select></div></nav><p class="nova-infra-only nova-awg-inventory-note"><i class="fas fa-circle-info"></i> Select an interface to inspect its details and actions. Operations run only on the selected server.</p>
+  <dialog class="awg-dialog nova-awg-modal" data-awg-dialog aria-labelledby="ncw-awg-title">
     <form data-awg-if-form>
-      <header class="awg-section-head"><strong data-awg-if-title>New interface</strong><button type="button" class="btn awg-close" data-awg-cancel aria-label="Close">×</button></header>
+      <header class="awg-section-head"><div class="awg-review-heading"><span class="awg-review-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><div><small>AMNEZIAWG / REVIEW</small><strong id="ncw-awg-title" data-awg-if-title>New interface</strong></div></div>{{ workflow("awg") }}<button type="button" class="btn awg-close" data-awg-cancel aria-label="Close">×</button></header>
       <div class="awg-dialog-body">
-        <div class="awg-if-fields" data-awg-create-fields>
-          <label class="awg-field">Name<input class="input" name="name" value="awg0" maxlength="14" pattern="awg[a-z0-9_\-]{1,11}" required></label>
-          <label class="awg-field">Private IPv4 / CIDR<input class="input" name="address" value="10.80.0.1/24" maxlength="32" required></label>
-          <label class="awg-field">UDP port<input class="input" name="port" type="number" min="1024" max="65535" value="51822" required></label>
-        </div>
-        <label class="awg-field" data-awg-egress-field hidden>Outbound adapter<input class="input" name="egress" maxlength="15" pattern="[A-Za-z0-9_.:\-]{1,15}" disabled></label>
-        <div data-awg-settings-fields class="awg-if-fields" hidden></div>
-        <p class="awg-muted" data-awg-if-detail></p>
+        <div class="awg-review-target" data-awg-review-target></div>
+        <div class="nova-awg-dialog-note"><i class="fas fa-diagram-project" aria-hidden="true"></i><span>Create a managed interface for the selected runtime. Review its name, address and listening port before submitting.</span></div>
+        <section class="nova-awg-form-group" data-awg-create-shell>
+          <div class="nova-awg-form-group__head"><h3>Identity &amp; transport</h3><p>Core interface name, tunnel address and listening port.</p></div>
+          <div class="awg-if-fields" data-awg-create-fields>
+            <label class="awg-field">Name<input class="input" name="name" value="awg0" maxlength="14" pattern="awg[a-z0-9_\-]{1,11}" required></label>
+            <label class="awg-field">Private IPv4 / CIDR<input class="input" name="address" value="10.80.0.1/24" maxlength="32" required></label>
+            <label class="awg-field">UDP port<input class="input" name="port" type="number" min="1024" max="65535" value="51822" required></label>
+          </div>
+        </section>
+        <section class="nova-awg-form-group" data-awg-egress-shell hidden>
+          <div class="nova-awg-form-group__head"><h3>Outbound routing</h3><p>Choose the adapter used for forwarding and NAT.</p></div>
+          <label class="awg-field" data-awg-egress-field hidden>Outbound adapter<input class="input" name="egress" maxlength="15" pattern="[A-Za-z0-9_.:\-]{1,15}" disabled></label>
+        </section>
+        <section class="nova-awg-form-group" data-awg-settings-shell hidden>
+          <div class="nova-awg-form-group__head"><h3>Obfuscation profile</h3><p>Shared protocol values used by compatible clients.</p></div>
+          <div data-awg-settings-fields class="awg-if-fields" hidden></div>
+        </section>
+        <p class="awg-muted nova-awg-dialog-detail" data-awg-if-detail></p><p class="awg-inline-warning" data-awg-if-error role="alert" hidden></p>
         <label class="awg-field" data-awg-password>Administrator password<input class="input" name="password" type="password" autocomplete="current-password" maxlength="1024"></label>
         <label class="awg-check awg-confirm-switch" data-awg-confirm><input type="checkbox" role="switch" name="confirmed"><span class="awg-switch-track" aria-hidden="true"></span><span>I understand that this deletes the interface and its peers.</span></label>
       </div>
       <footer><button type="button" class="btn" data-awg-cancel>Cancel</button><button type="submit" class="btn primary" data-awg-if-submit>Confirm</button></footer>
     </form>
   </dialog>
-  <dialog class="awg-dialog" data-awg-journal-dialog aria-labelledby="awg-journal-title">
+
+  <dialog class="awg-dialog nova-awg-modal" data-awg-journal-dialog aria-labelledby="awg-journal-title">
     <header class="awg-section-head"><strong id="awg-journal-title">Service log</strong><button class="btn awg-close" type="button" data-awg-journal-close aria-label="Close service log">×</button></header>
     <div class="awg-dialog-body"><pre data-awg-journal-results role="status" aria-live="polite"></pre></div>
     <footer><button type="button" class="btn" data-awg-journal-refresh><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh log</button></footer>
   </dialog>
-  <dialog class="awg-dialog" data-awg-diagnostic-dialog>
+  <dialog class="awg-dialog nova-awg-modal" data-awg-diagnostic-dialog>
     <header class="awg-section-head"><strong data-awg-diagnostic-title>Interface diagnostics</strong><button type="button" class="btn awg-close" data-awg-diagnostic-close aria-label="Close">×</button></header>
-    <div class="awg-dialog-body"><div class="awg-diagnostic-grid" data-awg-diagnostic-results role="status" aria-live="polite"></div><p class="awg-muted">RX/TX are from the server perspective. The Linux tunnel counters and AWG runtime counters measure different layers. A recent handshake does not prove Internet connectivity.</p></div>
+    <div class="awg-dialog-body"><div class="nova-diagnostic-toolbar nova-infra-only"><span data-awg-diagnostic-state role="status">Not checked</span><button class="btn" type="button" data-awg-diagnostic-retry><i class="fas fa-rotate"></i> Run again</button><button class="btn" type="button" data-awg-diagnostic-copy><i class="fas fa-copy"></i> Copy report</button></div><div class="awg-diagnostic-grid" data-awg-diagnostic-results role="status" aria-live="polite"></div><p class="awg-muted">RX/TX are from the server perspective. The Linux tunnel counters and AWG runtime counters measure different layers. A recent handshake does not prove Internet connectivity.</p></div>
   </dialog>
 </section>
+
+{% if protocol_inventory is defined %}
+      <dialog class="nova-infra-only nova-awg-profile nco-inspector" id="nova-awg-inspector" aria-labelledby="nco-inspector-heading" hidden>
+        <div class="nco-inspector-head"><div class="nco-inspector-title"><h2 id="nco-inspector-heading"><i class="fas fa-network-wired" aria-hidden="true"></i> Interface inspector</h2><p data-nova-profile-caption></p></div><span class="awg-state" data-nco-selected-state></span><button type="button" class="btn nco-inspector-close" data-nco-close aria-label="Close interface inspector" title="Close inspector" autofocus><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="nco-inspector-tabs" role="group" aria-label="Inspector sections">
+          <button type="button" data-nco-tab="overview" aria-pressed="true"><i class="fas fa-table-columns" aria-hidden="true"></i> Overview</button>
+          <button type="button" data-nco-tab="profile" aria-pressed="false"><i class="fas fa-sliders" aria-hidden="true"></i> AWG profile</button>
+          <button type="button" data-nco-tab="diagnostics" aria-pressed="false"><i class="fas fa-stethoscope" aria-hidden="true"></i> Diagnostics</button>
+          <button type="button" data-nco-tab="management" aria-pressed="false"><i class="fas fa-gear" aria-hidden="true"></i> Management</button>
+        </div>
+        <div data-nco-panel="overview"><div class="nco-inspector-facts" data-nco-inspector-facts></div><div class="nco-inspector-footer"><span class="awg-muted">Interface actions</span><div class="nco-inspector-actions" data-nco-quick-actions></div></div></div>
+        <div data-nco-panel="profile" hidden><div data-nova-profile-values></div></div>
+        <div data-nco-panel="diagnostics" hidden><p class="awg-muted">Run an interface check or inspect its service log. A running interface does not establish end-to-end connectivity.</p><div class="nco-inspector-actions" data-nco-diag-actions></div></div>
+        <div data-nco-panel="management" hidden><p class="awg-muted">Only actions allowed for this interface and server are shown.</p><div class="nco-inspector-actions" data-nco-manage-actions></div></div>
+      </dialog>
+{% endif %}

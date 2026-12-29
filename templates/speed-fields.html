@@ -1,0 +1,7 @@
+{% if speed_permitted is defined and speed_permitted() %}
+{% from 'access-art.html' import icon as limit_icon %}
+<fieldset class="speed-pair"><legend>{{limit_icon('speed')}} Speed limits · Mbps</legend>
+<label>Download<input class="input" type="number" min="0" max="100000" step="1" name="qos_down" value="0" inputmode="numeric"></label>
+<label>Upload<input class="input" type="number" min="0" max="100000" step="1" name="qos_up" value="0" inputmode="numeric"></label>
+<small>0 adds no limit. Shared limits still apply. Local connections only.</small></fieldset>
+{% endif %}

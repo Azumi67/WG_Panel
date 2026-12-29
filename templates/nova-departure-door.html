@@ -1,0 +1,61 @@
+
+<defs>
+  <clipPath id="nd-outside"><rect x="1038" y="110" width="280" height="536" rx="3"/></clipPath>
+  <linearGradient id="nd-spill" x1="0" y1="0" x2=".25" y2="1"><stop stop-color="#d4e6ff" stop-opacity=".44"/><stop offset=".42" stop-color="var(--nr-sky-bottom)" stop-opacity=".24"/><stop offset="1" stop-color="var(--nr-sky-bottom)" stop-opacity="0"/></linearGradient>
+  <radialGradient id="nd-moon-glow"><stop stop-color="#e2e9ff" stop-opacity=".35"/><stop offset="1" stop-color="#9daee5" stop-opacity="0"/></radialGradient>
+  <linearGradient id="nd-haze" x2="0" y2="1"><stop stop-color="#d4dff5" stop-opacity="0"/><stop offset="1" stop-color="#d4dff5" stop-opacity=".35"/></linearGradient>
+  <linearGradient id="nd-frame" x2="1" y2=".15"><stop stop-color="var(--nr-trim)"/><stop offset=".5" stop-color="var(--nr-wood-light)"/><stop offset="1" stop-color="var(--nr-wood)"/></linearGradient>
+  <linearGradient id="nd-panel" x2="1" y2=".8"><stop stop-color="var(--nr-wood-light)"/><stop offset=".35" stop-color="var(--nr-wood)"/><stop offset="1" stop-color="var(--nr-trim)"/></linearGradient>
+  <radialGradient id="nd-frost"><stop stop-color="#d5e3f8" stop-opacity=".32"/><stop offset="1" stop-color="#d5e3f8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="nd-path" x2="0" y2="1"><stop stop-color="#a5a7ad"/><stop offset="1" stop-color="#d0c8c3"/></linearGradient>
+  <linearGradient id="nd-door-face" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="var(--nr-wood)"/><stop offset="1" stop-color="var(--nr-wood-light)"/></linearGradient>
+  <linearGradient id="nd-gust-ink" gradientUnits="userSpaceOnUse" x1="960" y1="0" x2="1250" y2="0"><stop stop-color="#d3e4f6" stop-opacity="0"/><stop offset=".4" stop-color="#d3e4f6" stop-opacity=".8"/><stop offset="1" stop-color="#d3e4f6" stop-opacity=".05"/></linearGradient>
+  <clipPath id="nd-air-zone"><path d="M865 325H1318V646L1390 780H865Z"/></clipPath>
+</defs>
+<g class="nd-light" data-nd-light><path d="M1038 646H1318L1500 900H730Z" fill="url(#nd-spill)"/><path d="M1053 646H1299L1382 826H856Z" fill="url(#nd-spill)" opacity=".44"/><path d="M1038 646H1318" stroke="#dbe6f9" stroke-width="3" opacity=".68"/></g>
+<path d="M1010 84H1346V660H1010Z" fill="url(#nd-frame)" stroke="var(--nr-line)" stroke-width="3"/>
+<path d="M1025 99H1331V650H1025Z" fill="#151b2c"/><path d="M1025 99L1038 110H1318L1331 99" fill="var(--nr-wood-light)" opacity=".45"/>
+<g clip-path="url(#nd-outside)">
+  <rect x="1038" y="110" width="280" height="536" fill="url(#nr-sky)"/>
+  <circle class="nr-sun" cx="1247" cy="179" r="34" fill="#fff0bf"/>
+  <circle class="nd-moon-halo nr-moon" cx="1247" cy="179" r="78" fill="url(#nd-moon-glow)"/><path class="nr-moon" d="M1256 147a32 32 0 1 0 17 53 35 35 0 0 1-17-53Z" fill="#e8e2f6"/>
+  <g class="nr-stars" fill="#ece5ff">{% for i in range(12) %}<circle cx="{{1050+i*43%255}}" cy="{{125+i*37%180}}" r="{{1+i%2}}"/>{% endfor %}</g>
+  <g class="nr-cloud" fill="var(--nr-cloud)"><path d="M1030 246q30-15 59-8 26-19 60-5 25-5 49 10-39 5-87 5Z M1204 298q26-16 50-6 26-12 71 3-47 8-121 3Z"/></g>
+  <path d="M1020 411l62-84 31 47 56-85 64 88 54-42 51 82v229h-318Z" fill="var(--nr-hill-far)" opacity=".45"/><path d="M1020 443l87-115 65 85 78-104 88 130v207h-318Z" fill="var(--nr-hill-far)"/>
+  <path d="M1020 484l83-71 75 58 82-76 78 70v181h-318Z" fill="var(--nr-hill-near)"/>
+  <path class="nr-winter-cap" d="m1084 358 23-30 23 30-22-10-12 8Zm143-19 23-30 25 36-25-13-10 8Z" fill="#e1eaf4"/>
+  <path d="M1038 503q140-26 280 0v143h-280Z" fill="var(--nr-horizon)"/>
+  <path class="nr-winter-cap" d="M1038 503q140-26 280 0v143h-280Z" fill="#cbd8e6"/>
+  <path d="M1176 501q10 17 5 34-6 25 11 48l54 63h-139q44-41 53-70 13-32 16-75Z" fill="url(#nd-path)" opacity=".31"/>
+  <g class="nr-winter-cap" fill="#68778d" opacity=".28">{% for i in range(7) %}<ellipse cx="{{1174 + (i%2)*8 - i*1.6}}" cy="{{522+i*i*2.9}}" rx="{{1.1+i*0.33}}" ry="{{1.8+i*0.45}}" transform="rotate({{(-1 if i%2 else 1)*13}} {{1174+(i%2)*8-i*1.6}} {{522+i*i*2.9}})"/>{% endfor %}</g>
+  <path d="M1038 465Q1140 445 1318 470V526Q1140 500 1038 526Z" fill="url(#nd-haze)" opacity=".55"/>
+  <g class="nr-season-trees" opacity=".45" fill="var(--nr-hill-near)"><path d="M1123 427q-9 24-20 43h40q-12-20-20-43Z M1247 420q-9 25-21 47h42q-13-22-21-47Z"/></g>
+  <g class="nd-pines" stroke="var(--nr-line)" stroke-width=".45">{% for x,y,h in [(1055,506,102),(1082,498,76),(1101,507,60),(1291,503,115),(1266,495,72)] %}<g transform="translate({{x}} {{y}}) scale({{h/100}})"><path d="M-3-12h6v18h-6Z" fill="#786b6a"/><path d="M0-100Q-5-82-18-64l10-2Q-17-47-28-34l13-3Q-25-17-38-6Q-13-1 0-5Q15 0 38-6 23-18 15-37l13 3Q16-51 8-66l10 2Q6-84 0-100Z" fill="var(--nr-hill-near)"/><g class="nr-winter-cap" stroke="none" fill="#d9e6f1" opacity=".75"><path d="M0-100Q-5-82-18-64q11-1 18-8 9 8 18 8Q6-84 0-100Z M-8-65Q-17-47-28-34q14 1 28-9 12 8 28 9Q16-51 8-66l-8 10Z M-15-37Q-25-17-38-6q22 2 38-9 17 10 38 9Q23-18 15-37L0-25Z"/></g></g>{% endfor %}</g><g fill="var(--nr-hill-near)" opacity=".35"><path d="M1065 400l-29 76h58Zm41 20-24 64h48Zm157-37-35 95h70Z"/><path d="M1062 468h6v34h-6m41-24h6v25h-6m151-35h6v35h-6" fill="#786b6a"/></g><g class="nr-season-snow" fill="#eef5ff">{% for i in range(42) %}<circle class="nd-out-flake" cx="{{1060+i*47%280}}" cy="{{116+i*79%505}}" r="{{0.65+i%4*0.36}}" style="--nd-delay:{{-i*0.29}}s;--nd-speed:{{6.3+i%7*0.83}}s"/>{% endfor %}</g>
+  <g class="nr-season-rain" stroke="#d3e1f2" stroke-width="1.1" stroke-linecap="round">{% for i in range(32) %}<path class="nd-out-drop" d="M{{1050+i*43%285}} {{118+i*71%505}}l-9 25" style="--nd-delay:{{-i*0.17}}s;--nd-speed:{{1.5+i%5*0.23}}s"/>{% endfor %}</g>
+</g>
+
+<path d="M1025 99l13 11v536l-13 4Z M1331 99l-13 11v536l13 4Z" fill="var(--nr-wood-light)" stroke="var(--nr-line)" stroke-width="1.5"/>
+<path d="M1024 650l14-4h280l14 4-8 10h-292Z" fill="var(--nr-wood-light)" stroke="var(--nr-line)" stroke-width="2"/>
+<path d="M1081 675h209l28 35h-261Z" fill="var(--nr-rug)" stroke="var(--nr-line)" stroke-width="2"/><path d="M1082 690h211" stroke="var(--nr-line)" stroke-width="1" opacity=".5"/>
+
+<g clip-path="url(#nd-air-zone)" data-nd-air>
+  <g class="nd-frost-mist nr-season-snow"><ellipse cx="1105" cy="655" rx="145" ry="26" fill="url(#nd-frost)"/><ellipse cx="1213" cy="632" rx="95" ry="14" fill="url(#nd-frost)"/></g>
+  <g class="nd-gusts" fill="none" stroke="url(#nd-gust-ink)" stroke-linecap="round">
+    {% for i in range(4) %}<path class="nd-gust" pathLength="100" stroke-width="{{0.75+i%3*0.35}}" d="M{{1270-i*12}} {{390+i*45}} C{{1208-i*8}} {{365+i*46}} {{1190-i*13}} {{455+i*36}} {{1135-i*10}} {{455+i*38}} S{{1020-i*8}} {{510+i*22}} {{920+i*13}} {{536+i*23}}" style="--nd-delay:{{-i*0.83}}s;--nd-speed:{{5.2+i%4*0.86}}s"/>{% endfor %}
+  </g>
+  <g class="nr-season-snow" fill="#edf5ff">{% for i in range(17) %}<circle class="nd-in-flake" cx="{{1190+i*17%74}}" cy="{{370+i*31%219}}" r="{{0.8+i%4*0.38}}" style="--nd-delay:{{-i*0.37}}s;--nd-speed:{{4.6+i%6*0.71}}s;--nd-travel:{{-165-i%5*21}}px;--nd-fall:{{56+i%4*22}}px"/>{% endfor %}</g>
+  <g class="nr-season-rain" stroke="#bfd5ee" stroke-width="1.1" stroke-linecap="round">{% for i in range(9) %}<path class="nd-in-drop" d="M{{1160+i*19%105}} {{410+i*31%172}}l-12 18" style="--nd-delay:{{-i*0.19}}s;--nd-speed:{{1.7+i%4*0.31}}s;--nd-travel:{{-92-i%3*18}}px"/>{% endfor %}</g>
+  <g class="nd-leaves" fill="#c09a77">{% for i in range(5) %}<path class="nd-leaf" d="M{{1230-i*13}} {{490+i*20}}q-11-11-19-3 6 15 19 3Z" style="--nd-delay:{{-i*1.17}}s;--nd-speed:{{5+i%3}}s"/>{% endfor %}</g>
+</g>
+
+<g class="nd-door" data-nd-door data-angle="100.000" stroke="var(--nr-line)" stroke-linejoin="round">
+  <polygon data-nd-part="thickness" points="1399.31,63.06 1399.31,692.94 1412.32,693.33 1412.32,62.67" fill="var(--nr-trim)" stroke-width="2"/>
+  <polygon data-nd-part="face" points="1318.00,110.00 1399.31,63.06 1399.31,692.94 1318.00,646.00" fill="url(#nd-door-face)" stroke-width="3"/>
+  <polygon data-nd-part="upper" points="1323.00,130.36 1391.90,93.99 1391.90,353.66 1323.00,356.77" fill="url(#nd-panel)" stroke-width="1.6"/>
+  <polygon data-nd-part="lower" points="1323.00,389.12 1391.90,390.75 1391.90,660.85 1323.00,624.63" fill="url(#nd-panel)" stroke-width="1.6"/>
+  <polygon data-nd-part="upper-inset" points="1325.79,140.07 1388.28,108.57 1388.28,341.16 1325.79,345.46" fill="var(--nr-wood)" stroke-width="1"/>
+  <polygon data-nd-part="lower-inset" points="1325.79,400.37 1388.28,403.33 1388.28,646.27 1325.79,614.91" fill="var(--nr-wood)" stroke-width="1"/>
+  <ellipse data-nd-knob cx="1388.93" cy="373.39" rx="5" ry="8" fill="#d8b78a" stroke="#927358" stroke-width="1.2"/>
+  <path data-nd-handle d="M1388.93 373.39L1379.89 373.47" stroke="#e5c69a" stroke-width="5" stroke-linecap="round"/>
+</g>
+<g fill="var(--nr-metal)" stroke="var(--nr-line)" stroke-width="1"><rect x="1314" y="156" width="8" height="25" rx="2"/><rect x="1314" y="568" width="8" height="25" rx="2"/></g>

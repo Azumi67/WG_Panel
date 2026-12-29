@@ -642,6 +642,15 @@ def bind_services(*,
             if not conf_path:
                 raise RuntimeError('The interface has no configuration file path.')
 
+            from agent import network_security as network_fs
+            from panel_core.awg_runtime import is_awg_iface
+            if not is_awg_iface(peer.iface):
+                network_fs.config_path(current_app.config.get('WG_CONF_PATH') or '/etc/wireguard', iface_devname(peer.iface), conf_path)
+            else:
+                network_fs.check_file(conf_path)
+            from services.wireguard_service import _valid_wg_key
+            if not _valid_wg_key(peer.public_key):
+                raise ValueError('Invalid peer public key.')
             if _peer_in_conf(conf_path, peer.public_key):
                 return
 
@@ -653,16 +662,19 @@ def bind_services(*,
 
             fixed_endpoint = (getattr(peer, 'peer_endpoint', None) or '').strip()
             if fixed_endpoint:
-                block_lines.append(f'Endpoint = {fixed_endpoint}')
+                from services.wireguard_service import _wireguard_endpoint
+                block_lines.append(f'Endpoint = {_wireguard_endpoint(fixed_endpoint)}')
             if peer.persistent_keepalive:
-                block_lines.append(f'PersistentKeepalive = {peer.persistent_keepalive}')
+                keepalive = int(peer.persistent_keepalive)
+                if not 0 <= keepalive <= 65535:
+                    raise ValueError('Invalid peer keepalive.')
+                block_lines.append(f'PersistentKeepalive = {keepalive}')
 
             block_txt = '\n'.join(block_lines) + '\n'
 
             existing = ''
             if os.path.isfile(conf_path):
-                with open(conf_path, 'r', encoding='utf-8', errors='ignore') as f:
-                    existing = f.read()
+                existing = network_fs.read_private(conf_path).decode('utf-8')
 
             existing = (existing or '').replace('\r\n', '\n').replace('\r', '\n').rstrip('\n')
             combined = block_txt if existing.strip() == '' else existing + '\n\n' + block_txt
@@ -681,8 +693,11 @@ def bind_services(*,
             if not os.path.isfile(conf_path):
                 return
 
-            with open(conf_path, 'r', encoding='utf-8', errors='ignore') as f:
-                lines = f.readlines()
+            from agent import network_security as network_fs
+            from panel_core.awg_runtime import is_awg_iface
+            if not is_awg_iface(peer.iface):
+                network_fs.config_path(current_app.config.get('WG_CONF_PATH') or '/etc/wireguard', iface_devname(peer.iface), conf_path)
+            lines = network_fs.read_private(conf_path).decode('utf-8').splitlines(keepends=True)
 
             out_lines, i = [], 0
             while i < len(lines):

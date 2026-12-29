@@ -1,0 +1,11 @@
+[Unit]
+Description=WG Panel DNS protection recovery watchdog
+[Service]
+User=root
+Group=root
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/wgpanel-content-protection/engine.py watchdog
+TimeoutStartSec=240

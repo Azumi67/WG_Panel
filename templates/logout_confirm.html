@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% from 'nova-logout-content.html' import contents with context %}
+{% block content %}
+<section class="nl-logout-page" aria-labelledby="nova-logout-page-title">{{ contents(false, false) }}</section>
+<section class="card nl-logout-legacy" style="max-width:440px;margin:2rem auto;padding:1.5rem"><h2>Sign out?</h2><p>{{ "Sign out of your team account." if team_mode|default(false) else "Sign out and revoke all administrator browser sessions." }}</p><form method="post" action="{{url_for('logout')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><a class="btn secondary" href="{{team_return if team_mode|default(false) else url_for('index')}}">Cancel</a> <button class="btn" type="submit">Sign out</button></form></section>
+{% endblock %}

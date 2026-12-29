@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 
-<html lang="en">
+<html lang="en" data-nova-room="{{ 'true' if (peer_appearance|default({}, true)).get('nova_room', True) else 'false' }}">
 <head>
+{% include 'nova-room-bootstrap.html' %}
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="{{ token }}" name="user-token"/>
@@ -11,39 +12,41 @@
 <link as="font" crossorigin="" href="{{ url_for('static', filename='fonts/Poppins-SemiBold.woff2') }}" rel="preload" type="font/woff2"/>
 <link as="font" crossorigin="" href="{{ url_for('static', filename='fonts/Poppins-Bold.woff2') }}" rel="preload" type="font/woff2"/>
 <link href="/static/css/userlink_pro.css" rel="stylesheet"/>
-<script defer="" src="/static/js/qrcode.min.js"></script>
-<script defer="" src="/static/js/userlink.js"></script>
-<script>window.PEER_PROTOCOL = {{ portal_protocol|default('wg')|tojson }}; window.PEER_APPEARANCE = {{ peer_appearance|default({}, true)|tojson }};</script><script defer src="{{ url_for('static', filename='js/peer-appearance.js') }}"></script><link rel="stylesheet" href="{{ url_for('static', filename='css/public-customization.css') }}"><style>.app-link[hidden]{display:none!important}</style></head>
-<body class="template-pro"><canvas aria-hidden="true" class="live-background" id="live-background"></canvas>
+<script nonce="{{ web_csp_nonce() }}" defer="" src="/static/js/qrcode.min.js"></script>
+<script nonce="{{ web_csp_nonce() }}" defer="" src="{{ url_for('static', filename='js/userlink.js') }}"></script>
+<script nonce="{{ web_csp_nonce() }}">window.PEER_PROTOCOL = {{ portal_protocol|default('wg')|tojson }}; window.PEER_APPEARANCE = {{ peer_appearance|default({}, true)|tojson }};</script><script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/peer-appearance.js') }}"></script><link rel="stylesheet" href="{{ url_for('static', filename='css/public-customization.css') }}"><style>.app-link[hidden]{display:none!important}</style><link rel="stylesheet" href="{{ url_for('static', filename='css/public-portal-art.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/public-nova-room.css') }}"><script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static',filename='js/public-nova-room.js') }}"></script><script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static',filename='js/nova-panoramic.js') }}"></script><link rel="stylesheet" href="{{ url_for('static', filename='css/nova-accessibility.css') }}">
+<script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/nova-adaptive.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-interaction-refinements.css') }}">
+</head>
+{% from 'public-portal-art.html' import mark, illustration, action, theme_icon %}<body class="template-pro"><canvas aria-hidden="true" class="live-background" id="live-background"></canvas>
 <div aria-hidden="true" class="pro-grid-bg"></div>
 <main class="pro-shell">
 <header class="pro-top">
 <div class="pro-brand">
-<span class="brand-mark"><i class="fas fa-shield-halved"></i></span>
+<span class="brand-mark">{{mark((peer_appearance|default({})).get('icon','shield'))}}<i class="fas fa-shield-halved"></i></span>
 <div><small>{{ 'AMNEZIAWG' if portal_protocol|default('wg') == 'awg' else 'WIREGUARD' }} CONTROL</small><strong>Secure Access Portal</strong></div>
 </div>
-<button aria-label="Toggle theme" class="icon-button" id="theme-toggle" title="Toggle theme">
-<i class="fas fa-moon"></i>
+<button aria-label="Toggle theme" class="icon-button" id="theme-toggle" title="Toggle theme">{{theme_icon()}}
 </button>
-</header>
+</header>{% with public_room_kind='public-peer' %}{% include 'public-nova-room.html' %}{% endwith %}
 <section class="hero-card glass-card">
 <div class="hero-topline">
 <div class="brand-lockup">
-<span class="brand-icon"><i class="fas fa-shield-halved"></i></span>
-<div><span class="eyebrow">Secure {{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }} profile</span><h1 id="peer-name">Loading…</h1></div>
+<span class="brand-icon">{{mark((peer_appearance|default({})).get('icon','shield'))}}<i class="fas fa-shield-halved"></i></span>
+<div><span class="eyebrow">Secure {{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }} profile</span><h1 id="peer-name" dir="auto">Loading…</h1></div>
 </div>
 <span class="status-pill offline" id="peer-status"><span class="status-dot"></span><span id="peer-status-label">Loading</span></span>
 </div>
 <div class="identity-grid">
 <article class="identity-item">
-<span class="identity-icon"><i class="fas fa-network-wired"></i></span>
-<div><small>Address</small><strong id="peer-address">—</strong></div>
-<button aria-label="Copy address" class="mini-copy" data-copy-target="peer-address"><i class="fas fa-copy"></i></button>
+<span class="identity-icon">{{action("locations")}}</span>
+<div><small>Address</small><strong id="peer-address" dir="ltr">—</strong></div>
+<button aria-label="Copy address" class="mini-copy" data-copy-target="peer-address">{{action('copy')}}<i class="fas fa-copy"></i></button>
 </article>
 <article class="identity-item">
 <span class="identity-icon"><i class="fas fa-globe"></i></span>
-<div><small>Endpoint</small><strong id="peer-endpoint">—</strong></div>
-<button aria-label="Copy endpoint" class="mini-copy" data-copy-target="peer-endpoint"><i class="fas fa-copy"></i></button>
+<div><small>Endpoint</small><strong id="peer-endpoint" dir="ltr">—</strong></div>
+<button aria-label="Copy endpoint" class="mini-copy" data-copy-target="peer-endpoint">{{action('copy')}}<i class="fas fa-copy"></i></button>
 </article>
 <article class="identity-item">
 <span class="identity-icon"><i class="fas fa-play-circle"></i></span>
@@ -53,12 +56,12 @@
 </section>
 <section class="metric-grid">
 <article class="metric-card glass-card">
-<div class="metric-header"><span class="metric-icon time"><i class="fas fa-hourglass-half"></i></span><div><small>Time remaining</small><strong id="time-left">—</strong></div><span class="metric-pct" id="time-pct">—</span></div>
+<div class="metric-header"><span class="metric-icon time">{{action("time")}}</span><div><small>Time remaining</small><strong id="time-left">—</strong></div><span class="metric-pct" id="time-pct">—</span></div>
 <div class="meter-track"><span class="meter-fill" id="time-bar"></span></div>
 <p class="metric-foot" id="time-expiry">Checking expiration…</p>
 </article>
 <article class="metric-card glass-card">
-<div class="metric-header"><span class="metric-icon data"><i class="fas fa-database"></i></span><div><small>Data remaining</small><strong id="data-left">—</strong></div><span class="metric-pct" id="data-pct">—</span></div>
+<div class="metric-header"><span class="metric-icon data">{{action("data")}}</span><div><small>Data remaining</small><strong id="data-left">—</strong></div><span class="metric-pct" id="data-pct">—</span></div>
 <div class="meter-track"><span class="meter-fill" id="data-bar"></span></div>
 <p class="metric-foot"><span id="data-used">—</span><span id="data-limit">—</span></p>
 </article>
@@ -67,8 +70,8 @@
 <div class="section-heading">
 <div><span class="section-kicker">Ready to connect</span><h2>{{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }} configuration</h2></div>
 <div class="config-actions">
-<a class="action-button primary" download="" id="download-config"><i class="fas fa-download"></i><span>Download</span></a>
-<button class="action-button" id="copy-config"><i class="fas fa-copy"></i><span>Copy</span></button>
+<a class="action-button primary" download="" id="download-config">{{action('download')}}<i class="fas fa-download"></i><span>Download</span></a>
+<button class="action-button" id="copy-config">{{action('copy')}}<i class="fas fa-copy"></i><span>Copy</span></button>
 </div>
 </div>
 <div class="config-layout">
@@ -82,7 +85,7 @@
 </section><section class="apps-card glass-card">
 <div class="section-heading compact-heading">
 <div><span class="section-kicker">Official clients</span><h2>Get the {{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }} app</h2></div>
-<span class="section-icon"><i class="fas fa-download"></i></span>
+<span class="section-icon">{{action('download')}}<i class="fas fa-download"></i></span>
 </div>
 <p class="apps-intro">Install the official {{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }} client, then scan the QR code or import the downloaded configuration.</p>
 <div class="app-grid">
@@ -94,11 +97,11 @@
 <div class="support-links" id="support-links"></div>
 </section></section>
 
-<footer class="page-footer"><i class="fas fa-shield-halved"></i><span>Encrypted access powered by {{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }}</span></footer>
+<footer class="page-footer"><i class="fas fa-shield-halved"></i><span>Encrypted access powered by {{ 'AmneziaWG' if portal_protocol|default('wg') == 'awg' else ('VPN' if portal_protocol|default('wg') == 'mixed' else 'WireGuard') }}</span><a href="{{ url_for('static', filename='protection-notice.html') }}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;text-underline-offset:3px">Connection protection help</a></footer>
 <div aria-live="polite" id="toast-container"></div>
 </main>
-<script>
-    window.USER_LINK_TOKEN = "{{ token }}";
+<script nonce="{{ web_csp_nonce() }}">
+    window.USER_LINK_TOKEN = {{ token|tojson }};
     window.SOCIALS = {
       telegram: {{ support_telegram|default('', true)|tojson }},
       whatsapp: {{ support_whatsapp|default('', true)|tojson }},

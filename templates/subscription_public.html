@@ -13,7 +13,7 @@
   <html lang="en" data-preview="{{ 'true' if preview_mode|default(false) else 'false' }}"
     data-theme="{{ 'dark' if ps.get('theme_default','auto') == 'auto' else ps.get('theme_default','dark') }}"
     data-layout="{{ sub_layout|default('ps5') }}" data-hero-style="{{ ps.get('hero_style','banner') }}"
-    data-background="{{ sub_background|default('orbits') }}" data-stat-style="{{ sub_display_mode|default('hybrid') }}"
+    data-nova-room="{{ 'true' if ps.get('nova_room',True) else 'false' }}" data-background="{{ sub_background|default('orbits') }}" data-stat-style="{{ sub_display_mode|default('hybrid') }}"
     data-motion="{{ sub_animation|default('cinematic') }}" data-accent="{{ ps.get('accent','violet') }}"
     data-surface="{{ ps.get('surface','glass') }}" data-radius="{{ ps.get('radius','rounded') }}"
     data-density="{{ ps.get('density','comfortable') }}" data-config-style="{{ ps.get('config_style','cards') }}"
@@ -80,11 +80,12 @@
     data-motion-intensity="{{ ps.get('motion_intensity',150) }}">
 
   <head>
+{% include 'nova-room-bootstrap.html' %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta id="browser-theme-color" name="theme-color" content="#07111f">
     <title>{{ portal_title or sub.name }} — {{ 'WireGuard & AmneziaWG' if 'awg' in portal_protocols|default([]) and 'wg' in portal_protocols|default([]) else ('AmneziaWG' if 'awg' in portal_protocols|default([]) else 'WireGuard') }}</title>
-    <script>
+    <script nonce="{{ web_csp_nonce() }}">
       (() => { const root = document.documentElement; const configured = root.dataset.defaultTheme || 'auto'; const preview = root.dataset.preview === 'true'; let theme; if (preview) { theme = configured === 'light' ? 'light' : configured === 'dark' ? 'dark' : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } else { try { const saved = localStorage.getItem('sub-theme'); theme = saved === 'light' || saved === 'dark' ? saved : (configured === 'light' || configured === 'dark' ? configured : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')); } catch (_) { theme = configured === 'light' ? 'light' : 'dark'; } } root.dataset.theme = theme; root.style.colorScheme = theme; const meta = document.getElementById('browser-theme-color'); if (meta) meta.content = theme === 'light' ? '#eef5fb' : '#07111f'; })();
     </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fa/css/all.min.css') }}">
@@ -216,7 +217,10 @@
         ;
       }
     </style>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/public-customization.css') }}"></head>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/public-customization.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/public-portal-art.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/public-nova-room.css') }}"><script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static',filename='js/public-nova-room.js') }}"></script><script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static',filename='js/nova-panoramic.js') }}"></script><link rel="stylesheet" href="{{ url_for('static', filename='css/nova-accessibility.css') }}">
+<script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/nova-adaptive.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-interaction-refinements.css') }}">
+</head>
 
   <body>
     <div class="live-bg" aria-hidden="true"><span class="bg-orb one"></span><span class="bg-orb two"></span><span
@@ -229,26 +233,25 @@
             class="chrome-dot two"></span><span class="chrome-dot three"></span><span class="chrome-brand"><i
               class="fas fa-shield-halved"></i></span><span class="chrome-rail"><i></i><i></i><i></i><i></i></span>
         </div>
-        <section class="portal-hero surface">
+        {% from 'public-portal-art.html' import mark, illustration, action, theme_icon %}<section class="portal-hero surface">
           <div class="portal-id">
-            <div class="portal-icon"><i class="{{ portal_icon|default('fas fa-bolt') }}"></i></div>
+            <div class="portal-icon">{% if portal_icon|default('fas fa-bolt') in ['fas fa-bolt','fas fa-shield-halved','fas fa-globe','fas fa-lock','fas fa-diagram-project'] %}{{mark(portal_icon|default('fas fa-bolt'),true)}}{% else %}<i class="{{ portal_icon }}"></i>{% endif %}</div>
             <div class="portal-copy">
               <div class="portal-meta"><span class="portal-label">{{ portal_label|default('Secure WireGuard portal')
                   }}</span><span class="hero-live"><i class="fas fa-circle"></i> Live</span></div>
-              <h1 id="sub-name">{{ portal_title or sub.name }}</h1>
+              <h1 id="sub-name" dir="auto">{{ portal_title or sub.name }}</h1>
               <p>{{ portal_subtitle|default('Your account is ready. Install WireGuard, then scan QR or import a
                 config.') }}</p>
             </div>
           </div>
           <div class="portal-actions" aria-label="Public subscription actions"><a class="icon-action primary"
               id="download-all" href="{{ url_for('subscription_public_config', token=sub.token) }}" download
-              title="Download all configs"><i class="fas fa-download"></i></a><button class="icon-action copy-action"
-              id="copy-sub" title="Copy subscription config link"><i class="fas fa-link"></i></button><button
-              class="icon-action theme-action" id="theme-toggle" title="Light / dark mode"><i
-                class="fas fa-moon"></i></button><span class="auto-chip" id="live-dot"><i
+              title="Download all configs" aria-label="Download all configs">{{action('download')}}<i class="fas fa-download"></i></a><button class="icon-action copy-action"
+              id="copy-sub" title="Copy subscription config link" aria-label="Copy subscription config link">{{action('link')}}<i class="fas fa-link"></i></button><button
+              class="icon-action theme-action" id="theme-toggle" title="Light / dark mode">{{theme_icon()}}</button><span class="auto-chip" id="live-dot"><i
                 class="fas fa-circle"></i><b>Auto</b></span></div>
         </section>
-        <div class="access-banner" id="access-banner" role="status" hidden></div>
+        {% with public_room_kind='public-subscription' %}{% include 'public-nova-room.html' %}{% endwith %}<div class="access-banner" id="access-banner" role="status" hidden></div>
         <section class="quick-stats surface" aria-label="Client summary">
           <article><span>Status</span><b id="hero-state">—</b><small id="hero-configs">—</small></article>
           <article><span>Data</span><b id="hero-data">—</b><small id="data-pct-label">—</small></article>
@@ -266,13 +269,13 @@
           <section class="usage-section" data-module-key="usage">
             <div class="section-head simple">
               <div>
-                <h2><i class="fas fa-chart-pie"></i> {{ ps.get('usage_title','Usage overview') }}</h2>
+                <h2>{{action("usage")}} {{ ps.get('usage_title','Usage overview') }}</h2>
                 <p>Live data and time remaining.</p>
               </div>
             </div>
             <div class="stats-grid">
               <article class="stat-card surface data-stat">
-                <div class="stat-head"><span><i class="fas fa-database"></i> Data remaining</span></div>
+                <div class="stat-head"><span>{{action("data")}} Data remaining</span></div>
                 <div class="stat-body">
                   <div class="ring" id="data-ring"><span id="data-ring-label">—</span></div>
                   <div class="stat-copy">
@@ -284,7 +287,7 @@
                 </div>
               </article>
               <article class="stat-card surface time-stat">
-                <div class="stat-head"><span><i class="fas fa-clock"></i> Time remaining</span></div>
+                <div class="stat-head"><span>{{action("time")}} Time remaining</span></div>
                 <div class="stat-body">
                   <div class="ring" id="time-ring"><span id="time-ring-label">—</span></div>
                   <div class="stat-copy">
@@ -299,7 +302,7 @@
           </section>
           <section class="install-card surface" data-module-key="install">
             <div>
-              <h2><i class="fas fa-mobile-screen-button"></i> {{ 'Install compatible apps' if 'awg' in portal_protocols|default([]) and ps.get('install_title','Install WireGuard') == 'Install WireGuard' else ps.get('install_title','Install WireGuard') }}</h2>
+              <h2>{{action("device")}} {{ 'Install compatible apps' if 'awg' in portal_protocols|default([]) and ps.get('install_title','Install WireGuard') == 'Install WireGuard' else ps.get('install_title','Install WireGuard') }}</h2>
               <p>Open the matching protocol app, then scan QR or import a config.</p>
             </div>
             <div class="client-links protocol-client-links">
@@ -321,7 +324,7 @@
           <section class="configs surface" id="configs-section" data-module-key="configs">
             <div class="section-head">
               <div>
-                <h2><i class="fas fa-location-dot"></i> {{ ps.get('configs_title','Configs') }}</h2>
+                <h2>{{action("locations")}} {{ ps.get('configs_title','Configs') }}</h2>
                 <p>Choose a location, download the config, or scan its QR code.</p>
               </div><span id="cfg-count">—</span>
             </div>
@@ -330,7 +333,7 @@
           <section class="support surface" id="support-box" data-module-key="support">
             <div class="section-head simple">
               <div>
-                <h2><i class="fas fa-headset"></i> {{ ps.get('support_title','Support') }}</h2>
+                <h2>{{action("support")}} {{ ps.get('support_title','Support') }}</h2>
                 <p>Contact the service team.</p>
               </div>
             </div>
@@ -350,7 +353,7 @@
                 target="_blank" rel="noopener"><i class="fab fa-instagram"></i><span>Instagram</span></a>{% endif %}{%
               if not support_telegram and not support_whatsapp and not support_phone and not support_email and not
               support_website and not support_instagram %}<span class="support-empty">No support channels
-                configured.</span>{% endif %}</div>
+                configured.</span>{% endif %}<a href="{{ url_for('static', filename='protection-notice.html') }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-shield-halved"></i><span>Connection protection help</span></a></div>
           </section>
         </div>
       </main>
@@ -365,13 +368,13 @@
             aria-label="Close"><i class="fas fa-times"></i></button>
         </header>
         <div class="qr-code-wrap"><img id="qr-image" alt="VPN QR code"></div>
-        <footer><a class="qr-download" id="qr-download" href="#"><i class="fas fa-download"></i> Download
+        <footer><a class="qr-download" id="qr-download" href="#">{{action('download')}}<i class="fas fa-download"></i> Download
             config</a><button data-close-qr>Done</button></footer>
       </section>
     </div>
     <div class="toast" id="toast">Copied</div>
-    <script>let DATA = {{ data| tojson }}; const PREVIEW_MODE = {{ 'true' if preview_mode|default (false) else 'false' }}; const TOKEN = {{ sub.token| tojson }}; const CONFIG_URL = {{ url_for('subscription_public_config', token = sub.token, _external = True) | tojson }}; const API_URL = {{ url_for('subscription_public_api', token = sub.token, _external = True) | tojson }}; const PUBLIC_SETTINGS = {{ ps| tojson }};</script>
-    <script defer src="{{ url_for('static', filename='js/subscription_public.js') }}"></script>
+    <script nonce="{{ web_csp_nonce() }}">let DATA = {{ data| tojson }}; const PREVIEW_MODE = {{ (preview_mode|default(false))|tojson }}; const TOKEN = {{ sub.token| tojson }}; const CONFIG_URL = {{ url_for('subscription_public_config', token = sub.token, _external = True) | tojson }}; const API_URL = {{ url_for('subscription_public_api', token = sub.token, _external = True) | tojson }}; const PUBLIC_SETTINGS = {{ ps| tojson }};</script>
+    <script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/subscription_public.js') }}"></script>
   </body>
 
   </html>

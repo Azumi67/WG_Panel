@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
+{% from "nova-workflow-art.html" import workflow %}
 {% block head_extras %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users-page.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-dark.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/awg-client-fields.css', v='awg-client-fields') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/awg-client-fields.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-workspace.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-interface-inline.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-mobile.css') }}">
@@ -11,24 +12,35 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-diagnose.css') }}">
 {% endblock %}
 {% block final_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/peer-layout.css', v='interface-owner-theme-fix') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/peer-layout.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-peer-editor.css') }}">
 {% endblock %}
 {% block responsive_extras %}
 {% endblock %}
 {% block content %}
+{% import 'nova_section_art.html' as art %}
 {% include 'peer_template_editor.html' %}
-<script defer src="{{ url_for('static', filename='js/peer-template-editor.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/peer-template-editor.js') }}"></script><script defer src="{{ url_for('static', filename='js/peer-header-actions.js') }}"></script>
 <script>document.body.classList.add('peers-page');</script>
 {% if reseller_mode|default(false) and request.args.get('operation') %}<noscript><p>Peer request submitted. <a href="{{url_for('reseller.operations',jid=request.args.get('operation'))}}">Check the result</a>.</p></noscript>{% endif %}
 <script>window.WG_PANEL_IS_ADMIN = {{ (current_user.is_authenticated and (current_user.is_admin|default(false) or current_user.is_superuser|default(false)))|tojson }};</script>
 
-<section class="peer-page-hero" aria-label="Peers workspace">
+<div class="nova-peer-workspace">
+<section id="nova-unified-header" class="nova-pan-header peer-page-hero nova-unified-header" aria-label="Peers workspace">{% with pan_kind='peers' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    {{ art.peers() }}
+    {% include "nova-peer-console-art.html" %}
     <div class="peer-hero-icon"><i class="fas fa-users" aria-hidden="true"></i></div>
-    <div class="peer-hero-copy">
-        <span class="ws-eyebrow">ACCESS / CLIENT DIRECTORY</span><h1 class="page-title">Peer workspace</h1>
-        <p>Manage WireGuard and AmneziaWG peers, usage and network access.</p>
+    <div class="peer-hero-copy nuh-copy">
+        <span class="ws-eyebrow">ACCESS / CLIENT DIRECTORY</span><span class="nova-console-eyebrow nova-ops-only">NOVA / OPERATIONS CONSOLE</span><h1 class="page-title">Peers</h1>
+        <p>Manage WireGuard and AmneziaWG peers, access, traffic and configuration.</p>
+    <div class="peer-hero-shortcuts" aria-label="Peer creation shortcuts">
+      {% if not reseller_mode|default(false) and current_user.is_admin|default(false) %}<a class="speed-link" href="{{url_for('settings_page',tab='qos')}}" title="Manage speed limits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19a10 10 0 1 1 18 0zM12 15l5-7M6 13h1M9 8l1 1M18 13h1"/></svg>QoS</a>{% endif %}
+      {% if not reseller_mode|default(false) or 'create' in account.spec.permissions %}<button type="button" data-peer-shortcut="create-peer-btn" title="Create peer" aria-label="Create peer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 10-4m5-2v8m-4-4h8"/></svg></button>{% endif %}
+      {% if not reseller_mode|default(false) or 'bulk' in account.spec.permissions %}<button type="button" data-peer-shortcut="bulk-btn" title="Bulk create peers" aria-label="Bulk create peers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="3"/><circle cx="15" cy="7" r="3"/><path d="M1 19v-2a6 6 0 0 1 12 0v2m1-6a6 6 0 0 1 5 2m1 1v6m-3-3h6"/></svg></button>{% endif %}
     </div>
-    <div class="peer-hero-live" data-live-state="loading" role="status"><span aria-hidden="true"></span><b>Updating</b><small id="peer-hero-updated">Fetching status</small></div>
+    </div>
+    <div class="peer-hero-live nuh-actions" data-live-state="loading" role="status"><span aria-hidden="true"></span><b>Updating</b><small id="peer-hero-updated">Fetching status</small></div>
+
 </section>
 
 <section class="peer-context-workspace" aria-label="Server and interface context">
@@ -118,6 +130,8 @@
         </div>
     </div>
 {% if not reseller_mode|default(false) and current_user.is_authenticated and current_user.is_admin|default(false) %}<div data-reseller-visibility data-resource-reload></div>{% endif %}
+
+    <div class="nova-console-action-head nova-ops-only"><span><i class="fas fa-sliders" aria-hidden="true"></i> Operator controls</span><small>Selected interface</small></div>
     <div class="peer-page-actions">
 
         <button id="create-peer-btn" class="btn" type="button">
@@ -133,19 +147,20 @@
     </div>
 </section>
 
-<div id="iface-create-modal" class="modal" aria-hidden="true" aria-labelledby="iface-create-title" role="dialog" aria-modal="true">
+<div id="iface-create-modal" class="modal" aria-hidden="true" aria-labelledby="iface-create-title" role="dialog">
     <div class="modal-backdrop" tabindex="-1"></div>
     <div class="modal-content iface-create-card interface-studio" role="document">
         <button id="iface-create-close" class="modal-close" aria-label="Close" type="button">&times;</button>
         <h2 id="iface-create-title"><i class="fas fa-diagram-project"></i> New interface</h2>
-        <p class="muted">
+        {{ workflow("interface") }}
+        <p class="muted" style="margin-top:-4px;margin-bottom:14px">
             Create a VPN interface on the selected server.
         </p>
         <form id="iface-create-form" autocomplete="off">
             <fieldset class="iface-protocol-picker" aria-describedby="iface-protocol-status">
                 <legend>Protocol</legend>
-                <label><input type="radio" name="interface_protocol" value="wg" checked><strong>WireGuard</strong></label>
-                <label><input type="radio" name="interface_protocol" value="awg" disabled><strong>AmneziaWG</strong></label>
+                <label><input type="radio" name="interface_protocol" value="wg" checked><span class="nova-protocol-icon nova-ops-only"><i class="fas fa-link" aria-hidden="true"></i></span><span>WireGuard<small class="nova-protocol-note nova-ops-only">Standard VPN protocol</small></span></label>
+                <label><input type="radio" name="interface_protocol" value="awg" disabled><span class="nova-protocol-icon nova-ops-only"><i class="fas fa-shield-halved" aria-hidden="true"></i></span><span>AmneziaWG<small class="nova-protocol-note nova-ops-only">Verified runtime required</small></span></label>
                 <small id="iface-protocol-status" role="status" aria-live="polite">Checking AWG availability…</small>
             </fieldset>
             <div class="iface-create-grid">
@@ -163,18 +178,22 @@
                     <label for="iface-new-port">Listen port</label>
                     <input id="iface-new-port" name="listen_port" class="input" type="number" min="1" max="65535" placeholder="51821" required>
                 </div>
-                <div class="form-group" data-wg-only>
-                    <label for="iface-new-mtu">MTU <small>(optional)</small></label>
-                    <input id="iface-new-mtu" name="mtu" class="input" type="number" min="576" max="9000" placeholder="Auto">
-                </div>
-                <div class="form-group wide" data-wg-only>
-                    <label for="iface-new-dns">Client DNS <small>(client configurations only)</small></label>
+                <div class="form-group iface-dns-row" data-wg-only>
+                    <label for="iface-new-dns">Client DNS</label>
                     <input id="iface-new-dns" name="dns" class="input" placeholder="1.1.1.1, 1.0.0.1">
+                    <div class="small-text">
+Client configurations only.
+                    </div>
                 </div>
-                <div class="form-group wide" data-wg-only>
-                    <label class="iface-start-option" for="iface-new-auto-up">
+                <div class="form-group" data-wg-only>
+                    <label for="iface-new-mtu">MTU</label>
+                    <input id="iface-new-mtu" name="mtu" class="input" type="number" min="576" max="9000" placeholder="optional">
+                </div>
+                <div class="form-group wide iface-auto-up-row" data-wg-only>
+                    <label class="iface-auto-up iface-auto-up-toggle compact-inline" for="iface-new-auto-up">
                         <input id="iface-new-auto-up" name="auto_up" type="checkbox" checked>
-                        <div><strong>Start after creation</strong><small>Bring the new interface online immediately.</small></div>
+                        <span class="iface-auto-up-switch" aria-hidden="true"></span>
+                        <span class="iface-auto-up-copy"><b>Start after creation</b><small>Bring the new interface online immediately.</small></span><span class="iface-auto-up-state" aria-hidden="true"><span></span><b></b></span>
                     </label>
                 </div>
             </div>
@@ -186,8 +205,24 @@
     </div>
 </div>
 
-<div id="spinner-peers" class="overlay" style="display:none"></div>
-<div class="peers-container"></div>
+<div id="spinner-peers" class="overlay" hidden style="display:none">
+  <div class="peers-loading-card" role="status" aria-live="polite">
+    <span class="peers-loading-orb"><i class="fas fa-circle-notch" aria-hidden="true"></i></span>
+    {{ art.loading() }}
+    <span class="peers-loading-copy"><b id="peers-loading-title">Loading peers…</b><small id="peers-loading-sub">Fetching latest state.</small></span>
+  </div>
+</div>
+<section class="nova-peer-analytics nova-ops-only" aria-label="Peer analytics">
+  {% for key,label,icon in [('total','Total peers','fa-users'),('online','Online','fa-circle'),('offline','Offline','fa-circle'),('disabled','Disabled / blocked','fa-ban'),('transfer','Runtime transfer','fa-right-left'),('access','Access enabled','fa-shield-halved')] %}
+  <button type="button" class="nova-peer-stat" data-stat="{{key}}" {% if key in ['total','online','offline','disabled','access'] %}data-nova-filter="{{ 'enabled' if key == 'access' else '' if key == 'total' else key }}"{% else %}disabled{% endif %}><i class="fas {{icon}}" aria-hidden="true"></i><span><small>{{label}}</small><strong id="nova-peer-{{key}}">—</strong></span><span class="nova-stat-art" aria-hidden="true">{% include "nova-peer-stat-art.html" %}</span></button>
+  {% endfor %}
+</section>
+<section class="nova-peer-traffic-panel nova-ops-only" aria-label="Live traffic for selected interface">
+  <div class="nova-traffic-top"><div><strong><i class="fas fa-chart-line" aria-hidden="true"></i> Interface traffic <span id="nova-traffic-iface"></span></strong><small>Visible peers with runtime samples · Server perspective · Mbps</small></div><div class="nova-traffic-ranges" role="group" aria-label="Session chart range"><button type="button" data-nova-range="60">1m</button><button type="button" data-nova-range="300" aria-pressed="true">5m</button><button type="button" data-nova-range="900">15m</button></div></div>
+  <div class="nova-traffic-body"><div class="nova-rate-values"><span><i class="fas fa-arrow-down"></i> <b id="nova-rate-rx">—</b><small>Server RX</small></span><span><i class="fas fa-arrow-up"></i> <b id="nova-rate-tx">—</b><small>Server TX</small></span></div><div class="nova-chart-wrap"><svg id="nova-peer-chart" viewBox="0 0 640 130" role="img" aria-label="Observed transfer rates in Mbps" preserveAspectRatio="xMidYMid meet"></svg><p id="nova-chart-note" role="status">Waiting for the first runtime sample.</p></div></div>
+</section>
+<div class="nova-inventory-layout"><div class="nova-inventory-stack"><div class="peers-container"></div></div><aside id="nova-peer-inspector" class="nova-ops-only" aria-label="Selected peer"><div class="nova-inspector-empty"><i class="fas fa-user"></i><strong>Select a peer</strong><small>Inspect usage, configuration and available actions.</small></div></aside></div>
+</div>
 <div id="peer-modal" class="modal peerx-form-modal" aria-hidden="true" aria-labelledby="peer-modal-title" role="dialog">
     <div class="modal-backdrop" tabindex="-1"></div>
     <div class="modal-content peerx-dialog" role="document">
@@ -196,8 +231,9 @@
             <div class="peerx-modal-badge"><i class="fas fa-user-plus"></i></div>
             <div>
                 <h2 id="peer-modal-title">Create peer</h2>
-                <p>Set the name, WireGuard defaults, limits, and contact details in one clean form.</p>
+                <p>Configure identity, access limits and tunnel settings for the selected interface.</p>
             </div>
+
         </div>
 
         <form id="create-peer-form" method="post" {% if reseller_mode|default(false) %}action="{{url_for('reseller.shared_form_create')}}"{% endif %} autocomplete="off" class="peerx-smart-form">
@@ -205,8 +241,9 @@
             <input type="hidden" id="create-iface-id" name="iface">
 
             
+            <nav class="nova-form-nav nova-ops-only" aria-label="Peer form sections"><span class="nova-form-nav-label">CONFIGURATION</span><button type="button" data-nova-form-jump="profiles" aria-controls="nova-create-peer-form-profiles"><i class="fas fa-sliders" aria-hidden="true"></i><span>Saved profile</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="identity" aria-controls="nova-create-peer-form-identity"><i class="fas fa-id-card" aria-hidden="true"></i><span>Identity</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="limits" aria-controls="nova-create-peer-form-limits"><i class="fas fa-gauge-high" aria-hidden="true"></i><span>Access & limits</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="contact" aria-controls="nova-create-peer-form-contact"><i class="fas fa-address-book" aria-hidden="true"></i><span>Contact details</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="awg" aria-controls="nova-create-peer-form-awg"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>AmneziaWG</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="network" aria-controls="nova-create-peer-form-network"><i class="fas fa-network-wired" aria-hidden="true"></i><span>Network configuration</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><small>All sections are saved together. Review your settings before saving.</small></nav>
             <div class="peerx-column peerx-left-col">
-            <section class="peerx-form-card peerx-profile-card">
+            <section class="peerx-form-card peerx-profile-card" data-nova-form-section="profiles" id="nova-create-peer-form-profiles" tabindex="-1">
                 <div class="peerx-section-head">
                     <span><i class="fas fa-sliders"></i></span>
                     <div><b>Profile defaults</b><small>Apply or save reusable peer defaults.</small></div>
@@ -233,17 +270,18 @@
                     </div>
                 </div>
             </section>
-<section class="peerx-form-card">
+<section class="peerx-form-card" data-nova-form-section="identity" id="nova-create-peer-form-identity" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-id-card"></i></span><div><b>Identity</b><small>Name and client address.</small></div></div>
                 <div class="peerx-form-grid two">
-                    <label class="form-group">{{ form.name.label }} {{ form.name(class="input", placeholder="e.g. customer-01") }}</label>
+                    <label class="form-group">{{ form.name.label }} {{ form.name(class="input", dir="auto", placeholder="e.g. customer-01") }}</label>
                     <label class="form-group peer-ip-address-group"><span>IP Address</span><select id="create-address-select" class="input peerx-ip-select"></select><small class="hint peer-ip-address-hint">{% if reseller_mode|default(false) %}Automatic allocation is recommended. Explicit addresses are checked again when saved.{% else %}Choose from the free addresses on the selected interface.{% endif %}</small></label>
                     <input type="hidden" id="create-address" name="address">
                 </div>
             </section>
-<section class="peerx-form-card">
+<section class="peerx-form-card" data-nova-form-section="limits" id="nova-create-peer-form-limits" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-gauge-high"></i></span><div><b>Limits</b><small>Traffic, timer and first-use settings.</small></div></div>
                 <div class="peerx-form-grid limits">
+{% include 'speed-fields.html' %}
                     <label class="form-group">{{ form.data_limit.label }} {{ form.data_limit(class="input", id="peer-data-limit-value", placeholder="e.g. 10") }}</label>
                     <label class="form-group">{{ form.limit_unit.label }} {{ form.limit_unit(class="input", id="peer-data-limit-unit") }}</label>
                     <label class="form-group"><span>Days</span>{{ form.time_limit_days(class="input", id="time_limit_days", min="0", placeholder="0") }}</label>
@@ -254,17 +292,17 @@
                     </div>
                 </div>
             </section>
-<section class="peerx-form-card peerx-contact-side-card">
+<section class="peerx-form-card peerx-contact-side-card" data-nova-form-section="contact" id="nova-create-peer-form-contact" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-address-book"></i></span><div><b>Contact</b><small>Optional details for search and management.</small></div></div>
                 <div class="peerx-form-grid two">
-                    <label class="form-group">{{ form.phone_number.label }} {{ form.phone_number(class="input", placeholder="+31...") }}</label>
-                    <label class="form-group">{{ form.telegram_id.label }} {{ form.telegram_id(class="input", placeholder="@username or ID") }}</label>
+                    <label class="form-group">{{ form.phone_number.label }} {{ form.phone_number(class="input", dir="ltr", placeholder="+31...") }}</label>
+                    <label class="form-group">{{ form.telegram_id.label }} {{ form.telegram_id(class="input", dir="ltr", placeholder="@username or ID") }}</label>
                 </div>
             </section>
             </div>
             <div class="peerx-column peerx-right-col">
-<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden></section>
-<section class="peerx-form-card peerx-wireguard-card">
+<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden data-nova-form-section="awg" id="nova-create-peer-form-awg" tabindex="-1"></section>
+<section class="peerx-form-card peerx-wireguard-card" data-nova-form-section="network" id="nova-create-peer-form-network" tabindex="-1">
                 <div class="peerx-section-head peerx-section-head-endpoint">
                     <div class="peerx-section-head-main">
                         <span><i class="fas fa-network-wired"></i></span>
@@ -278,29 +316,29 @@
                 <div class="peerx-form-grid two peerx-wireguard-grid">
                     <label class="form-group wide peerx-endpoint-field">
                         <span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Server endpoint</span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span>
-                        {{ form.endpoint(class="input", id="peer-endpoint", placeholder="Leave empty to use interface default") }}
+                        {{ form.endpoint(class="input", dir="ltr", id="peer-endpoint", placeholder="Leave empty to use interface default") }}
                         <span class="endpoint-effective" id="peer-endpoint-effective" data-state="loading"><i class="fas fa-link" aria-hidden="true"></i><span>Interface default:</span><b id="peer-endpoint-effective-value">Detecting…</b></span>
                     </label>
                     <label class="form-group wide peerx-fixed-endpoint-field">
                         <span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Fixed client endpoint <em class="field-optional">Optional</em></span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span>
-                        {{ form.peer_endpoint(class="input", id="peer-fixed-endpoint", placeholder="Leave empty for roaming clients") }}
+                        {{ form.peer_endpoint(class="input", dir="ltr", id="peer-fixed-endpoint", placeholder="Leave empty for roaming clients") }}
                         <small class="field-hint">Only for a client with a stable reachable IP or domain.</small>
                     </label>
-                    <div class="form-group wide auto-network-field">{{ form.allowed_ips.label }} {{ form.allowed_ips(class="input", id="peer-allowed-ips", value=(form.allowed_ips.data or "0.0.0.0/0, ::/0"), placeholder="0.0.0.0/0, ::/0") }}<label class="auto-network-toggle" for="peer-include-internal-network"><input type="checkbox" id="peer-include-internal-network"><span class="auto-network-switch" aria-hidden="true"></span><span class="auto-network-copy"><b>Include private networks</b><small>Append detected networks; disable to remove only those added automatically.</small></span></label><input type="hidden" id="peer-internal-network" value=""></div>
-                    <label class="form-group wide">{{ form.dns.label }} {{ form.dns(class="input", id="peer-dns", placeholder="1.1.1.1, 1.0.0.1") }}</label>
+                    <div class="form-group wide auto-network-field">{{ form.allowed_ips.label }} {{ form.allowed_ips(class="input", dir="ltr", id="peer-allowed-ips", value=(form.allowed_ips.data or "0.0.0.0/0, ::/0"), placeholder="0.0.0.0/0, ::/0") }}<label class="auto-network-toggle" for="peer-include-internal-network"><input type="checkbox" id="peer-include-internal-network"><span class="auto-network-switch" aria-hidden="true"></span><span class="auto-network-copy"><b>Include private networks</b><small>Append detected networks; disable to remove only those added automatically.</small></span></label><input type="hidden" id="peer-internal-network" value=""></div>
+                    <label class="form-group wide">{{ form.dns.label }} {{ form.dns(class="input", dir="ltr", id="peer-dns", placeholder="1.1.1.1, 1.0.0.1") }}</label>
                     <div class="peerx-inline-wireguard wide">
-                        <label class="form-group">{{ form.persistent_keepalive.label }} {{ form.persistent_keepalive(class="input", id="peer-keepalive", placeholder="25") }}</label>
-                        <label class="form-group">{{ form.mtu.label }} {{ form.mtu(class="input", id="peer-mtu", placeholder="Interface/profile default") }}</label>
+                        <label class="form-group">{{ form.persistent_keepalive.label }} {{ form.persistent_keepalive(class="input", dir="ltr", id="peer-keepalive", placeholder="25") }}</label>
+                        <label class="form-group">{{ form.mtu.label }} {{ form.mtu(class="input", dir="ltr", id="peer-mtu", placeholder="Interface/profile default") }}</label>
                     </div>
                 </div>
             </section>
+{% include 'reseller/protection_fields.html' %}
             </div>
             {% if reseller_mode|default(false) %}<div id="rp-create-peer-error" role="alert" hidden style="grid-column:1/-1;padding:10px 12px;border:1px solid #d97706;border-radius:8px;overflow-wrap:anywhere"></div>{% endif %}
             <footer class="modal-footer peerx-form-actions">
                 <button type="button" class="btn secondary" id="create-cancel">Cancel</button>
                 <button type="submit" class="btn"><i class="fas fa-save"></i> Save peer</button>
-            </footer>
-        </form>
+            </footer></form>
     </div>
 </div>
 
@@ -314,21 +352,24 @@
                 <h2 id="edit-peer-title">Edit peer</h2>
                 <p>Update only this peer. Interface and attachment context stay unchanged.</p>
             </div>
+        {{ workflow("peer") }}
         </div>
 
         <form id="edit-peer-form" autocomplete="off" class="peerx-smart-form">
             
+            <nav class="nova-form-nav nova-ops-only" aria-label="Peer form sections"><span class="nova-form-nav-label">CONFIGURATION</span><button type="button" data-nova-form-jump="identity" aria-controls="nova-edit-peer-form-identity"><i class="fas fa-id-card" aria-hidden="true"></i><span>Identity</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="limits" aria-controls="nova-edit-peer-form-limits"><i class="fas fa-gauge-high" aria-hidden="true"></i><span>Access & limits</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="contact" aria-controls="nova-edit-peer-form-contact"><i class="fas fa-address-book" aria-hidden="true"></i><span>Contact details</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="awg" aria-controls="nova-edit-peer-form-awg"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>AmneziaWG</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="network" aria-controls="nova-edit-peer-form-network"><i class="fas fa-network-wired" aria-hidden="true"></i><span>Network configuration</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><small>All sections are saved together. Review your settings before saving.</small></nav>
             <div class="peerx-column peerx-left-col">
-<section class="peerx-form-card">
+<section class="peerx-form-card" data-nova-form-section="identity" id="nova-edit-peer-form-identity" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-id-card"></i></span><div><b>Identity</b><small>Basic peer information.</small></div></div>
                 <div class="peerx-form-grid two">
-                    <label class="form-group"><span>Name</span><input name="name" class="input" placeholder="Friendly name"></label>
+                    <label class="form-group"><span>Name</span><input dir="auto" name="name" class="input" placeholder="Friendly name"></label>
                     <label class="form-group"><span>IP Address</span><select name="address" class="input"></select></label>
                 </div>
             </section>
-<section class="peerx-form-card">
+<section class="peerx-form-card" data-nova-form-section="limits" id="nova-edit-peer-form-limits" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-gauge-high"></i></span><div><b>Limits</b><small>Traffic and timer rules.</small></div></div>
                 <div class="peerx-form-grid limits">
+{% include 'speed-fields.html' %}
                     <label class="form-group"><span>Traffic Limit</span><input name="data_limit_value" class="input" placeholder="e.g. 10"></label>
                     <label class="form-group"><span>Unit</span><select name="data_limit_unit" class="input"><option value="Mi">MiB</option><option value="Gi">GiB</option></select></label>
                     <label class="form-group"><span>Days</span><input name="time_limit_days" type="number" class="input" min="0" placeholder="0"></label>
@@ -348,7 +389,7 @@
                     </div>
                 </div>
             </section>
-<section class="peerx-form-card peerx-contact-side-card">
+<section class="peerx-form-card peerx-contact-side-card" data-nova-form-section="contact" id="nova-edit-peer-form-contact" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-address-book"></i></span><div><b>Contact</b><small>Optional phone and Telegram data.</small></div></div>
                 <div class="peerx-form-grid two">
                     <label class="form-group"><span>Phone Number</span><input name="phone_number" class="input" placeholder="+31..."></label>
@@ -357,8 +398,8 @@
             </section>
             </div>
             <div class="peerx-column peerx-right-col">
-<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden></section>
-<section class="peerx-form-card peerx-wireguard-card">
+<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden data-nova-form-section="awg" id="nova-edit-peer-form-awg" tabindex="-1"></section>
+<section class="peerx-form-card peerx-wireguard-card" data-nova-form-section="network" id="nova-edit-peer-form-network" tabindex="-1">
                 <div class="peerx-section-head peerx-section-head-endpoint">
                     <div class="peerx-section-head-main">
                         <span><i class="fas fa-network-wired"></i></span>
@@ -372,11 +413,11 @@
                 <div class="peerx-form-grid two peerx-wireguard-grid">
                     <label class="form-group wide peerx-endpoint-field">
                         <span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Server endpoint</span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span>
-                        <input name="endpoint" class="input" placeholder="Leave empty to use interface default">
+                        <input dir="ltr" name="endpoint" class="input" placeholder="Leave empty to use interface default">
                         <span class="endpoint-effective" id="edit-endpoint-effective" data-state="loading"><i class="fas fa-link" aria-hidden="true"></i><span>Interface default:</span><b id="edit-endpoint-effective-value">Detecting…</b></span>
                     </label>
                     <label class="form-group wide peerx-fixed-endpoint-field"><span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Fixed client endpoint <em class="field-optional">Optional</em></span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span><input name="peer_endpoint" class="input" placeholder="Leave empty for roaming clients"><small class="field-hint">Only for a client with a stable reachable IP or domain.</small></label>
-                    <label class="form-group wide"><input id="edit-allowed-ips" name="allowed_ips" class="input" placeholder="0.0.0.0/0, ::/0"></label>
+                    <label class="form-group wide"><input dir="ltr" id="edit-allowed-ips" name="allowed_ips" class="input" placeholder="0.0.0.0/0, ::/0"></label>
                     <input type="hidden" id="edit-internal-network" value="">
                     <label class="peerx-switch peerx-internal-switch wide" for="edit-include-internal-network"><input type="checkbox" id="edit-include-internal-network" name="include_internal_network" value="1"><span aria-hidden="true"></span><b>Include local networks <small>Add detected private networks without changing existing Allowed IPs.</small></b></label>
                     <label class="form-group wide"><span>DNS</span><input name="dns" class="input" placeholder="1.1.1.1, 8.8.8.8"></label>
@@ -386,6 +427,7 @@
                     </div>
                 </div>
             </section>
+
             </div>
             <footer class="modal-footer peerx-form-actions">
                 <button type="button" class="btn secondary" id="edit-cancel">Cancel</button>
@@ -405,24 +447,27 @@
                 <h2 id="bulk-title">Bulk create</h2>
                 <p>Create multiple peers with shared WireGuard defaults, limits, and optional contact lists.</p>
             </div>
+
         </div>
 
         <form id="bulk-form" autocomplete="off" novalidate class="peerx-smart-form">
             <div class="form-group" style="display:none;"><label for="bulk-iface">Interface</label><select id="bulk-iface" name="iface" class="input"></select></div>
 
             
+            <nav class="nova-form-nav nova-ops-only" aria-label="Peer form sections"><span class="nova-form-nav-label">CONFIGURATION</span><button type="button" data-nova-form-jump="batch" aria-controls="nova-bulk-form-batch"><i class="fas fa-list-ol" aria-hidden="true"></i><span>Batch setup</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="limits" aria-controls="nova-bulk-form-limits"><i class="fas fa-gauge-high" aria-hidden="true"></i><span>Access & limits</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="contact" aria-controls="nova-bulk-form-contact"><i class="fas fa-address-book" aria-hidden="true"></i><span>Contact details</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="awg" aria-controls="nova-bulk-form-awg"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>AmneziaWG</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-nova-form-jump="network" aria-controls="nova-bulk-form-network"><i class="fas fa-network-wired" aria-hidden="true"></i><span>Network configuration</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button><small>All sections are saved together. Review your settings before saving.</small></nav>
             <div class="peerx-column peerx-left-col">
 {% if reseller_mode|default(false) %}{% include 'reseller/bulk_profile.html' %}{% endif %}
-<section class="peerx-form-card peerx-bulk-count-card">
+<section class="peerx-form-card peerx-bulk-count-card" data-nova-form-section="batch" id="nova-bulk-form-batch" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-list-ol"></i></span><div><b>Batch</b><small>Choose count and naming pattern.</small></div></div>
                 <div class="peerx-form-grid two">
                     <label class="form-group"><span>How many peers?</span><input id="bulk-count" name="count" type="number" min="1" class="input" placeholder="e.g. 5" required><small class="hint">Available IPs: <strong id="bulk-available-ips">–</strong></small></label>
                     <label class="form-group"><span>Name prefix</span><input id="bulk-prefix" name="prefix" class="input" placeholder="e.g. b" value="b"></label>
                 </div>
             </section>
-<section class="peerx-form-card">
+<section class="peerx-form-card" data-nova-form-section="limits" id="nova-bulk-form-limits" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-gauge-high"></i></span><div><b>Limits</b><small>Traffic and timer rules for the batch.</small></div></div>
                 <div class="peerx-form-grid limits">
+{% include 'speed-fields.html' %}
                     <label class="form-group"><span>Traffic Limit</span><input id="bulk-data_limit_value" name="data_limit_value" class="input" placeholder="e.g. 10"></label>
                     <label class="form-group"><span>Unit</span><select id="bulk-data_limit_unit" name="data_limit_unit" class="input"><option value="Mi">MiB</option><option value="Gi" selected>GiB</option></select></label>
                     <label class="form-group"><span>Days</span><input id="bulk-time-days" name="time_limit_days" type="number" class="input" min="0" placeholder="0"></label>
@@ -442,7 +487,7 @@
                     </div>
                 </div>
             </section>
-<section class="peerx-form-card peerx-contact-side-card">
+<section class="peerx-form-card peerx-contact-side-card" data-nova-form-section="contact" id="nova-bulk-form-contact" tabindex="-1">
                 <div class="peerx-section-head"><span><i class="fas fa-address-book"></i></span><div><b>Contact lists</b><small>Optional. One item per line or comma-separated.</small></div></div>
                 <div class="peerx-form-grid two">
                     <label class="form-group"><span>Phone numbers</span><textarea id="bulk-phone_numbers" name="phone_numbers" rows="3" class="input" placeholder="+15551234567, +15557654321"></textarea></label>
@@ -451,8 +496,8 @@
             </section>
             </div>
             <div class="peerx-column peerx-right-col">
-<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden></section>
-<section class="peerx-form-card peerx-wireguard-card">
+<section class="peerx-form-card awg-fields" data-awg-form="peer" hidden data-nova-form-section="awg" id="nova-bulk-form-awg" tabindex="-1"></section>
+<section class="peerx-form-card peerx-wireguard-card" data-nova-form-section="network" id="nova-bulk-form-network" tabindex="-1">
                 <div class="peerx-section-head peerx-section-head-endpoint">
                     <div class="peerx-section-head-main">
                         <span><i class="fas fa-network-wired"></i></span>
@@ -464,25 +509,25 @@
                     </details>
                 </div>
                 <div class="peerx-form-grid two peerx-wireguard-grid">
-                    <label class="form-group wide peerx-endpoint-field"><span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Server endpoint</span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span><input id="bulk-endpoint" name="endpoint" class="input" placeholder="Leave empty to use interface default"><span class="endpoint-effective" id="bulk-endpoint-effective" data-state="loading"><i class="fas fa-link" aria-hidden="true"></i><span>Interface default:</span><b id="bulk-endpoint-effective-value">Detecting…</b></span></label>
+                    <label class="form-group wide peerx-endpoint-field"><span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Server endpoint</span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span><input dir="ltr" id="bulk-endpoint" name="endpoint" class="input" placeholder="Leave empty to use interface default"><span class="endpoint-effective" id="bulk-endpoint-effective" data-state="loading"><i class="fas fa-link" aria-hidden="true"></i><span>Interface default:</span><b id="bulk-endpoint-effective-value">Detecting…</b></span></label>
                     <label class="form-group wide peerx-fixed-endpoint-field"><span class="peerx-endpoint-label"><span class="peerx-endpoint-label-title">Fixed client endpoint <em class="field-optional">Optional</em></span><span class="peerx-endpoint-label-meta"><span class="peerx-endpoint-chip peerx-endpoint-chip-host">host</span><span class="peerx-endpoint-sep">:</span><span class="peerx-endpoint-chip peerx-endpoint-chip-port">port</span></span></span><input id="bulk-fixed-endpoint" name="peer_endpoint" class="input" placeholder="Leave empty for roaming clients"><small class="field-hint">Usually leave empty for a batch of roaming clients.</small></label>
-                    <div class="form-group wide auto-network-field"><label for="bulk-allowed-ips">Allowed IPs</label><input id="bulk-allowed-ips" name="allowed_ips" class="input" value="0.0.0.0/0, ::/0" placeholder="0.0.0.0/0, ::/0"><label class="auto-network-toggle" for="bulk-include-internal-network"><input type="checkbox" id="bulk-include-internal-network"><span class="auto-network-switch" aria-hidden="true"></span><span class="auto-network-copy"><b>Include private networks</b><small>Append detected networks; disable to remove only those added automatically.</small></span></label><input type="hidden" id="bulk-internal-network" value=""></div>
+                    <div class="form-group wide auto-network-field"><label for="bulk-allowed-ips">Allowed IPs</label><input dir="ltr" id="bulk-allowed-ips" name="allowed_ips" class="input" value="0.0.0.0/0, ::/0" placeholder="0.0.0.0/0, ::/0"><label class="auto-network-toggle" for="bulk-include-internal-network"><input type="checkbox" id="bulk-include-internal-network"><span class="auto-network-switch" aria-hidden="true"></span><span class="auto-network-copy"><b>Include private networks</b><small>Append detected networks; disable to remove only those added automatically.</small></span></label><input type="hidden" id="bulk-internal-network" value=""></div>
                     <label class="form-group wide"><span>DNS</span><input id="bulk-dns" name="dns" class="input" placeholder="1.1.1.1, 8.8.8.8"></label>
                     <div class="peerx-inline-wireguard wide"><label class="form-group"><span>Keepalive (s)</span><input id="bulk-keepalive" name="persistent_keepalive" type="number" class="input" placeholder="e.g. 25"></label><label class="form-group"><span>MTU</span><input id="bulk-mtu" name="mtu" type="number" class="input" placeholder="Interface/profile default"></label></div>
                 </div>
             </section>
-            </div>
+            {% include 'reseller/protection_fields.html' %}
+</div>
             <footer class="modal-footer peerx-form-actions">
                 <button type="button" id="bulk-close-btn" class="btn secondary">Cancel</button>
                 <button type="submit" class="btn"><i class="fas fa-layer-group"></i> Create batch</button>
-            </footer>
-        </form>
+            </footer></form>
     </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/awg-client-fields.js', v='awg-client-fields') }}"></script>
+<script src="{{ url_for('static', filename='js/awg-client-fields.js') }}"></script>
 <script src="{{ url_for('static', filename='js/interface-create.js') }}"></script>
-<script src="{{ url_for('static', filename='js/users.js', ui='live') }}"></script>
+<script src="{{ url_for('static', filename='js/users.js') }}"></script>
 <script src="{{ url_for('static', filename='js/users-more-info.js') }}"></script>
 <script src="{{ url_for('static', filename='js/peer-ui-stability.js') }}"></script>
 <script>
@@ -855,4 +900,5 @@
 })();
 </script>
 <script defer src="{{ url_for('static', filename='js/peer-diagnose.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/nova-peer-editor.js') }}"></script>
 {% endblock %}

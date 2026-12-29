@@ -1,0 +1,26 @@
+{% import 'nova-room-elements.html' as room %}
+<svg class="nova-obs-art nova-room-header-art nova-observatory-room" viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="no-halo"><stop stop-color="var(--nrh-violet)" stop-opacity=".16"/><stop offset="1" stop-color="var(--nrh-violet)" stop-opacity="0"/></radialGradient>
+    <linearGradient id="no-sphere" x2="1" y2="1"><stop stop-color="var(--nrh-violet)" stop-opacity=".19"/><stop offset="1" stop-color="var(--nrh-mint)" stop-opacity=".04"/></linearGradient>
+    <clipPath id="no-globe-clip"><circle cx="263" cy="78" r="53"/></clipPath>
+  </defs>
+  {{ room.frame() }}
+  <ellipse cx="324" cy="74" rx="100" ry="70" fill="url(#no-halo)"/>
+  <g opacity=".73">{{ room.window(476,14) }}</g>
+  <g class="nco-floor-tree">{{ room.tree(13,51) }}</g>
+  {{ room.desk(67,29) }}
+  <g fill="none" stroke="var(--nrh-line)" stroke-width="1.3"><path d="M249 104H258L267 88M384 88L423 104H493"/><path d="M249 112H258L267 102M384 102L423 112H493" stroke-dasharray="3 5"/></g>
+  <g class="no-packets" stroke="var(--obs-mint)" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="9 160"><path d="M249 104H258L267 88"/><path d="M384 88L423 104H493"/></g>
+  <ellipse cx="324" cy="133" rx="55" ry="8" fill="var(--nrh-raised)" stroke="var(--nrh-line)"/>
+  <g transform="translate(103 11) scale(.84)">
+  <g transform="translate(263 78)" fill="none" stroke="currentColor" opacity=".65"><ellipse rx="82" ry="29" transform="rotate(-18)" stroke-dasharray="3 5"/><ellipse rx="82" ry="29" transform="rotate(56)"/><ellipse rx="82" ry="29" transform="rotate(-56)"/><g class="no-orbit"><circle cx="81" r="4" fill="var(--obs-mint)" stroke="none"/><circle cx="-81" r="3" fill="var(--obs-violet)" stroke="none"/></g></g>
+  <circle cx="263" cy="78" r="53" fill="url(#no-sphere)" stroke="currentColor" stroke-width="1.6"/>
+  <g clip-path="url(#no-globe-clip)" fill="none" stroke="currentColor" opacity=".48"><ellipse cx="263" cy="78" rx="53" ry="20"/><ellipse cx="263" cy="78" rx="53" ry="40"/><path d="M210 78H316M263 25V131"/><g class="no-longitudes"><ellipse cx="263" cy="78" rx="22" ry="53"/><ellipse cx="263" cy="78" rx="40" ry="53"/></g></g>
+  <g stroke="var(--obs-mint)" fill="none" stroke-width="1.35"><path d="M231 59L254 43 282 57 295 89 268 106 239 94ZM254 43L268 106M231 59L295 89M282 57L239 94"/>{% for x,y in [(231,59),(254,43),(282,57),(295,89),(268,106),(239,94)] %}<circle class="no-node" cx="{{x}}" cy="{{y}}" r="3.3" fill="var(--obs-mint)" stroke="none" style="animation-delay:{{loop.index * -0.35}}s"/>{% endfor %}</g>
+  </g>
+  <g fill="var(--nrh-wood)" stroke="var(--nrh-wood-line)" stroke-width="1.4" stroke-linejoin="round"><rect x="478" y="125" width="138" height="7" rx="2"/><path d="M488 132V146M606 132V146"/></g>
+  <g transform="translate(493 78)"><ellipse cx="36" cy="48" rx="55" ry="10" fill="currentColor" opacity=".1"/><path d="M9 20V-9M63 20V-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect y="19" width="73" height="27" rx="6" fill="var(--obs-raised)" stroke="currentColor" stroke-opacity=".7"/>{% for x in [12,25,38,51] %}<circle class="no-node" cx="{{x}}" cy="36" r="2.3" fill="var(--obs-mint)" style="animation-delay:{{loop.index * -0.4}}s"/>{% endfor %}<g class="no-wifi" stroke="var(--obs-mint)" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M29 12Q36 5 43 12M22 5Q36 -8 50 5M15 -2Q36 -22 57 -2"/></g></g>
+  <g class="nrh-extra">{{ room.plant(579,79) }}</g>
+  <g class="nrh-art-label" fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8.5" font-weight="650" letter-spacing="1.25" text-anchor="middle"><text x="158" y="155">WORKSTATION</text><text x="324" y="155">NETWORK CORE</text><text x="548" y="155">GATEWAY</text></g>
+</svg>

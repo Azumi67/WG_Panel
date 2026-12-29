@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh administrator-approved WG Panel DNS category candidates
+After=network-online.target
+[Service]
+User=root
+Group=root
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/wgpanel-content-protection/engine.py refresh-category-sources
+TimeoutStartSec=300

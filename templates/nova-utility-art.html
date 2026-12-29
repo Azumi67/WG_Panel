@@ -1,0 +1,21 @@
+{% import 'nova-login-room-art.html' as loginroom %}
+{% import 'nova-room-elements.html' as room %}
+{% macro api() -%}
+<svg class="nova-login-room-art nova-api-art nova-room-header-art" viewBox="0 0 640 160" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<g class="nlr-new">
+{{ loginroom.room('api') }}
+</g>
+<g class="nlr-previous">
+ {{room.frame()}}{{room.window(35,15)}}{{room.desk(30,31)}}
+ <g fill="var(--nv-raised)" stroke="var(--nv-accent)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+ <rect x="250" y="20" width="228" height="106" rx="8"/><rect x="257" y="27" width="214" height="91" rx="5" fill="var(--nv-card)" stroke="var(--nv-line)"/>
+ <path d="M257 42H471M365 126v10m-21 0h42" fill="none"/><circle cx="268" cy="35" r="2" fill="var(--nv-bad)"/><circle cx="276" cy="35" r="2" fill="var(--nv-warn)"/><circle cx="284" cy="35" r="2" fill="var(--nv-good)"/>
+ <path d="M270 55l7 6-7 6m14 0h20M270 78l7 6-7 6m14 0h20M270 101l7 6-7 6m14 0h20" fill="none" stroke="var(--nv-good)"/>
+ <path d="M316 61h91m-91 23h129m-129 23h68" fill="none" stroke="var(--nv-muted)"/><path class="nv-art-flow" d="M316 61h91m-91 23h129m-129 23h68" pathLength="100" stroke-dasharray="12 88" stroke="var(--nv-accent)" fill="none" stroke-width="3"/>
+ </g>{{room.rack(528,30)}}<path d="M238 139H599" stroke="var(--nrh-wood-line)" stroke-width="5" stroke-linecap="round"/>
+</g>
+</svg>
+{%- endmacro %}
+{% macro update() -%}
+<svg class="nova-update-art" viewBox="0 0 200 76" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g transform="translate(20 4)" fill="none" stroke="var(--nv-accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="4" width="160" height="62" rx="14" fill="var(--nv-field)" stroke="var(--nv-line)" opacity=".65"/><circle class="nru-transfer-halo" cx="80" cy="35" r="25" stroke="var(--nv-good)" stroke-dasharray="3 5" opacity=".45"/><rect x="7" y="12" width="39" height="46" rx="5" fill="var(--nv-field)"/><rect x="114" y="12" width="39" height="46" rx="5" fill="var(--nv-field)"/>{% for y in [22,34,46] %}<path d="M14 {{y}}h24M121 {{y}}h24" stroke="var(--nv-control)"/><circle cx="15" cy="{{y}}" r="2" fill="var(--nv-good)" class="nv-art-pulse"/><circle cx="122" cy="{{y}}" r="2" fill="var(--nv-good)"/>{% endfor %}<path d="M46 35H114" stroke-dasharray="4 5"/><path class="nv-art-flow" d="M46 35H114" pathLength="100" stroke-dasharray="16 84" stroke="var(--nv-good)"/><circle cx="80" cy="35" r="18" fill="var(--nv-card)"/><path d="M80 24v18m-7-7 7 7 7-7M70 46h20" stroke="var(--nv-good)"/></g></svg>
+{%- endmacro %}

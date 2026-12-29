@@ -22,7 +22,8 @@ def bind_services(*,
 ):
 
     def _load_tg_settings():
-        s = _json_load(TELEGRAM_SETTINGS_FILE, {})
+        from panel_core.telegram_token_storage import load_settings
+        s = load_settings(TELEGRAM_SETTINGS_FILE)
         notify = s.get('notify') or {}
 
         defaults = {
@@ -58,6 +59,9 @@ def bind_services(*,
                 for key, default in defaults.items()
             },
             'bot_token': (s.get('bot_token') or '').strip(),
+            'token_override': bool(s.get('token_override', False)),
+            'bot_running': bool(s.get('bot_running', True)),
+            'bot_revision': str(s.get('bot_revision') or ''),
         }
 
     def _tg_system_timezone():
@@ -113,7 +117,7 @@ def bind_services(*,
     def _tg_event_enabled(event_key: str) -> bool:
         settings = _load_tg_settings() or {}
 
-        if not settings.get('enabled'):
+        if not settings.get('enabled') or not settings.get('bot_running', True):
             return False
 
         notify = settings.get('notify') or {}
@@ -397,17 +401,20 @@ def bind_services(*,
 
         def worker():
 
-            with flask_app.app_context():
+            from panel_core.telegram_security import telegram_session, telegram_url
+            with flask_app.app_context(), telegram_session() as client:
 
                 for chat_id in recipients:
 
                     try:
 
-                        response = requests.post(
-                            (
-                                'https://api.telegram.org/'
-                                f'bot{bot_token}/sendMessage'
-                            ),
+                        latest = _load_tg_settings()
+                        if not latest.get('enabled') or not latest.get('bot_running', True) or latest.get('bot_token') != bot_token:
+                            return
+                        if not any(str(a['id'])==str(chat_id) and not a.get('muted') for a in _load_tg_admins()):
+                            continue
+                        response = client.post(
+                            telegram_url(bot_token,'sendMessage'),
                             json={
                                 'chat_id': chat_id,
                                 'text': message_text,
@@ -423,12 +430,10 @@ def bind_services(*,
                                 'Telegram event failed: '
                                 'event=%s '
                                 'chat_id=%s '
-                                'status=%s '
-                                'response=%s',
+                                'status=%s',
                                 event_key,
                                 chat_id,
                                 response.status_code,
-                                response.text[:300],
                             )
 
                     except Exception:
@@ -452,13 +457,16 @@ def bind_services(*,
         ).start()
 
     def _save_tg_settings(partial):
-        cur = _load_tg_settings()
-        if 'bot_token' in partial and partial['bot_token'] is None:
-            partial.pop('bot_token')
-        cur.update({k:v for k,v in partial.items() if k != 'notify'})
-        if 'notify' in partial:
-            cur['notify'].update(partial['notify'])
-        _json_save(TELEGRAM_SETTINGS_FILE, cur)
+        from panel_core.telegram_token_storage import update_settings
+        def merge(cur):
+            cur = {**_load_tg_settings(), **cur}
+            if 'bot_token' in partial and partial['bot_token'] is None:
+                partial.pop('bot_token')
+            cur.update({k:v for k,v in partial.items() if k != 'notify'})
+            if 'notify' in partial:
+                cur['notify'] = {**(_load_tg_settings()['notify']), **partial['notify']}
+            return cur
+        update_settings(TELEGRAM_SETTINGS_FILE, merge)
 
     def _load_tg_admins():
         a = _json_load(
@@ -493,11 +501,8 @@ def bind_services(*,
                 ),
             })
 
-        return [
-            x
-            for x in out
-            if x['id']
-        ]
+        from panel_core.telegram_security import valid_id
+        return [x for x in out if valid_id(x['id'])]
 
     def _save_tg_admins(admins):
         rows = []
@@ -552,7 +557,7 @@ def bind_services(*,
             return False, "A verified encrypted backup is required for Telegram delivery."
         settings = _load_tg_settings()
 
-        if not settings.get("enabled"):
+        if not settings.get("enabled") or not settings.get("bot_running", True):
             return False, "Telegram disabled."
 
         token = (
@@ -637,11 +642,13 @@ def bind_services(*,
             caption = caption[:997] + "..."
 
         try:
-            response = requests.post(
-                (
-                    "https://api.telegram.org/bot"
-                    f"{token}/sendDocument"
-                ),
+            from panel_core.telegram_security import telegram_session, telegram_url
+            latest = _load_tg_settings()
+            if not latest.get('enabled') or not latest.get('bot_running', True) or latest.get('bot_token') != token or not any(str(a['id'])==selected_chat_id and not a.get('muted') for a in _load_tg_admins()):
+                return False, "Telegram delivery authorization changed."
+            with telegram_session() as client:
+                response = client.post(
+                telegram_url(token,'sendDocument'),
                 data={
                     "chat_id": selected_chat_id,
                     "disable_notification": "true",
@@ -676,11 +683,7 @@ def bind_services(*,
                     "Backup document sent to Telegram.",
                 )
 
-            description = str(
-                payload.get("description")
-                or response.text
-                or ""
-            )[:300]
+            description = "Delivery rejected by Telegram."
 
             return (
                 False,

@@ -1,1 +1,3 @@
-{% extends 'dashboard-legacy.html' if request.args.get('design', request.cookies.get('wg-design')) == 'legacy' else 'dashboard-modern.html' %}
+{% set dashboard_layout = request.args.get('design', request.cookies.get('wg-design')) %}
+{% if not request.cookies.get('wg-nova-default-v2') and not request.args.get('design') %}{% set dashboard_layout = 'nova' %}{% endif %}
+{% extends 'dashboard-legacy.html' if dashboard_layout == 'legacy' else 'dashboard-modern.html' %}

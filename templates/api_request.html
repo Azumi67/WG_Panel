@@ -32,16 +32,16 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro developer_example(title,method,path,body,scope,result) %}
+{% macro developer_example(title,method,path,body,scope,result,key_env="WORKSPACE_APP_KEY") %}
 {% set curl %}{% autoescape false %}curl --fail-with-body --request {{method}} "$PANEL{{path}}" \
-  --header "Authorization: Bearer $WORKSPACE_APP_KEY"{% if method=='POST' %} \
+  --header "Authorization: Bearer ${{key_env}}"{% if method=='POST' %} \
   --header "Idempotency-Key: $REQUEST_ID" \
   --header "Content-Type: application/json" \
   --data '{{body}}'{% endif %}{% endautoescape %}{% endset %}
 {% set python %}{% autoescape false %}import os
 import requests
 
-headers = {"Authorization": "Bearer " + os.environ["WORKSPACE_APP_KEY"]}
+headers = {"Authorization": "Bearer " + os.environ[{{key_env|tojson}}]}
 {% if method=='POST' %}headers["Idempotency-Key"] = os.environ["REQUEST_ID"]
 headers["Content-Type"] = "application/json"
 {% endif %}response = requests.request({{method|tojson}}, os.environ["PANEL"].rstrip("/") + {{path|tojson}},
@@ -51,7 +51,7 @@ response.raise_for_status()
 {% if '/config' in path or '/qr' in path %}with open("{{'peer.png' if '/qr' in path else 'peer.conf'}}", "wb") as f:
     f.write(response.content)
 {% else %}print(response.json()){% endif %}{% endautoescape %}{% endset %}
-{% set js %}{% autoescape false %}const headers = {Authorization: `Bearer ${process.env.WORKSPACE_APP_KEY}`};
+{% set js %}{% autoescape false %}const headers = {Authorization: `Bearer ${process.env.{{key_env}}}`};
 {% if method=='POST' %}headers['Idempotency-Key'] = process.env.REQUEST_ID;
 headers['Content-Type'] = 'application/json';
 {% endif %}const response = await fetch(process.env.PANEL.replace(/\/$/, '') + {{path|tojson}}, {
@@ -63,7 +63,7 @@ await writeFile('{{'peer.png' if '/qr' in path else 'peer.conf'}}', Buffer.from(
 {% else %}console.log(await response.json());{% endif %}{% endautoescape %}{% endset %}
 {% set php %}{% autoescape false %}<?php
 $ch = curl_init(rtrim(getenv('PANEL'), '/') . '{{path}}');
-$headers = ['Authorization: Bearer ' . getenv('WORKSPACE_APP_KEY')];
+$headers = ['Authorization: Bearer ' . getenv('{{key_env}}')];
 {% if method=='POST' %}$headers[] = 'Idempotency-Key: ' . getenv('REQUEST_ID');
 $headers[] = 'Content-Type: application/json';
 curl_setopt($ch, CURLOPT_POSTFIELDS, '{{body}}');
@@ -76,7 +76,7 @@ if ($result === false || curl_getinfo($ch, CURLINFO_HTTP_CODE) >= 400) { throw n
 <div class="detail-card command-card api-request-example wg-multilang"><div class="api-example-head"><span class="detail-title">{{title}}</span><button class="copy-btn wg-secondary" type="button" data-copy-visible>Copy example</button></div><p><strong>{{method}}</strong> <code>{{path}}</code></p><p class="api-example-result">Requires: {{scope}}</p><div class="wg-example-langs" aria-label="Code language">{% for lang in ['cURL','Python','Node.js','PHP'] %}<button type="button" class="wg-secondary" data-example-language="{{loop.index0}}" aria-pressed="{{'true' if loop.first else 'false'}}">{{lang}}</button>{% endfor %}</div><pre><code>{{curl|forceescape}}{% if '/config' in path %} --output peer.conf{% elif '/qr' in path %} --output peer.png{% endif %}</code></pre><template data-example-code="0">{{curl|forceescape}}{% if '/config' in path %} --output peer.conf{% elif '/qr' in path %} --output peer.png{% endif %}</template><template data-example-code="1">{{python|forceescape}}</template><template data-example-code="2">{{js|forceescape}}</template><template data-example-code="3">{{php|forceescape}}</template><p class="api-example-result"><strong>Response</strong> {{result}}</p></div>
 {% endmacro %}
 
-{% macro developer_examples(reference=false) %}
+{% macro developer_examples(reference=false,skip_status=false) %}
 <p class="wg-small">Set PANEL to your HTTPS origin and WORKSPACE_APP_KEY on your server. Replace example IDs. For queued writes, generate a new REQUEST_ID per intended change and reuse it for retries. Never retry with a new ID while an operation is uncertain.</p>
 <div class="wg-api-example-list">
 {% set examples=[
@@ -100,7 +100,7 @@ if ($result === false || curl_getinfo($ch, CURLINFO_HTTP_CODE) >= 400) { throw n
 ('Recover operation by request ID','GET','/api/bot-apps/workspace/operations/by-request/example-request-id','','Customer directory','200: operation; 404: no matching operation. Reuse the original request ID.'),
 ('Check operation','GET','/api/bot-apps/workspace/operations/0123456789abcdef0123456789abcdef','','Customer directory','200: operation state; completed includes result, review requires administrator reconciliation.')
 ] %}
-{% for title,method,path,body,scope,result in examples %}{% if reference %}<article class="route-row" data-text="{{title}} {{method}} {{path}} {{scope}}"><button type="button" class="route-main" aria-expanded="false"><span class="method m-{{method|lower}}">{{method}}</span><code class="route-path">{{path}}</code><span class="route-desc">{{title}}</span><span class="auth-pill">Workspace key</span><i class="fas fa-chevron-down chev"></i></button><div class="route-detail">{{developer_example(title,method,path,body,scope,result)}}</div></article>{% else %}<details><summary>{{title}} · {{method}}</summary>{{developer_example(title,method,path,body,scope,result)}}</details>{% endif %}{% endfor %}
+{% for title,method,path,body,scope,result in examples if not (skip_status and path == "/api/bot-apps/workspace/status") %}{% if reference %}<article class="route-row" data-text="{{title}} {{method}} {{path}} {{scope}}"><button type="button" class="route-main" aria-expanded="false"><span class="method m-{{method|lower}}">{{method}}</span><code class="route-path">{{path}}</code><span class="route-desc">{{title}}</span><span class="auth-pill">Workspace key</span><i class="fas fa-chevron-down chev"></i></button><div class="route-detail">{{developer_example(title,method,path,body,scope,result)}}</div></article>{% else %}<details><summary>{{title}} · {{method}}</summary>{{developer_example(title,method,path,body,scope,result)}}</details>{% endif %}{% endfor %}
 {% if not reference %}<details><summary>Send a message through the built-in bot</summary>{{workspace_example('message')}}</details>{% endif %}
 </div>
 {% endmacro %}

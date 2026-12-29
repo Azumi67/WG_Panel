@@ -1,0 +1,78 @@
+{# Decorative, static-data-free rooms drawn from the authentication room's palette and furniture. #}
+{% macro room(kind) -%}
+{% set label = {'subscriptions':'CLIENT ACCESS','nodes':'REMOTE FLEET','amnezia':'AWG LAB','adguard':'DNS PROTECTION','accounts':'PARTNER DESK','plans':'PLAN CATALOG','orders':'PAYMENTS','bot':'SHOP BOT','audit':'AUDIT TRAIL','operations':'OPERATIONS','diagnostics':'SYSTEM WORKSHOP','activity':'EVENT MONITOR','backup':'RECOVERY DESK','settings':'PREFERENCES','api':'API TERMINAL','security':'ACCESS DESK','telegram':'MESSAGE CONSOLE','connection':'BOT CONNECTION','billing':'PLAN ALLOWANCES','logout':'SESSION SECURITY'}.get(kind,'WORKSPACE') %}
+<g class="nlr-scene" stroke-linecap="round" stroke-linejoin="round">
+
+  <rect x="2" y="2" width="636" height="156" rx="9" fill="var(--nl-wall)"/>
+  <path d="M3 115H637V149Q637 157 629 157H11Q3 157 3 149Z" fill="var(--nl-floor)"/>
+  <path d="M3 112H637V118H3Z" fill="var(--nl-trim)"/>
+  <path d="M12 9H628V112H12Z" fill="none" stroke="var(--nl-line)" opacity=".55"/>
+  <g stroke="var(--nl-line)" stroke-width=".8" opacity=".45" fill="none"><path d="M3 132H637M3 146H637M95 118L68 157M202 118L190 157M320 118V157M438 118L450 157M545 118L574 157"/></g>
+  <ellipse cx="205" cy="146" rx="176" ry="10" fill="var(--nl-rug)" opacity=".7"/><ellipse cx="501" cy="146" rx="102" ry="7" fill="#101525" opacity=".15"/>
+
+  <g stroke="var(--nl-line)" stroke-width=".9"><rect x="31" y="25" width="110" height="5" rx="2" fill="var(--nl-wood)"/><path d="M39 30v10l12-10m80 0v10l-12-10" fill="none"/><rect x="37" y="9" width="9" height="16" rx="1.5" fill="#9a8aba"/><rect x="48" y="13" width="10" height="12" rx="1.5" fill="#6f9e9d"/><rect x="60" y="6" width="12" height="19" rx="1.5" fill="#b39479"/><path d="m75 25 4-17 9 2-4 15Z" fill="#687aa5"/><rect x="97" y="6" width="27" height="19" rx="2" fill="var(--nl-trim)"/><rect x="100" y="9" width="21" height="13" rx="1" fill="var(--nl-sky)"/><path d="m101 21 7-8 4 5 3-3 5 6Z" fill="var(--nl-hill)" stroke="none"/></g>
+
+  <g>
+    <rect x="417" y="8" width="169" height="79" rx="5" fill="var(--nl-trim)" stroke="var(--nl-line)" stroke-width="1.4"/>
+    <rect x="423" y="14" width="157" height="67" rx="2" fill="var(--nl-sky)"/>
+    <g class="nlr-day"><circle cx="555" cy="29" r="11" fill="#fff0bf"/><g class="nlr-cloud" fill="#fff3df" opacity=".7"><path d="M430 37q7-8 15-3 8-10 17-1 7-1 13 4Z"/><path d="M510 43q8-8 16-3 7-8 16 3Z"/></g></g>
+    <g class="nlr-night"><circle cx="555" cy="29" r="10" fill="#f9e2bb"/><circle cx="560" cy="25" r="9" fill="var(--nl-sky)"/><g fill="#e9e2fa"><circle cx="435" cy="23" r="1"/><circle cx="463" cy="29" r="1.2"/><circle cx="486" cy="19" r="1"/><circle cx="532" cy="18" r="1"/><circle cx="572" cy="43" r="1"/></g></g>
+    <path d="m423 62 28-25 23 20 26-30 29 31 22-19 29 28v14H423Z" fill="var(--nl-far)"/><path d="m423 70 36-19 24 17 27-21 33 24 18-16 19 13v13H423Z" fill="var(--nl-hill)"/><path d="M423 74h157v7H423Z" fill="var(--nl-horizon)"/>
+    <path d="M501.5 14V81M423 47.5H580" stroke="var(--nl-trim)" stroke-width="4"/><rect x="410" y="85" width="183" height="5" rx="2" fill="var(--nl-wood-light)"/>
+    <path d="M411 7q-13 37-5 77l18-4q-5-36 2-73ZM578 7q8 37 3 73l18 4q8-40-5-77Z" fill="var(--nl-curtain)"/><path d="M414 11q-7 37-4 65m182-65q7 37 3 65" stroke="var(--nl-line)" opacity=".55" fill="none"/>
+  </g>
+
+  <g stroke="var(--nl-line)" stroke-width="1">
+    <path d="M44 111h10v35H44Zm291 0h10v35h-10Z" fill="var(--nl-trim)"/>
+    <rect x="258" y="112" width="69" height="29" rx="2" fill="var(--nl-wood)"/><path d="M260 122h65m-65 9h65"/><path d="M285 117h15m-15 10h15m-15 9h15" stroke="var(--nl-metal)" stroke-width="1.5"/>
+    <rect x="35" y="105" width="320" height="9" rx="3" fill="var(--nl-wood-light)"/>
+    <rect x="427" y="118" width="149" height="26" rx="3" fill="var(--nl-wood)"/><path d="M433 122h65v18h-65Zm70 0h67v18h-67Z" fill="none"/><path d="M491 128v6m19-6v6" stroke="var(--nl-metal)" stroke-width="1.6"/><path d="M434 144v5m135-5v5" stroke="var(--nl-trim)" stroke-width="4"/><rect x="421" y="113" width="161" height="7" rx="2" fill="var(--nl-wood-light)"/>
+  </g>
+  <g fill="var(--nl-chair)" stroke="var(--nl-metal)" stroke-width="1.2"><rect x="159" y="117" width="57" height="18" rx="7"/><rect x="155" y="132" width="65" height="7" rx="3"/><path d="M187 139v9m-15 4 15-4 15 4" fill="none" stroke-width="2"/></g>
+
+  <ellipse class="nlr-lamp-glow" cx="66" cy="74" rx="44" ry="33" fill="#ffd393" opacity=".18"/>
+  <path d="M54 103V65m-10 39h20" stroke="var(--nl-metal)" stroke-width="3"/><path d="M40 67q5-23 21-23 15 0 21 23Z" fill="#d5a46f" stroke="#8d715b" stroke-width="1.2"/><path d="M41 67h40" stroke="#ffe0a6" stroke-width="2"/>
+  <path d="M329 93h13v10q-6 4-13 0Z" fill="#ba91b8"/><path d="M342 95q8-1 7 4t-7 3" fill="none" stroke="#ba91b8" stroke-width="2"/><path class="nlr-steam" d="M333 90q-3-4 0-7t0-6m5 13q-3-4 0-7" stroke="var(--nl-metal)" opacity=".55" fill="none"/>
+
+  <rect x="94" y="33" width="237" height="63" rx="5" fill="#202438" stroke="var(--nl-metal)" stroke-width="1.5"/><rect x="99" y="38" width="227" height="53" rx="3" fill="#17253c"/>
+  <rect x="103" y="41" width="219" height="10" rx="2" fill="#34415e"/><g fill="#b6a2ed"><circle cx="109" cy="46" r="1.4"/><circle cx="114" cy="46" r="1.4"/><circle cx="119" cy="46" r="1.4"/></g><text x="126" y="48" fill="#d4d9f2" font-size="6.6" font-family="system-ui,sans-serif" letter-spacing=".55">{{label}}</text>
+  <g fill="none" stroke="#a9a5ed" stroke-width="1.5">
+  {% if kind=='subscriptions' %}
+    <rect x="108" y="56" width="63" height="29" rx="3"/><circle cx="120" cy="64" r="4"/><path d="M113 79v-2q7-9 14 0v2M134 63h29m-29 7h23m-23 7h17"/><path d="M171 70h25m30 0h23" stroke="#83d5c7" stroke-dasharray="3 3"/><path d="M211 55l15 6v9q0 9-15 15-15-6-15-15v-9Z"/><path d="m205 69 5 5 7-9" stroke="#83d5c7"/><rect x="250" y="55" width="65" height="13" rx="2"/><rect x="250" y="72" width="65" height="13" rx="2"/><circle cx="259" cy="61.5" r="4"/><path d="M259 59v3l2 1M256 81v-4m4 4v-6m4 6v-8M268 62h38m-38 17h38"/><path class="nlr-flow" d="M171 70h25m30 0h23" stroke="#83d5c7" stroke-dasharray="5 10"/>
+  {% elif kind=='nodes' %}
+    {% for x in [111,166,221] %}<rect x="{{x}}" y="55" width="42" height="29" rx="3"/>{% for y in [61,69,77] %}<path d="M{{x+5}} {{y}}h31" stroke="#7389a9"/><circle class="nlr-led" cx="{{x+7}}" cy="{{y}}" r="1.5" fill="#83d5c7" stroke="none"/>{% endfor %}{% endfor %}<path d="M153 69h13m42 0h13m42 0h42" stroke="#83d5c7" stroke-dasharray="3 3" class="nlr-flow"/><circle cx="307" cy="69" r="7" stroke="#83d5c7"/>
+  {% elif kind=='amnezia' %}
+    {% for x in [109,133,157] %}<rect x="{{x}}" y="61" width="17" height="10" rx="2"/>{% endfor %}<path d="M174 66h23m38 0h19" stroke="#83d5c7" class="nlr-flow" stroke-dasharray="4 5"/><path d="M216 53l19 7v9q0 11-19 17-19-6-19-17v-9Z"/><text x="216" y="71" font-family="system-ui" font-size="9" font-weight="700" text-anchor="middle" stroke="none" fill="#d9dcf2">AWG</text><rect x="254" y="58" width="19" height="12" rx="2" stroke="#83d5c7"/><rect x="279" y="58" width="35" height="12" rx="2" stroke="#83d5c7"/><path d="M254 77h7m8 0h14m7 0h5m8 0h9" stroke="#83d5c7"/>
+  {% elif kind in ['adguard','security','logout'] %}
+    <path d="M210 54l19 7v9q0 11-19 17-19-6-19-17v-9Z"/><path d="m202 70 6 6 10-13" stroke="#83d5c7" stroke-width="2"/>{% for y in [59,70,81] %}<path d="M110 {{y}}h62m76 0h66" stroke="#526681"/><circle cx="115" cy="{{y}}" r="2" fill="#83d5c7" stroke="none" class="nlr-led"/>{% endfor %}{% if kind=='logout' %}<path d="M282 59h15v23h-15m-14-12h22m-7-6 7 6-7 6" stroke="#83d5c7"/>{% else %}<path d="M172 70h19m38 0h19" stroke="#83d5c7" class="nlr-flow" stroke-dasharray="4 5"/>{% endif %}
+  {% elif kind in ['activity','audit'] %}
+    {% for y in [58,66,74,82] %}<circle cx="112" cy="{{y}}" r="2" fill="{{ '#e5bd87' if loop.index==2 else '#83d5c7' }}" stroke="none"/><path d="M119 {{y}}h{{[73,61,87,65][loop.index0]}}m8 0h20" stroke="#7389a9"/><path d="M253 {{y}}h53" stroke="#526681"/>{% endfor %}<path class="nlr-flow" d="M109 54H310" stroke="#83d5c7" stroke-dasharray="10 100"/><path d="M237 55v30" stroke="#a9a5ed" opacity=".5"/>
+  {% elif kind in ['diagnostics','operations'] %}
+    <path d="M108 59h111m-111 11h111m-111 11h111" stroke="#465978" stroke-width=".6"/><path d="M108 76h18l8-12 10 17 13-26 14 21h16l10-10 12 10h10" stroke="#83d5c7"/><path class="nlr-flow" d="M108 76h18l8-12 10 17 13-26 14 21h16l10-10 12 10h10" stroke="#e3fff5" stroke-dasharray="6 90"/>{% for y in [58,68,78] %}<rect x="235" y="{{y-3}}" width="7" height="7" rx="1"/><path d="m236 {{y}} 2 2 3-4" stroke="#83d5c7"/><path d="M248 {{y}}h60" stroke="#7389a9"/>{% endfor %}
+  {% elif kind=='backup' %}
+    <ellipse cx="132" cy="59" rx="18" ry="5"/><path d="M114 59v18q18 9 36 0V59m-36 9q18 9 36 0"/><path d="M150 70h44m30 0h41" stroke="#83d5c7" class="nlr-flow" stroke-dasharray="4 5"/><rect x="195" y="56" width="29" height="28" rx="3"/><path d="M200 63h19m-19 6h19m-19 6h12"/><rect x="266" y="66" width="27" height="18" rx="3"/><path d="M272 66v-5a7.5 7.5 0 0 1 15 0v5" stroke="#83d5c7"/>
+  {% elif kind=='settings' %}
+    {% for y,x in [(59,148),(70,193),(81,172)] %}<path d="M110 {{y}}h116" stroke="#7389a9"/><path d="M110 {{y}}H{{x}}" stroke="#83d5c7"/><circle cx="{{x}}" cy="{{y}}" r="4" fill="#17253c"/>{% endfor %}<path d="M278 55l17 6v9q0 9-17 15-17-6-17-15v-9Z"/><path d="m270 70 6 6 10-12" stroke="#83d5c7"/>
+  {% elif kind=='api' %}
+    {% for y in [59,69,79] %}<path d="m110 {{y-3}} 4 3-4 3m7 0h9" stroke="#83d5c7"/><path d="M132 {{y}}h{{[102,157,76][loop.index0]}}" stroke="#a9a5ed"/>{% endfor %}<path class="nlr-led" d="M212 79h7" stroke="#83d5c7"/>
+  {% elif kind in ['telegram','bot','connection'] %}
+    <path d="m111 66 42-11-12 29-9-10-7 7 2-10Zm16 5 26-16-21 19" stroke="#83d5c7"/><rect x="174" y="55" width="80" height="12" rx="4"/><rect x="213" y="72" width="100" height="12" rx="4" stroke="#83d5c7"/><path d="M181 61h62m-23 17h84" stroke="#7389a9"/><circle class="nlr-led" cx="263" cy="61" r="2" fill="#83d5c7"/>
+  {% elif kind in ['plans','billing'] %}
+    {% for x in [111,181,251] %}<rect x="{{x}}" y="55" width="59" height="29" rx="3"/><path d="M{{x+7}} 62h45m-45 7h31m-31 8h38" stroke="#7389a9"/><path d="M{{x+7}} 77h19" stroke="#83d5c7"/>{% endfor %}
+  {% elif kind=='orders' %}
+    {% for x in [117,184,251] %}<path d="M{{x}} 55h48v30l-6-4-6 4-6-4-6 4-6-4-6 4-6-4-6 4Z"/><path d="M{{x+7}} 62h34m-34 7h24m-24 7h30" stroke="#7389a9"/>{% endfor %}<path d="m292 76 4 4 7-9" stroke="#83d5c7"/>
+  {% else %}
+    {% for y in [59,69,79] %}<circle cx="115" cy="{{y}}" r="3"/><path d="M122 {{y}}h68m8 0h24" stroke="#7389a9"/><circle class="nlr-led" cx="231" cy="{{y}}" r="2" fill="#83d5c7" stroke="none"/>{% endfor %}<rect x="248" y="55" width="63" height="29" rx="4"/><path d="m255 65 24-8 24 8-24 8Zm0 7 24 8 24-8" stroke="#83d5c7"/>
+  {% endif %}
+  </g>
+  <circle cx="212" cy="94" r="1.2" fill="#a2e3d2"/><path d="M208 96h8v5h-8Z" fill="var(--nl-metal)"/><rect x="197" y="101" width="30" height="3" rx="1.5" fill="var(--nl-metal)"/><path d="M130 101h48l5 3h-58Z" fill="var(--nl-device)"/><rect x="234" y="101" width="12" height="4" rx="2" fill="var(--nl-device)"/>
+
+  {% if kind in ['nodes','amnezia','diagnostics','operations','api','activity'] %}
+  <g stroke="var(--nl-metal)" stroke-width="1"><rect x="449" y="92" width="83" height="19" rx="3" fill="var(--nl-device)"/>{% for y in [97,105] %}<path d="M456 {{y}}h69" stroke="#a5a3ba" opacity=".6"/><circle cx="457" cy="{{y}}" r="1.7" fill="#8be3c3" stroke="none" class="nlr-led"/>{% endfor %}</g>
+  {% elif kind=='backup' %}<g stroke="var(--nl-line)" stroke-width="1"><rect x="443" y="94" width="43" height="18" rx="2" fill="#b49eb8"/><rect x="440" y="92" width="49" height="5" rx="1" fill="var(--nl-wood-light)"/><path d="M458 103h12" stroke="var(--nl-metal)"/><rect x="493" y="97" width="37" height="15" rx="3" fill="var(--nl-device)"/><circle class="nlr-led" cx="520" cy="104" r="2" fill="#8be3c3" stroke="none"/></g>
+  {% elif kind in ['accounts','plans','orders','billing','subscriptions'] %}<g stroke="var(--nl-line)" stroke-width="1"><rect x="446" y="94" width="40" height="18" rx="2" fill="#b49eb8"/><path d="M450 99h30m-30 5h22"/><rect x="491" y="92" width="38" height="20" rx="3" fill="var(--nl-device)"/><rect x="496" y="96" width="28" height="9" rx="2" fill="#83b8b0"/><path d="M501 109h18" stroke="#c2bed1"/></g>
+  {% else %}<g stroke="var(--nl-metal)" stroke-width="2"><path d="M453 103V91m67 12V91"/><rect x="445" y="101" width="83" height="11" rx="3" fill="var(--nl-device)"/>{% for x in [452,459,466,473] %}<circle cx="{{x}}" cy="106.5" r="1.5" fill="#8be3c3" stroke="none" class="nlr-led"/>{% endfor %}</g>{% endif %}
+  <g fill="#6e9a84" stroke="var(--nl-line)" stroke-width=".7"><path d="M552 102q-17-10-14-20 13 3 15 15 2-23 11-25 4 17-8 28 13-12 22-8-3 10-21 11Z"/><path d="M544 102h20l-3 11h-14Z" fill="#b18a76"/></g>
+  <rect x="2" y="2" width="636" height="156" rx="9" fill="none" stroke="var(--nl-line)" stroke-opacity=".52"/>
+</g>
+{%- endmacro %}

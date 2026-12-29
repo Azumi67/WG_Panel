@@ -1,0 +1,6 @@
+<svg class="ag8-art" viewBox="0 0 80 58" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+{% if art in ('policies',) %}<path d="M10 19 40 5 70 19 40 33Z M10 30 40 44 70 30 M10 41 40 55 70 41"/><path class="ag8-trace" d="M10 19 40 5 70 19 40 33Z"/>
+{% elif art in ('interfaces',) %}<path d="M40 16V31H15V43M40 31H65V43"/><path class="ag8-trace" d="M40 16V31H15V43M40 31H65V43"/><rect x="30" y="4" width="20" height="12" rx="3"/><rect x="4" y="43" width="22" height="11" rx="3"/><rect x="54" y="43" width="22" height="11" rx="3"/>
+{% elif art in ('unknown','unfiltered') %}<ellipse class="ag8-orbit" cx="40" cy="29" rx="34" ry="25"/><path d="M40 9 57 17V29Q57 44 40 52Q23 44 23 29V17Z"/>{% if art=='unknown' %}<path class="ag8-light" d="M34 22Q34 16 41 17Q48 18 44 24L40 28V33M40 38V40"/>{% else %}<path class="ag8-light" d="M40 20V32M40 37V40"/>{% endif %}
+{% else %}<ellipse class="ag8-orbit" cx="40" cy="29" rx="34" ry="25"/><path d="M40 9 57 17V29Q57 44 40 52Q23 44 23 29V17Z"/><path class="ag8-light" d="M30 29 37 36 50 22"/>{% endif %}
+</svg>

@@ -4,16 +4,41 @@ After=network-online.target wg-panel.service
 Wants=network-online.target
 
 [Service]
-Type=simple
 User=root
+Group=root
+DynamicUser=no
+UMask=0077
+NoNewPrivileges=yes
+Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+UnsetEnvironment=PYTHONPATH PYTHONHOME PYTHONUSERBASE LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT GCONV_PATH
+LimitCORE=0
+CPUAccounting=yes
+MemoryAccounting=yes
+TasksAccounting=yes
+IOAccounting=yes
+ExecStartPre=/usr/bin/python3 -I -S /usr/local/bin/WG_Panel/scripts/root_service_policy.py check-venv /usr/local/bin/WG_Panel/venv
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadOnlyPaths=/usr/local/bin/WG_Panel
+ReadWritePaths=-/usr/local/bin/WG_Panel/instance
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+InaccessiblePaths=-/run/systemd/private -/run/dbus/system_bus_socket -/run/docker.sock -/run/podman/podman.sock
+Type=simple
 WorkingDirectory=/usr/local/bin/WG_Panel
 EnvironmentFile=/usr/local/bin/WG_Panel/.env
 ExecStart=/usr/local/bin/WG_Panel/venv/bin/python /usr/local/bin/WG_Panel/telegram_bot.py
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=60
-UMask=0077
-NoNewPrivileges=yes
 LimitNOFILE=65535
 
 [Install]

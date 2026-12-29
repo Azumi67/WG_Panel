@@ -2,24 +2,31 @@
 endblock %} {% block head_extras %}<link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/dashboard-modern.css') }}"
-/>{% endblock %} {% block content %}
+/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-dashboard-globe.css') }}" />
+{% endblock %} {% block content %}
+{% import 'nova_section_art.html' as art %}
 <div
   class="nx-dashboard"
   id="nx-dashboard"
   data-admin="{{ '1' if current_user.is_admin|default(false) or current_user.is_superuser|default(false) else '0' }}"
   data-nodes="{{ '1' if HAS_NODES else '0' }}"
 >
-  <header class="nx-page-head">
-    <div>
-      <span class="ws-eyebrow">WORKSPACE / LIVE OVERVIEW</span>
+  <button type="button" class="nova-mobile-search" data-nx-search aria-haspopup="dialog"><i class="fas fa-magnifying-glass"></i><span>Search panel…</span><i class="fas fa-arrow-right"></i></button>
+  <header id="nova-unified-header" class="nova-pan-header nx-page-head nova-globe-hero nova-unified-header">{% with pan_kind='dashboard' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    {{ art.dashboard() }}
+    {% include 'nova-observatory-art.html' %}
+    <div class="nova-globe-copy nuh-copy">
+      <span class="ws-eyebrow"><span class="nova-old-caption">WORKSPACE / LIVE OVERVIEW</span><span class="nova-ops-only nova-inline">NOVA / NETWORK OBSERVATORY</span></span>
       <h1>Network overview</h1>
-      <p>A clear view of your network and connected clients.</p>
+      <p>Monitor server traffic, client access and network health.</p>
+      <div class="nd-live-rates" aria-label="Current server bandwidth"><span><i aria-hidden="true" style="font-style:normal">↓</i><span id="nova-hero-rx" aria-label="Incoming bandwidth">—</span></span><span><i aria-hidden="true" style="font-style:normal">↑</i><span id="nova-hero-tx" aria-label="Outgoing bandwidth">—</span></span></div>
     </div>
-    <div class="nx-page-actions">
+    <div class="nx-page-actions nuh-actions">
       <a class="nx-button primary" href="{{ url_for('users') }}?create=1"
         ><i class="fas fa-plus"></i>Create peer</a
-      ><button class="nx-button" type="button" id="nx-refresh">
-        <i class="fas fa-rotate"></i>Refresh
+      ><button class="nx-button" type="button" id="nx-refresh" aria-label="Refresh dashboard" title="Refresh dashboard">
+        <i class="fas fa-rotate" aria-hidden="true"></i><span class="nco-refresh-label">Refresh</span>
       </button>
     </div>
   </header>
@@ -32,32 +39,24 @@ endblock %} {% block head_extras %}<link
       class="nx-node-summary"
       ><i class="fas fa-server"></i
       ><span id="nx-node-count">Checking nodes…</span></a
-    ><a class="nx-health-link" href="{{ url_for('operations.page') }}"
+    ><span class="nova-health-inventory"><i class="fas fa-users"></i><span id="nova-inventory">Peer inventory pending</span></span><a class="nx-health-link" href="{{ url_for('operations.page') }}"
       >View health <i class="fas fa-arrow-right"></i
     ></a>
   </div>
   <nav class="ws-shortcuts" aria-label="Workspace tools">
-    <a href="/users"
-      ><i class="fas fa-users"></i> Peer workspace
-      <i class="fas fa-arrow-right"></i></a
-    ><a href="/nodes"
-      ><i class="fas fa-server"></i> Infrastructure
-      <i class="fas fa-arrow-right"></i></a
-    ><a href="/settings?tab=telegram"
-      ><i class="fa-brands fa-telegram"></i> Telegram hub
-      <i class="fas fa-arrow-right"></i></a
-    ><button type="button" data-open-updates>
-      <i class="fas fa-cloud-arrow-down"></i> Update center
-      <i class="fas fa-arrow-right"></i>
-    </button>
+    <a href="{{ url_for('users') }}"><i class="fas fa-users"></i><span>Peer workspace<small class="nova-only-content">Create and manage peers</small></span><i class="fas fa-chevron-right"></i></a>
+    <a href="{{ url_for('nodes') }}"><i class="fas fa-server"></i><span>Infrastructure<small class="nova-only-content">Nodes, runtimes and health</small></span><i class="fas fa-chevron-right"></i></a>
+    <a href="{{ url_for('settings_page') }}?tab=telegram"><i class="fa-brands fa-telegram"></i><span>Telegram hub<small class="nova-only-content">Bots and notifications</small></span><i class="fas fa-chevron-right"></i></a>
+    <button type="button" data-open-updates><i class="fas fa-cloud-arrow-down"></i><span>Update center<small class="nova-only-content">Signed releases and snapshots</small></span><i class="fas fa-chevron-right"></i></button>
   </nav>
   <div class="nx-metrics">
     <article class="nx-metric">
-      <span class="nx-metric-icon"><i class="fas fa-users"></i></span>
+      <span class="nx-metric-icon"><i class="fas fa-users"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 19v-2a6 6 0 0 1 12 0v2M3 8a2.5 2.5 0 0 0 0 5m18-5a2.5 2.5 0 0 1 0 5M1 19v-2a4 4 0 0 1 3-4m19 6v-2a4 4 0 0 0-3-4"/></svg></span>
       <div>
         <span>Connected peers</span><strong id="nx-connected">—</strong
         ><small id="nx-peer-caption">Waiting for peer data</small>
       </div>
+      <svg class="no-metric-art no-peer" viewBox="0 0 64 40" aria-hidden="true"><path d="M9 10V26H34M24 10V26M39 10V26H34M54 10V26H34" stroke="currentColor" stroke-dasharray="2 3" fill="none"/><g fill="var(--obs-raised)" stroke="currentColor"><circle cx="9" cy="8" r="5"/><circle cx="24" cy="8" r="5"/><circle cx="39" cy="8" r="5"/><circle cx="54" cy="8" r="5"/></g><g class="no-peer-lights" fill="var(--obs-mint)"><circle cx="9" cy="8" r="3"/><circle cx="24" cy="8" r="3"/><circle cx="39" cy="8" r="3"/><circle cx="54" cy="8" r="3"/></g><rect x="25" y="25" width="15" height="11" rx="3" fill="none" stroke="currentColor"/></svg>
       <canvas
         id="nx-peer-spark"
         aria-label="Connected peers during this session"
@@ -65,11 +64,12 @@ endblock %} {% block head_extras %}<link
       ></canvas>
     </article>
     <article class="nx-metric">
-      <span class="nx-metric-icon"><i class="far fa-credit-card"></i></span>
+      <span class="nx-metric-icon"><i class="far fa-credit-card"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 5h5m3 0 2 2 3-4"/></svg></span>
       <div>
         <span>Active subscriptions</span><strong id="nx-subscriptions">—</strong
         ><small id="nx-sub-caption">Waiting for policies</small>
       </div>
+      <svg class="no-metric-art no-sub" viewBox="0 0 64 40" aria-hidden="true"><rect x="19" y="3" width="39" height="24" rx="4" fill="none" stroke="currentColor" opacity=".5"/><rect x="7" y="10" width="39" height="24" rx="4" fill="var(--obs-raised)" stroke="currentColor"/><path d="M8 17H45M12 27H22" stroke="currentColor"/><circle class="no-access-light" cx="44" cy="28" r="8" fill="var(--obs-surface)" stroke="var(--obs-mint)"/><path class="no-access-light" d="m40 28 3 3 5-6" stroke="var(--obs-mint)" fill="none"/></svg>
       <canvas
         id="nx-sub-spark"
         aria-label="Active subscriptions during this session"
@@ -78,12 +78,12 @@ endblock %} {% block head_extras %}<link
     </article>
     <article class="nx-metric">
       <span class="nx-metric-icon"
-        ><i class="fas fa-arrow-right-arrow-left"></i
-      ></span>
+        ><i class="fas fa-arrow-right-arrow-left"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5-5-5 5 5 5"/></svg></span>
       <div>
         <span>Total transfer</span><strong id="nx-transfer">—</strong
         ><small>Server totals since boot</small>
       </div>
+      <svg class="no-metric-art no-transfer" viewBox="0 0 64 40" aria-hidden="true"><path d="M5 12H57M57 12l-6-6m6 6-6 6M57 29H5m0 0 6-6m-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="no-packets" d="M5 12H57M57 29H5" fill="none" stroke="var(--obs-mint)" stroke-width="3" stroke-dasharray="6 60" stroke-linecap="round"/></svg>
       <canvas
         id="nx-transfer-spark"
         aria-label="Server traffic during this session"
@@ -91,11 +91,12 @@ endblock %} {% block head_extras %}<link
       ></canvas>
     </article>
     <article class="nx-metric">
-      <span class="nx-metric-icon"><i class="far fa-clock"></i></span>
+      <span class="nx-metric-icon"><i class="far fa-clock"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2M3 12h2m14 0h2"/></svg></span>
       <div>
         <span>Metrics response</span><strong id="nx-response">—</strong
         ><small>Browser → metrics API · not VPN ping</small>
       </div>
+      <svg class="no-metric-art no-response" viewBox="0 0 64 40" aria-hidden="true"><path d="M3 20H61" stroke="currentColor" stroke-dasharray="2 3" opacity=".5"/><path d="M3 20H14l6-8 7 19 8-25 8 14h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle class="no-response-light" cx="61" cy="20" r="3" fill="var(--obs-mint)"/></svg>
       <canvas
         id="nx-response-spark"
         aria-label="API response times during this session"
@@ -107,8 +108,8 @@ endblock %} {% block head_extras %}<link
     <section class="nx-surface nx-traffic">
       <header class="nx-card-head">
         <div>
-          <h2>Traffic overview</h2>
-          <p>Incoming and outgoing server bandwidth</p>
+          <h2><i class="fas fa-chart-simple nova-heading-icon" aria-hidden="true"></i><span class="nova-ops-only nova-inline">Network traffic</span><span class="nova-old-caption">Traffic overview</span></h2>
+          <p><span class="nova-old-caption">Incoming and outgoing server bandwidth</span><span class="nova-ops-only nova-inline">Incoming and outgoing bandwidth · local server</span></p>
         </div>
         <div class="nx-traffic-controls">
           <div class="nx-rates">
@@ -140,21 +141,23 @@ endblock %} {% block head_extras %}<link
           Collecting live traffic samples…
         </p>
       </div>
+      <div class="nova-traffic-summary nova-ops-only" aria-label="Current traffic rates"><div><i class="fas fa-arrow-down"></i><span>Download</span><strong id="nova-chart-rx">—</strong></div><div><i class="fas fa-arrow-up"></i><span>Upload</span><strong id="nova-chart-tx">—</strong></div><div><i class="fas fa-right-left"></i><span>Combined</span><strong id="nova-chart-total">—</strong></div></div>
       <footer class="nx-chart-foot">
         <span
-          ><i class="nx-legend-dot violet"></i>Download
-          <i class="nx-legend-dot mint"></i>Upload</span
+          ><i class="nx-legend-dot violet no-download"></i>Download
+          <i class="nx-legend-dot mint no-upload"></i>Upload</span
         ><small id="nx-chart-note"
           >Live samples · collected while this page is open</small
         >
       </footer>
     </section>
     <aside class="nx-status-column">
+      <header class="nova-insight-heading nova-ops-only"><i class="fas fa-wave-square" aria-hidden="true"></i><div><h2>Network insights</h2><p>Live system and service status</p></div></header>
       <section class="nx-surface nx-panel-center">
         <header class="nx-card-head">
           <div>
-            <h2>Panel Center</h2>
-            <p>Overall system health</p>
+            <h2><i class="fas fa-layer-group nova-heading-icon" aria-hidden="true"></i><span class="nova-old-caption">Panel Center</span><span class="nova-ops-only nova-inline">Network health</span></h2>
+            <p><span class="nova-old-caption">Core services and diagnostics</span><span class="nova-ops-only nova-inline">Configuration and service checks · not a VPN uptime test</span></p>
           </div>
           <a
             href="{{ url_for('operations.page') }}"
@@ -163,7 +166,7 @@ endblock %} {% block head_extras %}<link
             ><i class="fas fa-arrow-up-right-from-square"></i
           ></a>
         </header>
-        <div class="nx-health-ring" id="nx-health-ring">
+        <div class="nova-health-body"><div class="nova-ring-group"><div class="nx-health-ring" id="nx-health-ring">
           <div>
             <strong id="nx-health-percent">—</strong
             ><span id="nx-health-label">Checking</span>
@@ -171,7 +174,7 @@ endblock %} {% block head_extras %}<link
         </div>
         <p class="nx-ring-note" id="nx-health-detail">
           Healthy checks / all checks
-        </p>
+        </p><div class="n9-health-counts nova-ops-only" id="n9-health-counts" aria-label="Check results"></div></div><div class="nova-health-checks nova-ops-only" id="nova-health-checks" aria-live="polite"><p>Checking panel health…</p></div></div>
         <div class="nx-resources">
           {% for key,label,icon in
           [('cpu','CPU','fa-microchip'),('mem','Memory','fa-memory'),('disk','Disk','fa-hard-drive')]
@@ -210,18 +213,31 @@ endblock %} {% block head_extras %}<link
           <dd id="nx-platform">—</dd>
         </dl>
       </section>
+      <section class="nova-resource-panel nova-ops-only"><header><span class="nru-resource-symbol"><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg></span><div><h2>Server resources</h2><small class="nru-subtitle">System performance</small></div><small class="nru-local">Local server</small></header>
+        <div class="no-gauges" aria-label="Live server utilization">
+          {% for key,label,icon in [('cpu','CPU','fa-microchip'),('mem','Memory','fa-memory'),('disk','Disk','fa-hard-drive')] %}
+          <article class="no-gauge" data-resource="{{ key }}" data-level="unknown"><div class="no-gauge-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="no-gauge-track" cx="50" cy="50" r="40"/><circle class="no-gauge-value" id="nova-{{key}}-ring" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 50 50)"/></svg><strong id="nova-{{ key }}">—</strong></div><div class="n9-gauge-label"><span class="nru-gauge-icon">{% if key == "cpu" %}<svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg>{% elif key == "mem" %}<svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="11" rx="2"/><path d="M5 17v3m4-3v3m6-3v3m4-3v3M6 9h3v5H6zm9 0h3v5h-3zM12 9v5"/></svg>{% else %}<svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="12" cy="11" r="5"/><circle cx="12" cy="11" r="1"/><path d="m18 17-6-6M6 18h3"/></svg>{% endif %}</span><b>{{label}}</b></div><small id="nova-{{key}}-detail">Awaiting sample</small><span class="nova-delta" id="nova-{{key}}-delta" hidden></span></article>
+          {% endfor %}
+        </div>
+        <div class="no-network"><div class="nru-network-head"><span class="nru-resource-symbol"><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v17m-5-5 5 5 5-5M16 21V4m-5 5 5-5 5 5"/></svg></span><b>Network activity</b><strong id="nova-rate">—</strong></div>
+          <div class="nru-directions"><div class="nru-rx"><span>↓ Download</span><b id="nova-resource-rx">—</b></div><div class="nru-tx"><span>↑ Upload</span><b id="nova-resource-tx">—</b></div></div>
+          <small id="nova-rate-detail">Awaiting sample</small>
+          <div class="nru-chart" role="img" aria-label="Download and upload bandwidth over the last 60 seconds"><span id="nova-resource-scale">—</span><svg id="nova-resource-chart" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="nru-rx-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".20"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path class="nru-grid" d="M0 2H300M0 27H300M0 52H300M0 78H300"/><path class="nru-area" fill="url(#nru-rx-fill)"/><path class="nru-rx-line"/><path class="nru-tx-line"/></svg><div class="nru-time"><span>60s ago</span><span>30s</span><span>Now</span></div></div>
+          <span class="nova-delta nru-rate-change" id="nova-rate-delta" hidden></span></div>
+      </section>
       <section class="nx-surface nx-telegram">
         <div class="nx-integration-head">
           <span class="nx-telegram-icon"
             ><i class="fa-brands fa-telegram"></i
           ></span>
           <div>
-            <h2>Telegram</h2>
+            <h2><span class="nova-old-caption">Telegram</span><span class="nova-ops-only nova-inline">Telegram bots</span></h2>
             <span class="nx-status-pill" id="nx-tg-state">Checking</span>
           </div>
         </div>
         <p id="nx-tg-note">Checking bot status…</p>
-        <div class="nx-link-row">
+        <div class="n9-bot-grid nova-ops-only"><div class="n9-bot-row"><i class="fas fa-robot" aria-hidden="true"></i><div><b>Admin bot</b><small id="n9-admin-heartbeat">Checking heartbeat…</small></div><span class="nx-status-pill" id="n9-admin-state">Checking</span></div>{% if current_user.is_admin|default(false) or current_user.is_superuser|default(false) %}<div class="n9-bot-row"><i class="fas fa-store" aria-hidden="true"></i><div><b>Plan shop bot</b><small id="n9-shop-detail">Checking heartbeat…</small></div><span class="nx-status-pill" id="n9-shop-state">Checking</span></div><div class="n9-bot-row"><i class="fas fa-users-gear" aria-hidden="true"></i><div><b>Reseller bot workers</b><small id="n9-worker-detail">Checking worker group…</small></div><span class="nx-status-pill" id="n9-worker-state">Checking</span></div>{% endif %}</div>
+        <div class="nx-link-row nx-bot-actions" role="group" aria-label="Telegram management"><a class="nova-ops-only" href="{{ url_for('settings_page') }}?tab=telegram">Bot settings <i class="fas fa-arrow-right"></i></a>
           <a href="{{ url_for('logs_page') }}?source=tg_app"
             >Bot logs <i class="fas fa-arrow-right"></i></a
           ><a href="{{ url_for('logs_page') }}?source=tg_admin"
@@ -242,11 +258,12 @@ endblock %} {% block head_extras %}<link
         ></a>
       </section>
     </aside>
+
     <section class="nx-surface nx-connections">
       <header class="nx-card-head">
         <div>
-          <h2>Recent connections</h2>
-          <p>Peers ordered by latest WG / AWG handshake</p>
+          <h2><i class="fas fa-network-wired nova-heading-icon" aria-hidden="true"></i><span class="nova-old-caption">Recent connections</span><span class="nova-ops-only nova-inline">Peer activity</span></h2>
+          <p><span class="nova-old-caption">Peers ordered by latest WG / AWG handshake</span><span class="nova-ops-only nova-inline">Latest WG / AWG handshakes, including unconnected peers</span></p>
         </div>
         <a href="{{ url_for('users') }}"
           >View all <i class="fas fa-arrow-right"></i

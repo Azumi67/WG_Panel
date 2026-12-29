@@ -1,0 +1,70 @@
+{% import 'nova-room-elements.html' as room %}
+{% import 'nova-login-room-art.html' as loginroom %}
+<svg class="nova-login-room-art nova-room-header-art nova-backup-room" viewBox="0 0 640 160" width="640" height="160" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<g class="nlr-new">
+{{ loginroom.room('backup') }}
+</g>
+<g class="nlr-previous">
+  {{ room.cozy_shell() }}
+  {{ room.tree(24,53) }}
+  {{ room.window(92,16) }}
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35">
+    <g stroke="var(--nrh-wood-line)" fill="var(--nrh-wood)">
+      <rect x="88" y="132" width="472" height="7" rx="2"/>
+      <path d="M100 139v10m448-10v10"/>
+    </g>
+    <g stroke="var(--nrh-violet)" fill="var(--nrh-raised)">
+      <rect x="196" y="27" width="212" height="94" rx="7"/>
+      <rect x="204" y="35" width="196" height="78" rx="4" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/>
+      <path d="M302 121v12m-18 0h36" fill="none"/>
+      <rect x="430" y="42" width="76" height="76" rx="7"/>
+      <rect x="438" y="50" width="60" height="60" rx="5" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/>
+      <path d="M468 118v12m-14 0h28" fill="none"/>
+    </g>
+    <g fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8" letter-spacing="1">
+      <text x="219" y="48">SNAPSHOT PIPELINE</text><text x="443" y="61">RESTORE</text>
+    </g>
+    <g fill="var(--nrh-raised)" stroke="var(--nrh-violet)">
+      <ellipse cx="240" cy="66" rx="15" ry="5"/><path d="M225 66v25q15 10 30 0V66M225 76q15 10 30 0M225 84q15 10 30 0" fill="none"/>
+      <path d="M288 59h19l10 10v29h-29zM307 59v10h10"/><path d="M294 77h16m-16 7h16m-16 7h12" fill="none" stroke="var(--nrh-line)"/>
+      <rect x="350" y="76" width="29" height="22" rx="4"/><path d="M356 76v-8a8 8 0 0 1 16 0v8M364 84v6" fill="none"/>
+    </g>
+    <path d="M257 79h29m33 0h29" stroke="var(--nrh-mint)" stroke-dasharray="3 4" fill="none"/>
+    <path class="nrh-monitor-signal" d="M257 79h29m33 0h29" pathLength="100" stroke="var(--nrh-mint)" stroke-width="2.4" stroke-dasharray="16 84" fill="none"/>
+    <g fill="var(--nrh-label)" font-size="6.7" font-family="system-ui,sans-serif" text-anchor="middle"><text x="240" y="108">DATA</text><text x="303" y="108">ARCHIVE</text><text x="365" y="108">PROTECT</text></g>
+    <ellipse cx="115" cy="96" rx="32" ry="26" fill="var(--nrh-warm)" opacity=".07"/>
+    <g stroke="var(--nrh-warm)" fill="none"><path d="M103 132V93Q103 78 118 78h10M94 132h19"/><path d="M116 82q12-23 25 0z" fill="var(--nrh-wood)"/><path d="M116 82h25" stroke-width="2"/></g>
+    <g stroke="var(--nrh-mint)" fill="none">
+      <path d="M454 73l10 10 18-21" stroke-width="2.2"/>
+      <circle class="nrh-led" cx="468" cy="80" r="18" stroke-dasharray="14 100" style="--nrh-delay:-1.2s"/>
+    </g>
+    <g stroke="var(--nrh-violet)" fill="var(--nrh-raised)">
+      <rect x="514" y="56" width="47" height="57" rx="6"/>
+      <path d="M521 70h27m-27 10h27m-27 10h21"/>
+      <path d="M538 113v12m-12 0h24" fill="none"/>
+    </g>
+    <g stroke="var(--nrh-line)" fill="var(--nrh-trim)">
+      <path d="M189 123h94l10 5H178z"/>
+      <rect x="335" y="123" width="18" height="6" rx="3"/>
+    </g>
+    <g stroke="var(--nrh-line)" fill="var(--nrh-raised)">
+      <rect x="147" y="105" width="28" height="18" rx="4"/>
+      <rect x="151" y="81" width="36" height="24" rx="4"/>
+      <rect x="163" y="63" width="24" height="18" rx="4"/>
+    </g>
+    <path d="M151 93h8m10 0h10M166 114h10" stroke="var(--nrh-mint)"/>
+    <g stroke="var(--nrh-wood-line)" fill="var(--nrh-raised)">
+      <rect x="127" y="119" width="12" height="13" rx="2"/>
+      <path d="M139 121q10-1 6 6h-6" fill="none"/>
+    </g>
+    <path class="nrh-steam" d="M130 115q-3-4 0-8m5 8q-3-4 0-8" stroke="var(--nrh-violet)" fill="none" opacity=".35"/>
+  </g>
+  {{ room.rack(568,32,'mint') }}
+  <g class="nrh-art-label" fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8" letter-spacing="1" text-anchor="middle">
+    <text x="162" y="155">SNAPSHOT CART</text>
+    <text x="302" y="155">ARCHIVE DESK</text>
+    <text x="468" y="155">RESTORE CHECK</text>
+    <text x="591" y="155">STORAGE RACK</text>
+  </g>
+</g>
+</svg>

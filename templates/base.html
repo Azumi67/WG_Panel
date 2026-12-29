@@ -1,15 +1,24 @@
+{% import "nova-utility-art.html" as nova_art %}
 {% set tenant = reseller_mode|default(false) %}
+{% set team_mode = team_mode|default(false) %}
 {% set admin_application = (request.endpoint == 'reseller.admin_app_key' and (request.view_args or {}).get('role') == 'admin') or request.endpoint == 'reseller.admin_workspace_app_key' %}
-{% set preferred_design = 'legacy' if request.args.get('design', request.cookies.get('wg-design')) == 'legacy' else 'modern' %}
+{% set requested_layout = request.args.get('design', request.cookies.get('wg-design')) %}
+{% set preferred_layout = requested_layout if requested_layout in ('legacy','modern','nova') else 'nova' %}
+{% if not request.cookies.get('wg-nova-default-v2') and not request.args.get('design') %}{% set preferred_layout = 'nova' %}{% endif %}
+{% if tenant and preferred_layout == 'legacy' %}{% set preferred_layout = 'nova' %}{% endif %}
+{% set preferred_design = 'legacy' if preferred_layout == 'legacy' else 'modern' %}
 <!doctype html>
 <html
   lang="en"
   {% if tenant %}data-design="{{ preferred_design }}" data-reseller-workspace="true"{% endif %}
-  data-render-design="{{ preferred_design }}"
+  {% if team_mode %}data-team-workspace="true" data-team-grants="{{team_grants|join(' ')}}"{% endif %}
+  data-render-design="{{ preferred_design }}" data-layout="{{ preferred_layout }}"
 >
   <head>
+{% include 'nova-room-bootstrap.html' %}
     <meta charset="utf-8" />
     <script src="{{ url_for('static', filename='js/panel-read-requests.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/inventory-sync.js') }}"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
     <script src="{{ url_for('static', filename='js/workspace-ui.js') }}"></script>
     {% include 'reseller/head.html' %}
@@ -21,13 +30,13 @@
     <link
       rel="icon"
       id="wg-favicon"
-      href="{{ url_for('static', filename='img/' + ('workspace-mark.svg' if preferred_design == 'modern' else 'wireguard-badge.svg')) }}"
+      href="{{ url_for('static', filename='img/' + ('nova-panel-mark.svg' if preferred_layout == 'nova' else ('workspace-mark.svg' if preferred_design == 'modern' else 'wireguard-badge.svg'))) }}"
       type="image/svg+xml"
     />
     <link
       rel="mask-icon"
       id="wg-mask-icon"
-      href="{{ url_for('static', filename='img/' + ('workspace-mark.svg' if preferred_design == 'modern' else 'wireguard-badge.svg')) }}"
+      href="{{ url_for('static', filename='img/' + ('nova-panel-mark.svg' if preferred_layout == 'nova' else ('workspace-mark.svg' if preferred_design == 'modern' else 'wireguard-badge.svg'))) }}"
       color="{{ '#7258ee' if preferred_design == 'modern' else '#6ee7b7' }}"
     />
     <meta name="theme-color" content="#0b1020" />
@@ -64,23 +73,30 @@
 
         var root = document.documentElement;
         try {
-          root.dataset.design =
-            (new URLSearchParams(location.search).get("design") ||
+          var explicitLayout = new URLSearchParams(location.search).get("design");
+          var migrated = /(?:^|; )wg-nova-default-v2=1(?:;|$)/.test(document.cookie);
+          var requested =
+            (explicitLayout || (!migrated ? 'nova' : null) ||
               document.cookie.match(
-                /(?:^|; )wg-design=(modern|legacy)(?:;|$)/,
+                /(?:^|; )wg-design=(modern|legacy|nova)(?:;|$)/,
               )?.[1] ||
-              localStorage.getItem("wg-design")) === "legacy"
-              ? "legacy"
-              : "modern";
+              localStorage.getItem("wg-design") || root.dataset.layout);
+          root.dataset.layout = ["legacy", "modern", "nova"].includes(requested) ? requested : "nova";
+          localStorage.setItem("wg-nova-default-v2", "1");
+          if (!migrated && !explicitLayout) localStorage.setItem('wg-design','nova');
+          document.cookie="wg-nova-default-v2=1; Path=/; Max-Age=31536000; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"");
+          if (root.hasAttribute("data-reseller-workspace") && root.dataset.layout === "legacy") root.dataset.layout = "nova";
+          root.dataset.design = root.dataset.layout === "legacy" ? "legacy" : "modern";
         } catch (_) {
-          root.dataset.design = "modern";
+          root.dataset.design = root.dataset.renderDesign || "modern";
         }
         function applyFavicon(design) {
           var modern = String(design || '').toLowerCase() !== 'legacy';
-          var icon = modern
+          var nova = root.dataset.layout === 'nova';
+          var icon = nova ? {{ url_for('static', filename='img/nova-panel-mark.svg')|tojson }} : modern
             ? {{ url_for('static', filename='img/workspace-mark.svg')|tojson }}
             : {{ url_for('static', filename='img/wireguard-badge.svg')|tojson }};
-          var color = modern ? '#7258ee' : '#6ee7b7';
+          var color = nova ? '#a88be9' : modern ? '#7258ee' : '#6ee7b7';
           var favicon = document.getElementById('wg-favicon');
           if (favicon) favicon.href = icon;
           var mask = document.getElementById('wg-mask-icon');
@@ -90,6 +106,7 @@
           }
         }
         window.WG_PANEL_SET_FAVICON = applyFavicon;
+        try { var density = localStorage.getItem('wg-nova-workspace-density'); root.dataset.novaDensity = ['compact','balanced','comfortable'].includes(density) ? density : 'comfortable'; } catch (_) { root.dataset.novaDensity = 'comfortable'; }
         root.dataset.themeMode = mode;
         root.dataset.theme = effective;
         root.style.colorScheme = effective;
@@ -134,7 +151,7 @@
       type="font/woff2"
       crossorigin
     />
-    {% endif %} {% if use_fa_solid|default(true) %}
+    {% endif %} {% if preferred_layout != 'nova' and use_fa_solid|default(true) %}
     <link
       rel="preload"
       href="{{ url_for('static', filename='vendor/fa/webfonts/fa-solid-900.woff2') }}"
@@ -142,7 +159,7 @@
       type="font/woff2"
       crossorigin
     />
-    {% endif %} {% if use_fa_brands|default(true) %}
+    {% endif %} {% if preferred_layout != 'nova' and use_fa_brands|default(true) %}
     <link
       rel="preload"
       href="{{ url_for('static', filename='vendor/fa/webfonts/fa-brands-400.woff2') }}"
@@ -192,10 +209,12 @@
       href="{{ url_for('static', filename='css/base-responsive.css') }}"
     />
     {% block final_styles %}{% endblock %}
+{% if not tenant and request.blueprint=='reseller' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/receipt-viewer.css')}}"><script defer src="{{url_for('reseller.static',filename='js/receipt-viewer.js')}}"></script>{% endif %}
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/shell-design.bundle.css') }}"
     />
+    <link rel="stylesheet" href="{{url_for('static',filename='css/commerce-polish-shell.css')}}">
     <script
       defer
       src="{{ url_for('static', filename='js/modern.js') }}"
@@ -246,7 +265,7 @@
     />
     <script
       defer
-      src="{{ url_for('static', filename='js/panel-dialog.js',v='dialogs') }}"
+      src="{{ url_for('static', filename='js/panel-dialog.js') }}"
     ></script>
     <link
       rel="stylesheet"
@@ -261,13 +280,82 @@
 {% if tenant and not reseller_plan_expired %}<script defer src="{{url_for('reseller.static',filename='js/reseller-notifications.js')}}"></script>{% endif %}{% if tenant or request.blueprint=='reseller' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-layout.bundle.css')}}">{% if not tenant or section=='bot' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-management.css')}}">{% endif %}{% endif %}
 <link rel="stylesheet" href="{{url_for('static',filename='css/workspace-interactions.css')}}"><script defer src="{{url_for('static',filename='js/operation-progress.js')}}"></script>{% if not tenant %}<link rel="stylesheet" href="{{url_for('static',filename='css/panel-notifications.css')}}"><script defer src="{{url_for('static',filename='js/panel-notifications.js')}}"></script>{% endif %}
 {% if request.endpoint == 'settings_page' or admin_application or (tenant and section == 'bot') or request.endpoint == 'reseller.admin_app_key' %}<link rel="stylesheet" href="{{url_for('static',filename='css/telegram-compact.css')}}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-operations.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-notifications.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-sections.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-command-workspaces.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-sidebar.css') }}">
+  {% if request.endpoint == 'index' and not tenant %}<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-observatory.css') }}">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-mission-control.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-detail-polish.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-room-headers.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-unified.css') }}">
+  {% if tenant %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-polish.css')}}">{% endif %}
+  {% if tenant or request.blueprint == 'reseller' %}<link rel="stylesheet" href="{{url_for('static',filename='css/nova-partner.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/nova-partner-layout.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/nova-partner-dialogs.css')}}">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-service-rooms.css') }}">
+  {% if tenant or request.blueprint=='reseller' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/commerce-final.css')}}">{% endif %}
+  <link rel="stylesheet" href="{{url_for('static',filename='css/panel-confirm-layouts.css')}}">
+  <link rel="stylesheet" href="{{url_for('static',filename='css/nova-activity-console.css')}}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-rail-dock.css') }}">
+  {% if request.endpoint == 'backup_page' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-backup-suite.css') }}">{% endif %}
+  <script defer src="{{ url_for('static', filename='js/nova-rail-dock.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-reseller-rooms.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-core.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-adaptive.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-components.css') }}">
+  <script src="{{ url_for('static', filename='js/visual-preferences.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-alignment.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-settings-studio.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-settings-refinement.css') }}">
+  <script defer src="{{ url_for('static', filename='js/nova-settings-refinement.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-peer-content-protection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/layout-integrity.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-partner-studio.css') }}">
+{% if tenant or request.blueprint == 'reseller' %}<script defer src="{{url_for('static',filename='js/nova-partner-studio.js')}}"></script>{% endif %}
+{% if tenant and section=='bot' %}<link rel="stylesheet" href="{{url_for('static',filename='css/nova-telegram-studio.css')}}">{% endif %}
+{% if tenant %}<link rel="stylesheet" href="{{url_for('static',filename='css/nova-reseller-archive.css')}}"><script defer src="{{url_for('static',filename='js/nova-reseller-select.js')}}"></script>{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-reseller-notifications.css') }}">
+
+{% if not tenant %}<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-admin-panels.css') }}"><script defer src="{{ url_for('static', filename='js/nova-admin-panels.js') }}"></script>{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-light-identity.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-resource-update.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-responsive-workspaces.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-dashboard-policies.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-responsive-audit.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-svg-navigation.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-header-contrast.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-ambient-cohesion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-context-icons.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-login-rooms.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-panoramic.css') }}">
+<script defer src="{{ url_for('static', filename='js/nova-panoramic.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-room-studio.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-control-studio.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-preference-controls.css') }}">
+<script defer src="{{ url_for('static', filename='js/nova-appearance-choices.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-control-refinement.css') }}">
+<script defer src="{{ url_for('static', filename='js/nova-control-refinement.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-workflow-studio.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-parity.css') }}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-finance-refine.css')}}">{% if tenant %}<script defer src="{{url_for('static',filename='js/reseller-wallet-balance.js')}}"></script>{% endif %}<link rel="stylesheet" href="{{url_for('static',filename='css/nova-workspace-refinement.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/workspace-tools.css')}}"><script defer src="{{url_for('static',filename='js/workspace-tools.js')}}"></script><link rel="stylesheet" href="{{url_for('static',filename='css/nova-portal-final.css')}}">{% if team_mode %}<script defer src="{{url_for('static',filename='js/team-workspace.js')}}"></script>{% endif %}{% if request.endpoint in ('settings_page','reseller.shield','reseller.team_security') %}<link rel="stylesheet" href="{{url_for('static',filename='css/access-settings.css')}}"><script defer src="{{url_for('static',filename='js/access-settings.js')}}"></script>{% endif %}<link rel="stylesheet" href="{{url_for('static',filename='css/workspace-theme.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/workspace-dec21.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-studio-rework.css')}}">
+{% if tenant or request.blueprint=='reseller' %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/billing-stable.css')}}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-theme-audit.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-light-contrast.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-accessibility.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-interaction-refinements.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-visual-clarity.css') }}">
 </head>
 
   <body
     class="{{ 'rp-tenant-page' if tenant else 'rp-admin-page' if request.blueprint == 'reseller' and not admin_application else '' }}"
-    data-page="{{ ({'peers':'users','subscriptions':'subscriptions_page','dashboard':'index','bot':'reseller.management_bot_settings','logs':'logs_page','security':'reseller.reseller_security','backup':'reseller.reseller_backup_page','billing':'reseller.billing','operations':'reseller.operations'}.get(section,'index')) if tenant else ('settings_page' if admin_application else request.endpoint) }}"
+    data-page="{{ ({'peers':'users','subscriptions':'subscriptions_page','dashboard':'index','adguard':'reseller.delegated_adguard_page','bot':'reseller.management_bot_settings','logs':'logs_page','security':'reseller.reseller_security','backup':'reseller.reseller_backup_page','billing':'reseller.billing','wallet':'reseller.member_wallet','finance':'reseller.member_finance','staff':'reseller.member_staff_manage','operations':'reseller.operations'}.get(section,'index')) if tenant else ('settings_page' if admin_application else request.endpoint) }}"
     data-preview="{{ '1' if preview|default(false) else '0' }}"
   >
+    <a class="wg-skip-link" href="#main-content">Skip to main content</a>
     <header
       class="wg-mobile-topbar"
       id="wg-mobile-topbar"
@@ -294,9 +382,10 @@
           src="{{ url_for('static', filename='img/workspace-mark.svg') }}"
           class="nx-logo modern-only"
           alt=""
-        />
+        /><span class="nova-shell-mark">{% include 'nova-brand-mark.html' %}</span>
         <strong>WG Panel</strong>
       </div>
+      {% include "workspace-tools.html" %}
     </header>
     <button
       type="button"
@@ -315,12 +404,24 @@
           src="{{ url_for('static', filename='img/workspace-mark.svg') }}"
           class="nx-logo modern-only"
           alt=""
-        />
-        <span class="brand-title">WG Panel</span>
+        /><span class="nova-shell-mark">{% include 'nova-brand-mark.html' %}</span>
+        <span class="brand-title">WG Panel</span><span class="nova-side-identity"><strong>WG Panel</strong><small><span>NOVA</span>{% if PANEL_VERSION|default('',true) %}<span class="nova-side-version">v{{ PANEL_VERSION }}</span>{% endif %}</small></span>
         <span class="brand-abbr" aria-hidden="true">WG</span>
+        <button type="button" id="nova-drawer-close" class="nova-drawer-close" aria-label="Close navigation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
 
       <div class="sb2-body">
+{% if team_mode %}
+{% for nav_class in ['legacy-only','nx-nav modern-only'] %}
+<nav class="{{nav_class}}" aria-label="Primary">
+<div class="sb2-section">Your workspace</div>
+{% for endpoint,label,icon in team_pages %}
+<a href="{{url_for(endpoint)}}" class="sb2-link{{' active' if request.endpoint==endpoint else ''}}" data-tip="{{label}}" {% if request.endpoint==endpoint %}aria-current="page"{% endif %}><i class="fas fa-{{icon}}" aria-hidden="true"></i><span class="sb2-text">{{label}}</span></a>
+{% endfor %}
+<a href="{{url_for('reseller.team_security')}}" class="sb2-link{{' active' if request.endpoint=='reseller.team_security' else ''}}" data-tip="My security" {% if request.endpoint=='reseller.team_security' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">My security</span></a>
+</nav>
+{% endfor %}
+{% else %}
 {% if not tenant %}        <nav role="navigation" class="legacy-only" aria-label="Primary">
           {% set ep = request.endpoint or '' %}
 
@@ -371,8 +472,11 @@
           {% if HAS_AMNEZIAWG and (current_user.is_admin|default(false) or current_user.is_superuser|default(false)) %}
           <a href="{{ url_for('amneziawg_page') }}" class="sb2-link{{ ' active' if ep == 'amneziawg_page' else '' }}" data-tip="AmneziaWG" {% if ep == 'amneziawg_page' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">AmneziaWG</span></a>
           {% endif %}
+          {% if current_user.is_admin|default(false) or current_user.is_superuser|default(false) %}
+          <a href="{{ url_for('adguard_page') }}" class="sb2-link{{ ' active' if ep == 'adguard_page' else '' }}" data-tip="AdGuard" {% if ep == 'adguard_page' %}aria-current="page"{% endif %}><i class="fas fa-shield-virus" aria-hidden="true"></i><span class="sb2-text">AdGuard</span></a>
+          {% endif %}
           <div class="sb2-section">Admin</div>
-<a class="sb2-link {{'active' if request.blueprint=='reseller' and not admin_application else ''}}" {% if request.blueprint=='reseller' and not admin_application %}aria-current="page"{% endif %} href="{{ url_for('reseller.admin_page') }}"><i class="fas fa-handshake"></i><span class="sb2-text">Resellers</span></a>
+<a class="sb2-link {{'active' if request.blueprint=='reseller' and not admin_application and request.endpoint not in ('reseller.admin_finance','reseller.staff_manage','reseller.shield','reseller.speed_limits') else ''}}" {% if request.blueprint=='reseller' and not admin_application and request.endpoint not in ('reseller.admin_finance','reseller.staff_manage','reseller.shield','reseller.speed_limits') %}aria-current="page"{% endif %} href="{{ url_for('reseller.admin_page') }}"><i class="fas fa-handshake"></i><span class="sb2-text">Resellers</span></a>
           <a
             href="{{ url_for('operations.page') }}"
             class="sb2-link{{ ' active' if ep == 'operations.page' else '' }}"
@@ -420,23 +524,23 @@
             data-tip="API Docs"
             aria-current="{{ 'page' if ep == 'api_docs_page' else '' }}"
           >
-            <i class="fa-solid fa-code" aria-hidden="true"></i
-            ><span class="sb2-text">API Docs</span>
+            <svg class="wg-api-doc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 12l-2 2 2 2M16 12l2 2-2 2M13 11l-2 6"/></svg><span class="sb2-text">API Docs</span>
           </a>
         </nav>
 
-{% endif %}        <nav class="nx-nav{{ ' modern-only' if not tenant else ' rp-tenant-nav' }}" aria-label="Primary">
+{% endif %}        {% macro tenant_rail(name) %}<svg class="rp-rail-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ {'house': 'M3 11 12 3l9 8v10h-6v-7H9v7H3z', 'users': 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 21v-3a5 5 0 0 1 10 0v3m0-3a5 5 0 0 1 10 0v3', 'credit-card': 'M3 5h18v14H3zM3 10h18m-14 5h4', 'shield-halved': 'M12 2 21 6v6c0 5-4 8-9 10-5-2-9-5-9-10V6zM12 3v18', 'list-check': 'M9 5h12M9 12h12M9 19h12M2 5l2 2 3-4M2 12l2 2 3-4M2 19l2 2 3-4', 'wallet': 'M3 6h18v14H3zM3 6V4l15-2v4m3 6h-6v4h6', 'box-archive': 'M3 3h18v5H3zM5 8v13h14V8m-10 4h6', 'clock-rotate-left': 'M3 11a9 9 0 1 1 3 8M3 4v7h7m2-4v5l4 2', 'telegram': 'M2 10 22 3l-4 18-6-5-4 4v-7zM8 13 22 3'}[name] }}"/></svg>{% endmacro %}
+<nav class="nx-nav{{ ' modern-only' if not tenant else ' rp-tenant-nav' }}" aria-label="Primary">
           <details class="nx-workspace-picker">
             <summary>
               <i class="fas fa-layer-group"></i><span>{{ account.username if tenant else "Main workspace" }}</span
               ><i class="fas fa-chevron-down"></i>
             </summary>
-            <a href="{{ url_for('reseller.billing') if tenant and reseller_plan_expired else url_for('reseller.portal',section='dashboard') if tenant else '/' }}">{{"My plan" if tenant and reseller_plan_expired else "Overview"}}</a>{% if HAS_NODES and not tenant %}<a
+            <a href="{{ url_for('reseller.billing') if tenant and reseller_plan_expired else url_for('reseller.portal',section='dashboard') if tenant else '/' }}">{{"Billing" if tenant and reseller_plan_expired else "Overview"}}</a>{% if HAS_NODES and not tenant %}<a
               href="{{ url_for('nodes') }}"
               >Manage nodes</a
             >{% endif %}
           </details>
-          <div class="sb2-section">Navigation</div>
+          <div class="sb2-section">Navigation</div><div class="nova-nav-group"><span>WORKSPACE</span><i></i></div>
           {% set ep = request.endpoint or '' %}
           {% set links = [(url_for('reseller.portal',section='dashboard'),'Dashboard','fa-house',section=='dashboard'),(url_for('reseller.portal',section='peers'),'Peers','fa-users',section=='peers'),(url_for('reseller.portal',section='subscriptions'),'Subscriptions','fa-credit-card',section=='subscriptions')] if tenant else [(url_for('index'),'Dashboard','fa-house',ep=='index'),(url_for('users'),'Peers','fa-users',ep=='users'),('/subscriptions','Subscriptions','fa-credit-card',ep=='subscriptions_page')] %}
           {% for href,label,icon,active in links if not tenant or (not reseller_plan_expired and label|lower in account.spec.permissions) %}
@@ -451,45 +555,47 @@
             {%
             endif
             %}
-            ><i class="fas {{ icon }}"></i
-            ><span class="sb2-text">{{ label }}</span></a
+            >{% if tenant %}{{ tenant_rail(icon[3:]) }}{% else %}<i class="fas {{ icon }}"></i>{% endif %}<span class="sb2-text">{{ label }}</span></a
           >
-          {% endfor %}{% if tenant %}<a class="sb2-link{{' active' if section=='operations' else ''}}" href="{{url_for('reseller.operations')}}" data-tip="Operations" {% if section=='operations' %}aria-current="page"{% endif %}><i class="fas fa-list-check" aria-hidden="true"></i><span class="sb2-text">Operations</span></a>{% endif %}{% if tenant %}<a class="sb2-link{{ ' active' if section=='billing' else '' }}" href="{{url_for('reseller.billing')}}" data-tip="My plan" {% if section=='billing' %}aria-current="page"{% endif %}><i class="fas fa-receipt" aria-hidden="true"></i><span class="sb2-text">My plan</span></a>{% endif %}{% if tenant and not reseller_plan_expired %}<a class="sb2-link{{ ' active' if section=='security' else '' }}" href="{{ url_for('reseller.reseller_security') }}" data-tip="Security &amp; 2FA" {% if section=='security' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">Security &amp; 2FA</span></a>{% endif %}{% if tenant and not reseller_plan_expired and 'backup' in account.spec.permissions %}<a class="sb2-link{{' active' if section=='backup' else ''}}" href="{{url_for('reseller.reseller_backup_page')}}" data-tip="My backup" {% if section=='backup' %}aria-current="page"{% endif %}><i class="fas fa-box-archive" aria-hidden="true"></i><span class="sb2-text">My backup</span></a>{% endif %}{% if tenant and not reseller_plan_expired and 'logs' in account.spec.permissions %}<a class="sb2-link{{' active' if section=='logs'}}" href="{{url_for('reseller.activity')}}" data-tip="Activity logs"><i class="fas fa-clock-rotate-left"></i><span class="sb2-text">Activity logs</span></a>{% endif %}{% if tenant and (reseller_bot_allowed or reseller_app_allowed|default(false)) %}<a class="sb2-link{{' active' if section=='bot' else ''}}" href="{{url_for('reseller.management_bot_settings' if reseller_bot_allowed else 'reseller.workspace_app_key')}}" data-tip="Telegram" {% if section=='bot' %}aria-current="page"{% endif %}><i class="fab fa-telegram"></i><span class="sb2-text">Telegram</span></a>{% endif %} {% if not tenant %}{% if HAS_NODES %}<a
-            class="sb2-link{{ ' active' if ep == 'nodes' else '' }}"
+          {% endfor %}{% if tenant and not reseller_plan_expired and 'manage_content_protection' in account.spec.permissions %}<a class="sb2-link{{' active' if section=='adguard' else ''}}" href="{{url_for('reseller.delegated_adguard_page')}}" data-tip="AdGuard" {% if section=='adguard' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('shield-halved') }}{% else %}<i class="fas fa-shield-halved" aria-hidden="true"></i>{% endif %}<span class="sb2-text">AdGuard</span></a>{% endif %}{% if tenant %}<a class="sb2-link{{' active' if section=='operations' else ''}}" href="{{url_for('reseller.operations')}}" data-tip="Operations" {% if section=='operations' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('list-check') }}{% else %}<i class="fas fa-list-check" aria-hidden="true"></i>{% endif %}<span class="sb2-text">Operations</span></a>{% endif %}{% if tenant %}<a class="sb2-link{{' active' if section in ('billing','wallet') else ''}}" href="{{url_for('reseller.member_wallet')}}" data-tip="Billing" {% if section in ('billing','wallet') %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('wallet') }}{% else %}<i class="fas fa-wallet" aria-hidden="true"></i>{% endif %}<span class="sb2-text">Billing</span></a>{% endif %}{% if tenant and not reseller_plan_expired %}<a class="sb2-link{{ ' active' if section=='security' else '' }}" href="{{ url_for('reseller.reseller_security') }}" data-tip="Security &amp; 2FA" {% if section=='security' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('shield-halved') }}{% else %}<i class="fas fa-shield-halved" aria-hidden="true"></i>{% endif %}<span class="sb2-text">Security &amp; 2FA</span></a>{% endif %}{% if tenant and not reseller_plan_expired and 'backup' in account.spec.permissions %}<a class="sb2-link{{' active' if section=='backup' else ''}}" href="{{url_for('reseller.reseller_backup_page')}}" data-tip="My backup" {% if section=='backup' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('box-archive') }}{% else %}<i class="fas fa-box-archive" aria-hidden="true"></i>{% endif %}<span class="sb2-text">My backup</span></a>{% endif %}{% if tenant and not reseller_plan_expired and 'logs' in account.spec.permissions %}<a class="sb2-link{{' active' if section=='logs'}}" href="{{url_for('reseller.activity')}}" data-tip="Activity logs" {% if section == 'logs' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('clock-rotate-left') }}{% else %}<i class="fas fa-clock-rotate-left"></i>{% endif %}<span class="sb2-text">Activity logs</span></a>{% endif %}{% if tenant and (reseller_bot_allowed or reseller_app_allowed|default(false)) %}<a class="sb2-link{{' active' if section=='bot' else ''}}" href="{{url_for('reseller.management_bot_settings' if reseller_bot_allowed else 'reseller.workspace_app_key')}}" data-tip="Telegram" {% if section=='bot' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('telegram') }}{% else %}<i class="fab fa-telegram"></i>{% endif %}<span class="sb2-text">Telegram</span></a>{% endif %} {% if not tenant %}<div class="nova-nav-group"><span>INFRASTRUCTURE</span><i></i></div>{% if HAS_NODES %}<a
+            class="sb2-link{{ ' active' if ep=='nodes' else '' }}"
             href="{{ url_for('nodes') }}"
-            data-tip="Nodes"
+            data-tip="Nodes" {% if ep=='nodes' %}aria-current="page"{% endif %}
             ><i class="fas fa-server"></i><span class="sb2-text">Nodes</span></a
           >{% endif %}
           {% if HAS_AMNEZIAWG and (current_user.is_admin|default(false) or current_user.is_superuser|default(false)) %}
-          <a href="{{ url_for('amneziawg_page') }}" class="sb2-link{{ ' active' if ep == 'amneziawg_page' else '' }}" data-tip="AmneziaWG" {% if ep == 'amneziawg_page' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">AmneziaWG</span></a>
+          <a href="{{ url_for('amneziawg_page') }}" class="sb2-link{{ ' active' if ep == 'amneziawg_page' else '' }}" data-tip="AmneziaWG" {% if ep == 'amneziawg_page' %}aria-current="page"{% endif %}>{% if tenant %}{{ tenant_rail('shield-halved') }}{% else %}<i class="fas fa-shield-halved" aria-hidden="true"></i>{% endif %}<span class="sb2-text">AmneziaWG</span></a>
           {% endif %}
-          <div class="sb2-section nx-nav-divider">Management</div>
-<a class="sb2-link {{'active' if request.blueprint=='reseller' and not admin_application else ''}}" {% if request.blueprint=='reseller' and not admin_application %}aria-current="page"{% endif %} href="{{ url_for('reseller.admin_page') }}"><i class="fas fa-handshake"></i><span class="sb2-text">Resellers</span></a>
+          {% if current_user.is_admin|default(false) or current_user.is_superuser|default(false) %}
+          <a href="{{ url_for('adguard_page') }}" class="sb2-link{{ ' active' if ep == 'adguard_page' else '' }}" data-tip="AdGuard" {% if ep == 'adguard_page' %}aria-current="page"{% endif %}><i class="fas fa-shield-virus" aria-hidden="true"></i><span class="sb2-text">AdGuard</span></a>
+          {% endif %}
+          <div class="sb2-section nx-nav-divider">Management</div><div class="nova-nav-group"><span>MANAGEMENT</span><i></i></div>
+<a class="sb2-link {{'active' if request.blueprint=='reseller' and not admin_application and request.endpoint not in ('reseller.admin_finance','reseller.staff_manage','reseller.shield','reseller.speed_limits') else ''}}" {% if request.blueprint=='reseller' and not admin_application and request.endpoint not in ('reseller.admin_finance','reseller.staff_manage','reseller.shield','reseller.speed_limits') %}aria-current="page"{% endif %} href="{{ url_for('reseller.admin_page') }}"><i class="fas fa-handshake"></i><span class="sb2-text">Resellers</span></a>
           <a
             class="sb2-link{{ ' active' if ep == 'operations.page' else '' }}"
             href="{{ url_for('operations.page') }}"
-            data-tip="Panel Center"
+            data-tip="Panel Center" {% if ep == 'operations.page' %}aria-current="page"{% endif %}
             ><i class="fas fa-chart-simple"></i
             ><span class="sb2-text">Panel Center</span></a
           >
           <a
             class="sb2-link{{ ' active' if ep == 'logs_page' else '' }}"
             href="{{ url_for('logs_page') }}"
-            data-tip="Activity logs"
+            data-tip="Activity logs" {% if ep == 'logs_page' %}aria-current="page"{% endif %}
             ><i class="fas fa-file-lines"></i
             ><span class="sb2-text">Activity logs</span></a
           >
           <a
             class="sb2-link{{ ' active' if ep == 'backup_page' else '' }}"
             href="{{ url_for('backup_page') }}"
-            data-tip="Backup"
+            data-tip="Backup" {% if ep == 'backup_page' %}aria-current="page"{% endif %}
             ><i class="fas fa-box-archive"></i
             ><span class="sb2-text">Backup</span></a
           >
           {% if HAS_SETTINGS %}<a
             class="sb2-link{{ ' active' if ep == 'settings_page' or admin_application else '' }}"
             href="{{ url_for('settings_page') }}?tab=panel"
-            data-tip="Settings"
+            data-tip="Settings" {% if ep == 'settings_page' or admin_application %}aria-current="page"{% endif %}
             data-settings-nav="panel"
             ><i class="fas fa-gear"></i
             ><span class="sb2-text">Settings</span></a
@@ -497,18 +603,23 @@
           <a
             class="sb2-link{{ ' active' if ep == 'api_docs_page' else '' }}"
             href="/api-docs"
-            data-tip="API Docs"
-            ><i class="fas fa-code"></i
-            ><span class="sb2-text">API Docs</span></a
+            data-tip="API Docs" {% if ep == 'api_docs_page' %}aria-current="page"{% endif %}
+            ><svg class="wg-api-doc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 12l-2 2 2 2M16 12l2 2-2 2M13 11l-2 6"/></svg><span class="sb2-text">API Docs</span></a
           >
-        {% endif %}</nav>
+        {% endif %}
+
+</nav>
+{% endif %}
         <div class="sb2-bottom">
-{% if not tenant %}          <button
+          <button class="nova-dock-appearance" type="button" aria-label="Expand sidebar to change appearance" title="Change theme and layout" aria-controls="nova-rail-design"><i class="fas fa-palette" aria-hidden="true"></i></button>
+{% if not tenant and not team_mode %}          <button
             type="button"
             class="sb2-update-card"
             id="sb2-update-open"
             data-current-version="{{ PANEL_VERSION|default('', true) }}"
             aria-haspopup="dialog"
+            aria-label="Open Update Center"
+            title="Update Center"
             aria-controls="panel-update-modal"
             data-tip="Open Update Center"
           >
@@ -564,7 +675,7 @@
               endif
               %}
             >
-              {% if tenant %}<span class="sb2-account-avatar reseller-avatar" role="img" aria-label="{{account.username}} avatar"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M16 3 27 8v8c0 6-7 11-11 13C12 27 5 22 5 16V8Z" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="12" r="3" fill="currentColor"/><path d="M10 23v-2a6 6 0 0 1 12 0v2" fill="currentColor"/></svg></span>{% else %}
+              {% if tenant %}{% from "reseller/partner_avatar.html" import reseller_avatar with context %}<button type="button" class="sb2-account-avatar reseller-avatar" data-np-appearance aria-label="Open workspace profile">{{reseller_avatar(account)}}</button>{% else %}
               <button
                 type="button"
                 class="sb2-account-avatar"
@@ -579,15 +690,15 @@
                   account.username if tenant else current_user.username|default(current_user.name|default('Admin'))
                   }}</strong
                 >
-                {% if tenant %}<small>Reseller account</small>{% elif is_admin %}<small>Admin</small>{% endif %}
+                {% if tenant %}<small>Reseller account</small>{% elif team_mode %}<small>Team member</small>{% elif is_admin %}<small>Admin</small>{% endif %}
               </span>
               <a
                 class="sb2-account-logout"
-                href="{{ url_for('logout') if not tenant else '#' }}" {% if tenant %}data-reseller-logout{% endif %}
+                href="{{ url_for('logout') if not tenant else url_for('reseller.logout') }}"
                 aria-label="Logout"
                 title="Logout"
               >
-                <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
+                <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="nova-signout-label">Sign out</span>
               </a>
             </div>
             {% endif %}
@@ -625,20 +736,21 @@
             </div>
           </div>
 
-          {% if not tenant %}<div class="design-switch" role="group" aria-label="Panel design">
+          <div class="nova-side-pref"><span>Layout &amp; theme</span><i class="fas fa-sliders" aria-hidden="true"></i></div><div class="design-switch" id="nova-rail-design" role="group" aria-label="Panel design">
             <button type="button" data-design-choice="modern">Modern</button>
-            <button type="button" data-design-choice="legacy">Legacy</button>
-          </div>{% endif %}
+            {% if not tenant %}<button type="button" data-design-choice="legacy">Legacy</button>{% endif %}
+            <button type="button" data-design-choice="nova">Nova</button>
+          </div>
           <div class="sb2-footer-actions">
             <a
               href="{{ PANEL_REPO_URL|default('https://github.com/Azumi67/WG_Panel') }}"
               target="_blank"
               rel="noopener"
               class="sb2-footer-icon"
-              aria-label="GitHub repository"
-              title="GitHub repository"
+              aria-label="Open GitHub repository to star WG Panel"
+              title="Support WG Panel: open GitHub and click Star"
             >
-              <i class="fa-brands fa-github" aria-hidden="true"></i>
+              <svg class="wg-project-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 5.7a5.1 5.1 0 0 0-7.2 0L12 7.3l-1.6-1.6a5.1 5.1 0 1 0-7.2 7.2L12 21l8.8-8.1a5.1 5.1 0 0 0 0-7.2Z"/></svg><span class="wg-project-star-label">Star project</span>
             </a>
 
             <button
@@ -656,20 +768,32 @@
         </div>
       </div>
     </aside>
+    <script>
+      (()=>{if(document.documentElement.dataset.layout!=='nova')return;
+        const body=document.querySelector('#panel-sidebar .sb2-body');
+        if(!body)return;
+        try{
+          const key='wg.sidebar.scroll.'+(document.documentElement.dataset.resellerWorkspace==='true'?'reseller':'panel')+'.nova';
+          const value=JSON.parse(sessionStorage.getItem(key)||'null');
+          if(value){const nav=[...body.querySelectorAll('nav[aria-label="Primary"]')].find(n=>n.getClientRects().length&&n.clientHeight);if(nav)nav.scrollTop=Number(value.nav)||0;body.scrollTop=Number(value.body)||0;}
+        }catch(_){}
+      })();
+    </script>
 
-    <main class="main" id="main-content">
-      <header class="nx-topbar{{ ' modern-only' if not tenant else ' rp-tenant-topbar' }}">
+    <main class="main" id="main-content" tabindex="-1">
+      <header class="nx-topbar{{ ' modern-only wg-admin-tools-bar' if not tenant else ' rp-tenant-topbar' }}">
         <div class="nx-breadcrumb">
           <i class="fas fa-house"></i><span>{{"Reseller workspace" if tenant else "Workspace"}}</span><span>/</span
           ><b
             >{{
-            {'index':'Overview','settings_page':'Settings','amneziawg_page':'AmneziaWG','subscriptions_page':'Subscriptions','logs_page':'Activity','users':'Peers','nodes':'Nodes','operations.page':'Panel
+            {'index':'Overview','settings_page':'Settings','adguard_page':'AdGuard','amneziawg_page':'AmneziaWG','subscriptions_page':'Subscriptions','logs_page':'Activity','users':'Peers','nodes':'Nodes','operations.page':'Panel
             Center','api_docs_page':'API Docs','api_docs':'API
-            Docs','backup_page':'Backup','reseller.admin_app_key':'Telegram','reseller.admin_workspace_app_key':'Telegram','reseller.admin_operations':'Operations','reseller.admin_page':'Resellers','reseller.operations':'Operations','reseller.billing':'My plan','reseller.management_bot_settings':'Telegram','reseller.reseller_security':'Security & 2FA','reseller.reseller_backup_page':'My backup'}.get(({'peers':'users','subscriptions':'subscriptions_page','dashboard':'index','bot':'reseller.management_bot_settings','logs':'logs_page','security':'reseller.reseller_security','backup':'reseller.reseller_backup_page','billing':'reseller.billing','operations':'reseller.operations'}.get(section,'index')) if tenant else request.endpoint, 'Control panel')
+            Docs','backup_page':'Backup','reseller.admin_app_key':('Telegram' if admin_application else 'Resellers'),'reseller.admin_workspace_app_key':'Telegram','reseller.delegated_adguard_page':'AdGuard','reseller.admin_operations':'Operations','reseller.admin_page':'Resellers','reseller.shield':'Shield','reseller.team_security':'My security','reseller.speed_limits':'QoS','reseller.admin_finance':'Finance','reseller.member_finance':'Billing','reseller.staff_manage':'Team accounts','reseller.member_staff_manage':'Team accounts','reseller.admin_wallet':'Wallet','reseller.operations':'Operations','reseller.billing':'Billing','reseller.member_wallet':'Billing','reseller.admin_commerce':'Resellers','reseller.management_bot_settings':'Telegram','reseller.reseller_security':'Security & 2FA','reseller.reseller_backup_page':'My backup'}.get(({'peers':'users','subscriptions':'subscriptions_page','dashboard':'index','adguard':'reseller.delegated_adguard_page','bot':'reseller.management_bot_settings','logs':'logs_page','security':'reseller.reseller_security','backup':'reseller.reseller_backup_page','billing':'reseller.billing','wallet':'reseller.member_wallet','finance':'reseller.member_finance','staff':'reseller.member_staff_manage','operations':'reseller.operations'}.get(section,'index')) if tenant else request.endpoint, 'Control panel')
             }}</b
           >
         </div>
-{% if not tenant %}        <div class="nx-topbar-actions">
+{% if team_mode %}<div class="nx-topbar-actions"><button type="button" class="nx-search-trigger" data-nx-search aria-haspopup="dialog"><i class="fas fa-magnifying-glass"></i><span>Search panel…</span></button><a class="wg-tool-button wg-tool-shield" href="{{url_for('reseller.team_security')}}" title="My security" aria-label="My security"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2 4 6v6c0 5 4 8 8 10 4-2 8-5 8-10V6zM8 12l3 3 5-6"/></svg><span>My security</span></a><span class="wg-team-badge">{{current_user.username}} · Team</span></div>{% elif not tenant %}        <div class="nx-topbar-actions">
+
           <button
             type="button"
             class="nx-search-trigger"
@@ -678,7 +802,7 @@
           >
             <i class="fas fa-magnifying-glass"></i><span>Search panel…</span
             ><kbd>⌘ / Ctrl K</kbd></button
-          ><div id="panel-notifications" data-admin="{{current_user.get_id()}}" data-csrf="{{csrf_token()}}"><button type="button" class="nx-icon-button" aria-label="Panel alerts" aria-expanded="false" aria-controls="panel-alert-menu"><i class="far fa-bell" aria-hidden="true"></i><span class="panel-alert-label">Notifications</span><span data-review-count hidden></span></button><section id="panel-alert-menu" hidden aria-label="Panel alerts"><header><b>Panel alerts</b><button type="button" data-alert-refresh>Refresh</button></header><div data-purchase-list aria-live="polite" hidden></div><div data-alert-list aria-live="polite"></div><footer><a href="{{url_for('logs_page')}}">Activity logs</a><a href="/operations">Panel Center</a></footer></section></div
+          >{% include "workspace-tools.html" %}<div id="panel-notifications" data-admin="{{current_user.get_id()}}" data-csrf="{{csrf_token()}}"><button type="button" class="nx-icon-button" aria-label="Panel alerts" aria-expanded="false" aria-controls="panel-alert-menu"><i class="far fa-bell" aria-hidden="true"></i><svg class="nova-bell-art" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true" focusable="false"><path d="M5 17h14l-1.8-2.7V9a5.2 5.2 0 0 0-4.1-5.1V3a1.1 1.1 0 0 0-2.2 0v.9A5.2 5.2 0 0 0 6.8 9v5.3L5 17Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 19.5a2.8 2.8 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 8.5a8.8 8.8 0 0 1 2-4M21 8.5a8.8 8.8 0 0 0-2-4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" opacity=".5"/></svg><span class="panel-alert-label">Notifications</span><span data-review-count hidden></span></button><section id="panel-alert-menu" hidden aria-label="Notifications"><header><div class="ns-inbox-heading"><b>Notifications</b><small>WORKSPACE / INBOX</small></div><button type="button" data-alert-refresh>Refresh</button></header><div data-inbox-filters class="panel-inbox-filters" aria-label="Notification categories"></div><div class="panel-inbox-controls"><label><input type="checkbox" role="switch" data-inbox-unread> Unread only</label><button type="button" data-inbox-mark>Mark filtered read</button></div><p data-inbox-status role="status" class="panel-inbox-status"></p><div data-inbox-list aria-live="polite" class="panel-inbox-list"></div><footer><a data-inbox-purchase-link href="{{url_for('reseller.admin_commerce')}}">Payment queue</a><a href="{{url_for('logs_page')}}">Activity logs</a></footer></section></div
           ><a
             href="{{ url_for('settings_page') }}?tab=admin"
             class="nx-avatar"
@@ -688,7 +812,7 @@
             >{{ (current_user.username|default('A',true))[:1]|upper }}</a
           >
         </div>
-{% else %}<div class="nx-topbar-actions">{% if not reseller_plan_expired %}<div class="rp-notifications" data-notification-account="{{account.id}}"><button type="button" class="nx-icon-button" id="rp-bell" aria-label="Notifications" aria-expanded="false" aria-controls="rp-notification-menu"><i class="far fa-bell" aria-hidden="true"></i><span id="rp-unread" hidden></span></button><section id="rp-notification-menu" hidden aria-label="Notifications"><header><b>Notifications</b><button type="button" id="rp-mark-read">Mark all read</button></header><div id="rp-notification-list" aria-live="polite"></div><footer><button type="button" id="rp-notice-prev" aria-label="Previous notifications">‹</button><span id="rp-notice-page"></span><button type="button" id="rp-notice-next" aria-label="Next notifications">›</button></footer></section></div>{% endif %}<span class="reseller-workspace-badge" title="R-{{account.id}}">Reseller · {{account.username}}</span><span class="nx-avatar reseller-avatar" role="img" aria-label="{{account.username}} avatar"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M16 3 27 8v8c0 6-7 11-11 13C12 27 5 22 5 16V8Z" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="12" r="3" fill="currentColor"/><path d="M10 23v-2a6 6 0 0 1 12 0v2" fill="currentColor"/></svg></span></div>{% endif %}      </header>
+{% else %}{% from "reseller/partner_avatar.html" import reseller_avatar with context %}<div class="nx-topbar-actions"><a class="rp-wallet-top" data-wallet-balance-url="{{url_for('reseller.member_wallet_balance')}}" data-wallet-account="{{account.id}}" href="{{url_for('reseller.member_wallet')}}" aria-label="Wallet and billing"><svg class="nova-finance-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 8V5l14-3v3m4 5h-7a3 3 0 0 0 0 6h7"/><circle cx="15" cy="13" r=".7"/></svg><span><small>Wallet</small><b data-wallet-value>—</b></span></a>{% include "workspace-tools.html" %}{% if not reseller_plan_expired %}<div class="rp-notifications" data-notification-account="{{account.id}}"><button type="button" class="nx-icon-button" id="rp-bell" aria-label="Notifications" aria-expanded="false" aria-controls="rp-notification-menu"><i class="far fa-bell" aria-hidden="true"></i><svg class="nova-bell-art" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true" focusable="false"><path d="M5 17h14l-1.8-2.7V9a5.2 5.2 0 0 0-4.1-5.1V3a1.1 1.1 0 0 0-2.2 0v.9A5.2 5.2 0 0 0 6.8 9v5.3L5 17Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 19.5a2.8 2.8 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 8.5a8.8 8.8 0 0 1 2-4M21 8.5a8.8 8.8 0 0 0-2-4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" opacity=".5"/></svg><span id="rp-unread" hidden></span></button><section id="rp-notification-menu" hidden aria-label="Notifications"><header><b>Notifications</b><button type="button" id="rp-mark-read">Mark all read</button></header><div id="rp-notification-list" aria-live="polite"></div><footer><button type="button" id="rp-notice-prev" aria-label="Previous notifications">‹</button><span id="rp-notice-page"></span><button type="button" id="rp-notice-next" aria-label="Next notifications">›</button></footer></section></div>{% endif %}<span class="reseller-workspace-badge" title="R-{{account.id}}">Reseller · {{account.username}}</span><button type="button" class="nx-avatar reseller-avatar" data-np-appearance aria-label="Workspace appearance" title="Workspace appearance">{{reseller_avatar(account)}}</button></div>{% endif %}      </header>
       <div id="ui-toast-container" role="status" aria-live="polite"></div>
 
       {% with msgs = get_flashed_messages(with_categories=true) %} {% if msgs and not (tenant and section=='billing') %}
@@ -716,7 +840,7 @@
       src="{{ url_for('static', filename='js/theme.js') }}"
     ></script>
 
-{% if not tenant %}    <div
+{% if not tenant and not team_mode %}    <div
       class="pu-modal"
       id="panel-update-modal"
       hidden
@@ -729,13 +853,14 @@
       <section class="pu-dialog">
         <header class="pu-head">
           <div class="pu-title-wrap">
-            <span class="pu-logo"><i class="fas fa-cloud-arrow-down"></i></span>
+            <span class="pu-logo"><i class="fas fa-cloud-arrow-down"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a5 5 0 0 1 1-9h12a5 5 0 0 1 1 9M12 8v10m-4-4 4 4 4-4M5 21h14"/></svg></span>
             <div>
               
               <h2 id="pu-title">Update center</h2>
               <p>Signed releases, snapshots and nodes.</p>
             </div>
           </div>
+          {{nova_art.update()}}
           <button
             class="pu-close"
             type="button"
@@ -764,7 +889,7 @@
           <p class="pu-check-status" id="pu-check-status" role="status" hidden></p>
           <section class="pu-target pu-local" data-target-kind="local">
             <div class="pu-target-main">
-              <span class="pu-target-icon"><i class="fas fa-server"></i></span>
+              <span class="pu-target-icon"><i class="fas fa-server"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/><path d="M7 7h.1M7 17h.1M11 7h6M11 17h6"/></svg></span>
               <div class="pu-target-copy">
                 <div class="pu-target-title">
                   <strong>Local panel</strong>
@@ -785,6 +910,15 @@
                 <i class="fas fa-download"></i><span>Update local</span>
               </button>
             </div>
+            <div class="pu-target-main pu-major-card">
+              <span class="pu-target-icon" aria-hidden="true"><i class="fas fa-database"></i><svg class="nru-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v12c0 4 16 4 16 0V5M4 11c0 4 16 4 16 0M4 15c0 4 16 4 16 0"/></svg></span>
+              <div class="pu-target-copy"><strong>Major PostgreSQL upgrade</strong>
+                <div class="pu-versions">Automatic dependencies, PostgreSQL migration and coordinated recovery. Native installations only.</div>
+              </div>
+              <button class="pu-update-btn" id="pu-major-local" type="button" disabled>
+                <i class="fas fa-database"></i><span>Upgrade &amp; migrate</span>
+              </button>
+            </div>
             <div class="pu-progress" id="pu-local-progress" hidden>
               <div class="pu-progress-top">
                 <span id="pu-local-stage">Preparing update…</span>
@@ -794,6 +928,7 @@
             </div>
           </section>
 
+          
           <section class="pu-revert" id="pu-revert-panel" aria-label="Restore previous panel code">
             <div><strong><i class="fas fa-rotate-left" aria-hidden="true"></i> Code snapshots</strong>
               <p>Save or restore the application code. Rollback requires a compatible database schema.</p></div>
@@ -804,7 +939,7 @@
           </section>
           <div class="pu-section-title">
             <div>
-              <strong>Remote nodes</strong>
+              <strong><i class="fas fa-network-wired nru-only" aria-hidden="true"></i> Remote nodes</strong>
               <span
                 >Each node updates independently and restarts its own
                 agent.</span
@@ -852,7 +987,24 @@
       </section>
     </div>
 
-    <nav class="nx-mobile-nav modern-only" aria-label="Mobile shortcuts">
+    <nav class="nx-mobile-nav modern-only{% if tenant %} nova-tenant-shortcuts{% endif %}" aria-label="Mobile shortcuts">
+      {% if team_mode %}
+      {% for endpoint,label,icon in team_pages %}<a href="{{url_for(endpoint)}}" {% if request.endpoint==endpoint %}class="active" aria-current="page"{% endif %}><i class="fas fa-{{icon}}"></i><span>{{label}}</span></a>{% endfor %}
+      {% elif tenant %}
+        {% set shortcuts = [] %}
+        {% if not reseller_plan_expired %}
+          {% if 'dashboard' in account.spec.permissions %}{% set _ = shortcuts.append((url_for('reseller.portal',section='dashboard'),'Overview','fa-house',section=='dashboard')) %}{% endif %}
+          {% if 'peers' in account.spec.permissions %}{% set _ = shortcuts.append((url_for('reseller.portal',section='peers'),'Peers','fa-users',section=='peers')) %}{% endif %}
+          {% if 'subscriptions' in account.spec.permissions %}{% set _ = shortcuts.append((url_for('reseller.portal',section='subscriptions'),'Clients','fa-credit-card',section=='subscriptions')) %}{% endif %}
+        {% endif %}
+        {# Prefer the currently open customer section when it would otherwise be omitted. #}
+        {% set current_shortcut = shortcuts|selectattr('3')|list %}
+        {% set visible_shortcuts = shortcuts[:2] %}
+        {% if current_shortcut and current_shortcut[0] not in visible_shortcuts %}{% set visible_shortcuts = shortcuts[:1] + current_shortcut %}{% endif %}
+        {% for href,label,icon,active in visible_shortcuts %}<a href="{{href}}"{% if active %} class="active" aria-current="page"{% endif %}><i class="fas {{icon}}" aria-hidden="true"></i><span>{{label}}</span></a>{% endfor %}
+        <a href="{{url_for('reseller.member_wallet')}}"{% if section in ('billing','wallet') %} class="active" aria-current="page"{% endif %}><i class="fas fa-wallet" aria-hidden="true"></i><span>Billing</span></a>
+        <button type="button" class="nova-shortcut-more" data-mobile-more aria-controls="panel-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6" height="6" rx="1.5"/><rect x="14.5" y="3.5" width="6" height="6" rx="1.5"/><rect x="3.5" y="14.5" width="6" height="6" rx="1.5"/><path d="M17.5 14.5v6m-3-3h6"/></svg><span>More</span></button>
+      {% else %}
       <a
         href="{{ url_for('index') }}"
         class="{{ 'active' if request.endpoint == 'index' else '' }}"
@@ -873,6 +1025,7 @@
         class="{{ 'active' if request.endpoint == 'settings_page' else '' }}"
         ><i class="fas fa-gear"></i><span>Settings</span></a
       >
+      {% endif %}
     </nav>
     <dialog
       class="nx-command"
@@ -897,7 +1050,7 @@
       <p id="nx-command-empty" hidden>No matching pages.</p>
       <small>Navigate with Tab · Close with Esc</small>
     </dialog>
-{% if not tenant %}    <dialog
+{% if not tenant and not team_mode %}    <dialog
       id="account-dialog"
       class="account-dialog"
       aria-labelledby="account-title"
@@ -906,12 +1059,13 @@
         <header>
           <div>
             <span class="ws-eyebrow">YOUR ACCOUNT</span>
-            <h2 id="account-title">Profile & appearance</h2>
+            <h2 id="account-title">Profile & appearance</h2><p class="nova-profile-only account-subtitle">Personalize your operator workspace.</p>
           </div>
           <button type="button" data-account-close aria-label="Close profile">
-            ×
+            <span aria-hidden="true">×</span>
           </button>
         </header>
+        <div class="account-content"><section class="account-profile-column">
         <div class="account-identity">
           <span data-account-avatar class="account-avatar-large"></span>
           <div>
@@ -922,7 +1076,7 @@
           </div>
         </div>
         <fieldset>
-          <legend>Choose an avatar</legend>
+          <legend><i class="fas fa-icons nova-profile-only" aria-hidden="true"></i> Choose an avatar</legend>
           <div class="account-presets">
             {% for avatar in
             ['orbit','mountain','wave','forest','sunrise','initials','astronaut','fox','robot','owl','cat','prism']
@@ -938,7 +1092,7 @@
           </div>
         </fieldset>
         <label class="account-upload"
-          >Upload a picture<input
+          ><span><i class="fas fa-image nova-profile-only" aria-hidden="true"></i> Upload a picture</span><input
             id="account-image"
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -947,13 +1101,16 @@
             before saving.</small
           ></label
         >
+        <button type="button" class="nova-profile-only account-remove-picture" id="account-remove-picture"><i class="fas fa-trash-can" aria-hidden="true"></i> Remove custom picture</button>
+        </section><section class="account-settings-column">
         <fieldset class="auth-preferences">
-          <legend>Login & registration</legend>
+          <legend><i class="fas fa-right-to-bracket nova-profile-only" aria-hidden="true"></i> Login & registration</legend>
           <label
             >Page style<select id="account-auth-design">
               <option value="follow">Follow workspace</option>
               <option value="modern">Modern</option>
               <option value="legacy">Legacy</option>
+              <option value="nova">Nova</option>
             </select></label
           ><small
             >Saved on this browser. Uses your selected light or dark
@@ -961,33 +1118,39 @@
           >
         </fieldset>
         <fieldset class="workspace-preferences">
-          <legend>Workspace appearance</legend>
-          <small>Saved on this browser. Modern layout only.</small
+          <legend><i class="fas fa-sliders nova-profile-only" aria-hidden="true"></i> Workspace appearance</legend>
+          <small>Saved on this browser. Modern and Nova layouts.</small
           ><label
-            >Sidebar lighting<select id="workspace-lighting">
+            ><span><i class="fas fa-wand-magic-sparkles nova-profile-only" aria-hidden="true"></i> Sidebar lighting</span><select id="workspace-lighting">
               <option value="subtle">Ambient violet</option>
               <option value="aurora">Violet & blue</option>
               <option value="none">Plain</option>
             </select></label
           ><label
-            >Motion<select id="workspace-motion">
+            ><span><i class="fas fa-wave-square nova-profile-only" aria-hidden="true"></i> Motion</span><select id="workspace-motion">
               <option value="auto">Follow device preference</option>
+              <option value="dynamic">Dynamic (full effects)</option>
+              <option value="calm">Calm</option>
               <option value="off">Off</option>
             </select></label
           ><label
-            >Navigation spacing<select id="workspace-density">
+            ><span><i class="fas fa-bars nova-profile-only" aria-hidden="true"></i> Navigation spacing</span><select id="workspace-density">
               <option value="comfortable">Comfortable</option>
               <option value="compact">Compact</option>
             </select></label
           >
+          <label class="nova-profile-only"><span><i class="fas fa-table-cells-large" aria-hidden="true"></i> Workspace density</span><select id="nova-workspace-density"><option value="compact">Compact</option><option value="balanced">Balanced</option><option value="comfortable">Comfortable</option></select></label>
         </fieldset>
+        <fieldset class="nova-profile-only account-theme-options"><legend><i class="fas fa-circle-half-stroke" aria-hidden="true"></i> Color mode</legend><div class="account-theme-buttons" role="group" aria-label="Color mode"><button type="button" data-theme-choice="light" aria-pressed="false"><i class="fas fa-sun" aria-hidden="true"></i> Light</button><button type="button" data-theme-choice="auto" aria-pressed="false"><i class="fas fa-desktop" aria-hidden="true"></i> System</button><button type="button" data-theme-choice="dark" aria-pressed="false"><i class="fas fa-moon" aria-hidden="true"></i> Dark</button></div><small>Applies immediately to this browser.</small></fieldset>
+        <button type="button" id="account-reset-appearance" class="nova-profile-only account-reset"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reset browser appearance</button>
+        </section></div>
         <p id="account-status" role="status"></p>
         <footer>
           <a href="{{ url_for('settings_page') }}?tab=admin"
-            >Password & security</a
+            ><i class="fas fa-shield-halved nova-profile-only" aria-hidden="true"></i> Password & security</a
           ><button type="submit" id="account-save" class="btn">
-            Save profile</button
-          ><a class="account-signout" href="{{ url_for('logout') if not tenant else '#' }}" {% if tenant %}data-reseller-logout{% endif %}
+            <i class="fas fa-check nova-profile-only" aria-hidden="true"></i> Save profile</button
+          ><a class="account-signout" href="{{ url_for('logout') if not tenant else url_for('reseller.logout') }}"
             ><i class="fas fa-right-from-bracket"></i> Sign out</a
           >
         </footer>
@@ -997,10 +1160,20 @@
       defer
       src="{{ url_for('static', filename='js/account-profile.js') }}"
     ></script>{% endif %}
-{% endif %}    {% if tenant %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-polish.css')}}">{% endif %}{% if not tenant and request.endpoint in ('reseller.admin_page','users','subscriptions_page') %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-visibility.css',v='20261127f')}}"><script defer src="{{url_for('reseller.static',filename='js/reseller-visibility.js',v='dialogs')}}"></script>{% endif %}
+{% endif %}    {% if tenant %}{% include 'reseller/nova-appearance.html' %}<script defer src="{{url_for('static',filename='js/nova-reseller-appearance.js')}}"></script>{% endif %}{% if not tenant and not team_mode and request.endpoint in ('reseller.admin_page','users','subscriptions_page') %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-visibility.css')}}"><script defer src="{{url_for('reseller.static',filename='js/reseller-visibility.js')}}"></script>{% endif %}
+    {% if tenant or current_user.is_authenticated %}
+    {% from 'nova-logout-content.html' import contents as logout_contents with context %}
+    <dialog id="nova-logout-dialog" aria-labelledby="nova-logout-title" aria-describedby="nova-logout-description" data-leave-label="{{'Sign out' if tenant or team_mode else 'Sign out all admin sessions'}}">{{ logout_contents(true, tenant) }}</dialog>
+    <script defer src="{{url_for('static',filename='js/nova-logout.js')}}"></script>
+    {% endif %}
     {% block body_extras %}{% endblock %}
 
-    <script src="{{ url_for('static', filename='js/visual-preferences.js') }}"></script>
+
+
+  <script defer src="{{url_for('static',filename='js/nova-mission-control.js')}}"></script>
   <script defer src="{{url_for('static',filename='js/sidebar-overflow.js')}}"></script>
+  <script defer src="{{ url_for('static', filename='js/nova-adaptive.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/peer-content-protection.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/nova-notification-position.js') }}"></script>
 </body>
 </html>

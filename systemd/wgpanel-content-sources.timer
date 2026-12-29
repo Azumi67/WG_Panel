@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh approved DNS category candidates daily
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+Unit=wgpanel-content-sources.service
+[Install]
+WantedBy=timers.target

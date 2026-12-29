@@ -4,6 +4,7 @@ import os
 import re
 import socket
 import subprocess
+from agent import network_security as network_fs
 from panel_core.awg_runtime import tool, is_awg, persist_peer, service_action, locked_peer
 from panel_core.endpoint_values import _host_port, _norm_hostport
 
@@ -17,7 +18,7 @@ def _host_peer(peer: Peer):
 def iface_devname(iface):
     import os
     name = iface.name or os.path.splitext(os.path.basename(iface.path))[0]
-    return name.split(':')[-1]
+    return network_fs.interface_name(name.split(':')[-1])
 
 _WG_KEY_RE = re.compile(r'^[A-Za-z0-9+/]{43}=$')
 
@@ -223,6 +224,10 @@ def _wg_enable(peer):
 
     if not host_cidr:
         raise RuntimeError('Peer WireGuard address is missing.')
+    if not _valid_wg_key(peer.public_key):
+        raise ValueError('Invalid peer public key.')
+    if peer.persistent_keepalive and not 0 <= int(peer.persistent_keepalive) <= 65535:
+        raise ValueError('Invalid peer keepalive.')
 
     cmd = [
         tool(dev),
@@ -286,6 +291,8 @@ def _wg_enable(peer):
 
 @locked_peer
 def _wg_disable(peer):
+    if not _valid_wg_key(peer.public_key):
+        raise ValueError('Invalid peer public key.')
     dev = iface_devname(peer.iface)
     host_cidr = _host_peer(peer)
 
@@ -396,8 +403,7 @@ def _read_iface_conf(conf_path: str | None) -> str | None:
 
 def _peer_in_conf(conf_path, public_key):
     try:
-        with open(conf_path, 'r') as f:
-            lines = f.readlines()
+        lines = network_fs.read_private(conf_path).decode('utf-8').splitlines(keepends=True)
         i = 0
         while i < len(lines):
             line = lines[i].strip().lower()
@@ -426,30 +432,8 @@ def _norm_conftext(txt: str) -> str:
     return txt
 
 def _write_conf_atomic(conf_path: str, text_body: str):
-    directory = os.path.dirname(conf_path) or '.'
-    os.makedirs(directory, exist_ok=True)
+    network_fs.atomic_private(conf_path, text_body, create=True)
 
-    try:
-        mode = os.stat(conf_path).st_mode & 0o777
-    except OSError:
-        mode = 0o600
-
-    import tempfile
-    fd, tmp_path = tempfile.mkstemp(prefix='.wgconf.', dir=directory)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-            handle.write(text_body)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(tmp_path, mode)
-        os.replace(tmp_path, conf_path)
-        tmp_path = None
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
 
 def _wg_peer_keys(dev: str) -> set:
     keys = set()
@@ -499,13 +483,16 @@ def _wg_transfer_bytes(peer):
     rx, tx = _wg_rx_tx(peer)
     return rx + tx
 
-def _iface_down(name: str):
+def _iface_down(name: str, conf_path=None):
+    name = network_fs.interface_name(name)
     if is_awg(name):
         service_action(name, 'stop')
         return
+    if conf_path is not None:
+        network_fs.check_file(conf_path)
     try:
         subprocess.check_call(
-            ['wg-quick', 'down', name],
+            ['wg-quick', 'down', conf_path or name],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6.0
         )
         return

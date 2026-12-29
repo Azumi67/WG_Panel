@@ -3,35 +3,37 @@
   rel="stylesheet"
   href="{{ url_for('static', filename='css/nodes.css') }}"
 />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-infrastructure.css') }}" />
 {% endblock %} {% block responsive_extras %}{% endblock %} {% block content %}
-<div class="nodes-page">
-  <header class="nodes-header">
-    <div class="nodes-header__identity">
+{% import 'nova-room-elements.html' as room %}
+<div class="nodes-page nova-fleet-workspace">
+  <header id="nova-unified-header" class="nova-pan-header nodes-header nova-unified-header">{% with pan_kind='nodes' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    <div class="nodes-header__identity nuh-copy">
       <span class="nodes-header__icon" aria-hidden="true"
         ><i class="fas fa-server"></i
       ></span>
       <div>
-        <span class="nodes-kicker">FLEET / NODE MANAGEMENT</span>
-        <h1>Infrastructure</h1>
+        <span class="nodes-kicker">REMOTE FLEET</span>
+        <h1>Nodes</h1>
         <p>
-          Manage remote WireGuard and AmneziaWG agents, availability, peer load, and interface
-          state from one workspace.
+          Monitor remote agents, their interfaces and connected peers.
         </p>
       </div>
     </div>
-    <div class="nodes-header__actions">
+    {{ room.fleet() }}
+    <div class="nodes-header__actions nuh-actions">
       <div class="nodes-sync" aria-label="Node refresh state">
         <span id="nodes-sync-dot" class="nodes-sync-dot is-idle"></span
         ><span id="nodes-sync-text">Ready</span>
       </div>
       <button
-        id="nodes-refresh"
+        id="nodes-refresh" aria-label="Refresh node inventory" title="Refresh node inventory"
         class="nodes-btn nodes-btn--quiet"
         type="button"
       >
         <i class="fas fa-rotate-right"></i><span>Refresh</span>
       </button>
-      <button type="button" class="nodes-btn nodes-btn--quiet" data-open-updates><i class="fas fa-rotate"></i><span>Updates</span></button>
+      <button type="button" class="nodes-btn nodes-btn--quiet" data-open-updates aria-label="Open panel Update Center" title="Open panel Update Center"><i class="fas fa-cloud-arrow-up" aria-hidden="true"></i><span>Updates</span></button>
       <button
         id="open-node-modal"
         class="nodes-btn nodes-btn--primary"
@@ -68,6 +70,8 @@
         </div>
         <span id="nodes-reachable" class="sr-only">0</span>
       </div>
+    {{ room.metric('nodes') }}
+    <button type="button" class="nova-infra-only nu-node-summary-filter" data-nu-filter="all" aria-pressed="false" title="All nodes"><i class="fas fa-filter" aria-hidden="true"></i><span>All nodes</span></button>
     </article>
 
     <article class="nodes-summary__card">
@@ -79,7 +83,14 @@
           <span>Remote peers</span><strong id="nodes-peers">0</strong>
         </div>
         <p id="nodes-peer-note">No remote peers</p>
+        <div class="nodes-summary__states">
+          <span class="is-online"><i></i><b id="nodes-peer-online">0</b> online</span>
+          <span class="is-disabled"><i></i><b id="nodes-peer-blocked">0</b> blocked</span>
+          <span class="is-blue"><i></i><b id="nodes-peer-nodes">0</b> nodes with peers</span>
+        </div>
       </div>
+    {{ room.metric('peers') }}
+    <button type="button" class="nova-infra-only nu-node-summary-filter" data-nu-filter="with-peers" aria-pressed="false" title="With peers"><i class="fas fa-filter" aria-hidden="true"></i><span>With peers</span></button>
     </article>
 
     <article class="nodes-summary__card">
@@ -91,7 +102,14 @@
           <span>Interfaces</span><strong id="nodes-interfaces">0</strong>
         </div>
         <p id="nodes-iface-note">No interfaces</p>
+        <div class="nodes-summary__states">
+          <span class="is-online"><i></i><b id="nodes-iface-up">0</b> up</span>
+          <span class="is-offline"><i></i><b id="nodes-iface-down">0</b> down</span>
+          <span class="is-blue"><i></i><b id="nodes-iface-nodes">0</b> nodes reporting</span>
+        </div>
       </div>
+    {{ room.metric('interfaces') }}
+    <button type="button" class="nova-infra-only nu-node-summary-filter" data-nu-filter="with-interfaces" aria-pressed="false" title="With interfaces"><i class="fas fa-filter" aria-hidden="true"></i><span>With interfaces</span></button>
     </article>
 
     <article class="nodes-summary__card nodes-summary__card--alert">
@@ -103,20 +121,28 @@
           <span>Alerts</span><strong id="nodes-attention">0</strong>
         </div>
         <p id="nodes-attention-note">Nothing needs attention</p>
+        <div class="nodes-summary__states">
+          <span class="is-offline"><i></i><b id="nodes-alert-offline">0</b> unreachable</span>
+          <span class="is-amber"><i></i><b id="nodes-alert-iface">0</b> interfaces down</span>
+          <span class="is-disabled"><i></i><b id="nodes-alert-peers">0</b> blocked peers</span>
+        </div>
       </div>
+    {{ room.metric('alerts') }}
+    <button type="button" class="nova-infra-only nu-node-summary-filter" data-nu-filter="attention" aria-pressed="false" title="Filter nodes with one or more alerts"><i class="fas fa-filter" aria-hidden="true"></i><span>Needs attention</span></button>
     </article>
   </section>
 
   <section class="nodes-workspace">
+    <div class="nova-fleet-directory">
     <div class="nodes-workspace__head">
       <div>
         <span class="nodes-kicker">Inventory</span>
-        <h2>Remote servers</h2>
-        <p>Search, filter, and manage agents without opening each server.</p>
+        <h2><span class="nova-infra-only nova-directory-icon"><i class="fas fa-server" aria-hidden="true"></i></span>Node directory</h2>
+        <p>Select a node to inspect its latest agent report.</p>
       </div>
-      <div class="nodes-workspace__hint">
+      <div class="nova-infra-only nova-directory-actions"><div class="nu-node-views" role="group" aria-label="Node directory view"><button type="button" data-nu-node-view="list" aria-label="List view" title="List view" aria-pressed="true"><i class="fas fa-list" aria-hidden="true"></i></button><button type="button" data-nu-node-view="cards" aria-label="Card view" title="Card view" aria-pressed="false"><i class="fas fa-table-cells-large" aria-hidden="true"></i></button></div><button type="button" class="nodes-btn nodes-btn--primary" data-nova-add-node><i class="fas fa-plus"></i> Add node</button></div><div class="nodes-workspace__hint">
         <i class="fas fa-circle-info"></i
-        ><span>Paused nodes remain saved and are not health-probed.</span>
+        ><span>Node health is based on reachability and the latest summary reported by each agent.</span>
       </div>
     </div>
 
@@ -150,10 +176,15 @@
           <i class="fas fa-users"></i>With peers
           <b id="nodes-filter-peers">0</b>
         </button>
+        <button type="button" class="nova-infra-only nu-node-extra-filter" data-node-filter="with-interfaces"><i class="fas fa-network-wired"></i>Interfaces <b id="nu-filter-interfaces">0</b></button>
+        <button type="button" class="nova-infra-only nu-node-extra-filter" data-node-filter="attention"><i class="fas fa-triangle-exclamation"></i>Attention <b id="nu-filter-attention">0</b></button>
       </div>
     </div>
 
+    <div class="nova-node-directory-head nova-infra-only"><span>Node / agent endpoint</span><span>Reachability</span><span>Peers</span><span>Interfaces</span><span></span></div>
+    <div id="nu-node-loading" class="nova-infra-only nu-node-loading" role="status" hidden><svg viewBox="0 0 100 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M24 24H76" stroke-dasharray="3 3"/><path class="nu-node-load-flow" d="M24 24H76" pathLength="100" stroke-dasharray="18 82"/><rect x="4" y="10" width="20" height="28" rx="4"/><rect x="40" y="5" width="20" height="38" rx="4"/><rect x="76" y="10" width="20" height="28" rx="4"/><path d="M9 18h10m-10 8h10m26-13h10m-10 8h10m-10 8h10m26-11h10m-10 8h10"/></g></svg><strong>Synchronizing fleet</strong><small>Retrieving agent reports</small></div>
     <div id="nodes-grid" class="nodes-grid" aria-live="polite"></div>
+
 
     <div id="nodes-empty" class="nodes-empty" hidden>
       <span class="nodes-empty__icon"><i class="fas fa-server"></i></span>
@@ -170,11 +201,12 @@
       >
         <i class="fas fa-plus"></i> Add node
       </button>
-      <small
-        >Node health is based on agent reachability and the latest summary
-        returned by that server.</small
-      >
+      <button class="nodes-btn nodes-btn--quiet" id="nova-clear-node-filters" type="button" hidden>Clear filters</button>
     </div>
+    <footer class="nova-infra-only nova-fleet-pagination"><span id="nova-fleet-range" aria-live="polite"></span><div><button type="button" class="nodes-btn nodes-btn--quiet" id="nova-fleet-prev" aria-label="Previous page"><i class="fas fa-chevron-left"></i></button><span id="nova-fleet-page"></span><button type="button" class="nodes-btn nodes-btn--quiet" id="nova-fleet-next" aria-label="Next page"><i class="fas fa-chevron-right"></i></button><select id="nova-fleet-size" aria-label="Nodes per page" class="nodes-input"><option value="8">8 / page</option><option value="16">16 / page</option><option value="32">32 / page</option></select></div></footer>
+    </div>
+    <aside id="nova-node-inspector" class="nova-infra-only nova-node-inspector" aria-label="Selected node" hidden></aside>
+    <section class="nova-infra-only nova-fleet-insights" aria-label="Fleet insights"><h2><i class="fas fa-chart-simple"></i> Fleet insights</h2><p>Latest reported inventory and reachability.</p><div class="nova-fleet-facts"><div><i class="fas fa-heart-pulse"></i><strong id="nova-fleet-availability">—</strong><small>Reachable / monitored</small></div><div><i class="fas fa-user-group"></i><strong id="nova-fleet-peer-online">—</strong><small>Online peers reported</small></div><div><i class="fas fa-network-wired"></i><strong id="nova-fleet-if-up">—</strong><small>Interfaces up / reported</small></div><div><i class="fas fa-clock"></i><strong id="nova-fleet-last">—</strong><small>Latest recorded contact</small></div></div></section>
   </section>
 </div>
 
@@ -192,7 +224,7 @@
         <div>
           <span class="nodes-kicker">Remote agent</span>
           <h2 id="node-mini-title">Add node</h2>
-          <p>Connect a WireGuard node API to this panel.</p>
+          <p>Register a remote node and keep its monitoring credentials in Nova.</p>
         </div>
       </div>
       <button
@@ -275,7 +307,7 @@
           panel to the node agent.</span
         >
       </div>
-      <div class="nodes-modal__footer">
+      <p id="nova-node-save-status" class="nova-infra-only nova-node-save-status" role="status" hidden></p><div class="nodes-modal__footer">
         <button
           type="button"
           class="nodes-btn nodes-btn--quiet"
@@ -318,6 +350,7 @@
       ok = root.querySelector('[data-act="ok"]'),
       cancel = root.querySelector('[data-act="cancel"]');
     window.uiConfirm = function (options = {}) {
+      if(window.wgConfirm)return window.wgConfirm(options);
       title.textContent = options.title || "Confirm action";
       body.textContent = options.body || "";
       ok.textContent = options.okText || "OK";
@@ -350,5 +383,5 @@
     };
   })();
 </script>
-<script defer src="{{ url_for('static', filename='js/nodes.js', ui='protocolinventory1') }}"></script>
+<script defer src="{{ url_for('static', filename='js/nodes.js') }}"></script>
 {% endblock %}

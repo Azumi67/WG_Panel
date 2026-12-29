@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "nova-room-elements.html" as room %}
+{% block title %}AdGuard · WG Panel{% endblock %}
+{% block head_extras %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-content-protection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/adguard-workspace.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/adguard-compact.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/adguard-directory.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/adguard-policy-editor.css') }}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/adguard-policy-controls.css')}}">
+{% endblock %}
+{% block content %}
+<div id="content-protection" class="adguard-workspace cp-card">
+  {% include 'adguard-hero.html' %}
+  <div class="ag-overview-strip"><div class="ag111-engine-state"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><div class="ag-summary-state"><span id="cp-state" class="cp-status" role="status">Checking…</span><small id="ag-summary-engine" data-tone="blue" aria-live="polite">Checking controller…</small></div></div><div><strong id="cp-interface-count">—</strong><small>Protected interfaces</small></div><div><strong id="cp-profile-count">—</strong><small>Running policies</small></div><small id="cp-host-hint" hidden>Checking…</small><button type="button" id="ag115-worker" class="ag115-worker ag116-worker-button" title="Provisioning worker status and maintenance" aria-haspopup="dialog"><i class="fas fa-gears" aria-hidden="true"></i> <span id="ag115-worker-label">Worker checking</span><i class="fas fa-chevron-down ag116-worker-chevron" aria-hidden="true"></i></button><div class="ag-head-actions"><button class="ag111-sync" type="button" data-cp-action="status" title="Check host status" aria-label="Check host status"><i class="fas fa-rotate" aria-hidden="true"></i> <span id="ag111-sync-text">Checking…</span></button><label class="ag11-master-control ag117-switch" data-state="unknown"><span><strong>Host protection</strong><b id="ag11-master-label">Checking…</b></span><input id="ag11-master" type="checkbox" role="switch" aria-label="Global protection on selected host" disabled></label><div class="ag-host-row"><div class="ag-host-control"><select class="input" id="cp-target" hidden tabindex="-1" aria-hidden="true"><option value="local">Local server</option></select><button id="cp-host-button" type="button" class="ag-host-button" aria-expanded="false" aria-controls="cp-host-menu"><i class="fa-solid fa-server" aria-hidden="true"></i><span>Local server</span><i class="fa-solid fa-chevron-down ag-host-chevron" aria-hidden="true"></i></button><div id="cp-host-menu" class="ag-host-menu" hidden></div></div></div><button type="button" class="btn secondary" id="ag-setup-open"><i class="fa-solid fa-download" aria-hidden="true"></i> <span>Setup</span></button></div></div>
+
+  <div id="ag-engine-update-notice" class="ag105-engine-notice" hidden><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div role="status"><strong id="ag105-engine-title">Engine update required</strong><small id="ag105-engine-detail"></small></div><button class="btn secondary" type="button" id="ag105-engine-setup">Review setup</button></div>
+  {% include 'content-protection.html' %}
+  {% include 'adguard-transition.html' %}
+  <dialog id="ag116-worker-dialog" class="ag7-dialog ag116-worker-dialog" aria-labelledby="ag116-worker-title">
+    <div class="ag116-worker-heading"><span class="ag117-worker-icon"><i class="fas fa-gears" aria-hidden="true"></i></span><div><small>Service maintenance</small><h2 id="ag116-worker-title">Provisioning worker</h2></div><button type="button" id="ag116-worker-close" class="btn secondary" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+    <div class="ag117-worker-status" id="ag117-worker-card" data-phase="working"><span class="ag117-worker-signal" aria-hidden="true"></span><div><strong id="ag117-worker-title">Checking service</strong><p id="ag116-worker-state" role="status" aria-live="polite">Reading runtime status…</p></div></div>
+    <div class="ag117-worker-facts"><div><small>Service</small><strong>Provisioning</strong></div><div><small>Panel & VPN</small><strong>Not restarted</strong></div></div>
+    <details class="ag117-worker-details"><summary><i class="fas fa-circle-info" aria-hidden="true"></i> Maintenance details</summary><p>Reloads installed code on an idle native provisioning service. Queued or running operations prevent restart. No new panel release is downloaded; AdGuard controller updates are separate.</p><code>wg-provision.service</code></details>
+    <div class="ag116-worker-actions"><button class="btn secondary" type="button" id="ag116-worker-check"><i class="fas fa-rotate" aria-hidden="true"></i> Check status</button><button class="btn" type="button" id="ag116-worker-restart" disabled><i class="fas fa-power-off" aria-hidden="true"></i> Restart worker</button></div>
+  </dialog>
+</div>
+{% endblock %}
+{% block body_extras %}<script defer src="{{ url_for('static', filename='js/content-protection.js') }}"></script>{% endblock %}

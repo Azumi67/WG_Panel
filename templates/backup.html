@@ -10,24 +10,27 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/backup.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/backup-dark.css') }}">
 {% endblock %}
-{% block final_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/backup-workspace.css', ui='backup-encryption-setup') }}">{% endblock %}
+{% block final_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/backup-workspace.css') }}">{% endblock %}
 {% block responsive_extras %}
 {% endblock %}
 
 
 {% block content %}
-<div class="backup-shell bk-reworked" data-database-backend="{{ database_backend|default('') }}" data-backup-encryption="{{ backup_encryption|default('disabled') }}">
-  <div class="bk-top">
-    <div class="bk-title">
-      <h1><i class="fas fa-box-archive"></i> Backup & restore</h1>
+<div class="backup-shell bk-reworked bk-nova-suite" data-database-backend="{{ database_backend|default('') }}" data-backup-encryption="{{ backup_encryption|default('disabled') }}">
+  <div class="nova-pan-header bk-top bk-recovery-header nv-stable-hero">{% with pan_kind='backup' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    <div class="bk-title nv-hero-copy">
+      <span class="bk-kicker">NOVA / RECOVERY ROOM</span>
+      <h1><i class="fas fa-box-archive bk-standard-icon" aria-hidden="true"></i> Backup &amp; restore</h1>
       <p>Download, inspect and recover your panel data.</p>
     </div>
-    <div class="bk-pills"><span id="status-pill" class="bk-pill muted">Status: Loading</span><span id="next-run-pill" class="bk-pill muted">Next: —</span></div>
+    <div class="bk-hero-art nv-hero-art">{% include "nova-backup-room.html" %}</div>
+    <div class="bk-pills bk-hero-status nv-hero-actions"><span id="status-pill" class="bk-pill muted">Status: Loading</span><span id="next-run-pill" class="bk-pill muted">Next: —</span></div>
   </div>
 
+  <div id="bk-initial-loading" class="bk-initial-loading" role="status" hidden><span class="bk-init-icon" aria-hidden="true"><i class="fas fa-database"></i><i class="fas fa-box-archive"></i></span><div><strong>Loading backup workspace</strong><small>Reading backup history and schedule</small></div><span class="bk-init-track" aria-hidden="true"></span></div>
   <div id="restore-maintenance-status" class="bk-result" role="status" aria-live="polite" hidden></div>
 
-  <nav class="bk-tabs" aria-label="Backup tabs">
+  <nav class="bk-tabs nb-tabs" aria-label="Backup tabs">
     <button class="bk-tab active" type="button" data-bk-tab="backup"><i class="fas fa-download"></i> Backup</button>
     <button class="bk-tab" type="button" data-bk-tab="restore"><i class="fas fa-rotate-left"></i> Restore</button>
     <button class="bk-tab" type="button" data-bk-tab="auto"><i class="fas fa-clock-rotate-left"></i> Auto-backup</button>
@@ -35,11 +38,11 @@
   </nav>
 
   <section class="bk-tab-panel active" data-bk-panel="backup">
-    <div class="bk-grid">
-      <div class="bk-card">
+    <div class="bk-grid nb-export-grid">
+      <div class="bk-card nb-export-card">
         <div class="bk-head"><div class="ttl"><i class="fas fa-download"></i> Create backup</div><span id="full-last" class="bk-pill muted">Last: —</span></div>
         <div class="bk-body">
-          <div class="bk-download-grid">
+          <div class="bk-download-grid nb-archive-grid">
           <div class="bk-hero bk-download-card">
             <div><span class="bk-download-symbol"><i class="fas fa-box-archive"></i></span><div class="name">Full backup</div><div class="desc">Database, panel settings and optional WireGuard and AmneziaWG configurations.</div></div>
             <button id="btn-full" class="bk-primary-btn" type="button"><i class="fas fa-cloud-arrow-down"></i> Download</button>
@@ -47,12 +50,13 @@
           <div class="bk-mini bk-download-card"><div><span class="bk-download-symbol"><i class="fas fa-database"></i></span><div class="name">Database</div><div class="desc">Customers, resellers and purchases.</div><div id="db-last" class="bk-subline">Last: —</div></div><button id="btn-db" class="bk-btn" type="button"><i class="fas fa-download"></i> Download</button></div>
             <div class="bk-mini bk-download-card"><div><span class="bk-download-symbol"><i class="fas fa-sliders"></i></span><div class="name">Settings</div><div class="desc">Panel configuration files.</div><div id="settings-last" class="bk-subline">Last: —</div></div><button id="btn-settings" class="bk-btn" type="button"><i class="fas fa-download"></i> Download</button></div>
           </div>
+          <div class="nb-export-options">
           <h3 class="bk-option-heading">Download options</h3>
           <div class="bk-switch-row">
             <label class="bk-switch"><input id="include-wg" type="checkbox"><span class="track"></span><span>Include WG / AWG configs</span></label>
             <label class="bk-switch"><input id="send-telegram" type="checkbox"><span class="track"></span><span>Send copy to Telegram</span></label>
           </div>
-          <div class="bk-compact-note bk-small" id="backup-encryption-note" role="status"><i class="fas fa-shield-halved"></i> <span id="backup-encryption-message">{% if backup_encryption == "enabled" %}Encrypted exports enabled (AES-256-GCM). Keep the backup password separately. Older archives may be unencrypted.{% elif backup_encryption == "error" %}Backup password configuration is invalid or missing. Exports are blocked until corrected.{% else %}Exports are unencrypted. Enable backup encryption below. Telegram delivery requires encryption.{% endif %}</span></div>
+          <div class="bk-compact-note bk-small" id="backup-encryption-note" role="status"><i class="fas fa-shield-halved"></i> <span id="backup-encryption-message">{% if backup_encryption == "enabled" %}Encrypted exports enabled (AES-256-GCM). Keep the backup password separately. Account password hashes and short links are stored in the database dump; encrypted credentials require the original field encryption keys. Older archives may be unencrypted.{% elif backup_encryption == "error" %}Backup password configuration is invalid or missing. Exports are blocked until corrected.{% else %}New exports are blocked until backup encryption is enabled. Older trusted archives may still be restored.{% endif %}</span></div>
           {% if backup_encryption != "enabled" %}
           <details class="bk-offline-guide" id="backup-encryption-setup">
             <summary><i class="fas fa-lock"></i> Enable backup encryption</summary>
@@ -70,9 +74,10 @@
           {% if database_backend == 'postgresql' %}
           {% include "backup_offline_restore.html" %}
           {% endif %}
+          </div>
         </div>
       </div>
-      <aside class="bk-card">
+      <aside class="bk-card nb-export-preview">
         <div class="bk-head"><div class="ttl"><i class="fas fa-list-check"></i> Backup contents</div></div>
         <div class="bk-body">
           <div id="live-backup-preview" class="bk-preview">
@@ -149,7 +154,7 @@
 
               <div class="bk-server-compact">
                 <div class="bk-server-title"><i class="fas fa-server"></i> Server settings</div>
-                <div class="bk-mode-grid compact">
+                <div class="bk-mode-grid compact" id="bk-server-mode-choices" role="group" aria-label="Server settings mode">
                   <label class="bk-mode"><input type="radio" name="server-settings-mode" value="keep" checked><div><strong>Keep current</strong><span>Recommended for this panel.</span></div></label>
                   <label class="bk-mode"><input type="radio" name="server-settings-mode" value="saved"><div><strong>Use saved</strong><span>Only for same-server restore.</span></div></label>
                   <label class="bk-mode"><input type="radio" name="server-settings-mode" value="custom"><div><strong>Custom</strong><span>Migration or new server.</span></div></label>
@@ -211,7 +216,11 @@
   </section>
 
   <section class="bk-tab-panel" data-bk-panel="history">
-    <div class="bk-card"><div class="bk-head"><div class="ttl"><i class="fas fa-list-ul"></i> Restore history</div></div><div class="bk-body"><p class="bk-muted" id="bk-history-empty">No managed restore result loaded.</p><div id="bk-history-result" hidden></div><div id="bk-history-list" aria-live="polite"></div><a class="bk-btn" href="{{ url_for('logs_page') }}">Activity logs</a></div></div>
+    <div class="bk-card bk121-history"><div class="bk-head"><div class="ttl"><i class="fas fa-list-ul" aria-hidden="true"></i> Restore history</div></div><div class="bk-body">
+      <p class="bk-muted" id="bk-history-empty" role="status">No managed restore result loaded.</p>
+      <div id="bk-history-result" hidden></div>
+      <div id="bk-history-list" aria-live="polite"></div>
+    </div></div>
   </section>
   <section class="bk-tab-panel" data-bk-panel="auto">
     <div class="bk-grid">
@@ -391,5 +400,7 @@
 {% endblock %}
 
 {% block body_extras %}
-<script defer src="{{ url_for('static', filename='js/backup.js', ui='backup-encryption-setup') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-backup-suite.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-backup-controls.css') }}">
+<script defer src="{{ url_for('static', filename='js/backup.js') }}"></script>
 {% endblock %}

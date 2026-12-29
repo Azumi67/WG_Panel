@@ -1,0 +1,21 @@
+{% import 'nova-room-elements.html' as room %}
+<svg class="nova-console-art" viewBox="-59 0 579 170" aria-hidden="true" focusable="false" fill="none">
+ <defs><radialGradient id="ps-ambient"><stop stop-color="#a88be9" stop-opacity=".24"/><stop offset="1" stop-color="#a88be9" stop-opacity="0"/></radialGradient><linearGradient id="ps-desk" x2="1" y2="1"><stop stop-color="#a88be9" stop-opacity=".30"/><stop offset="1" stop-color="#a88be9" stop-opacity=".06"/></linearGradient><radialGradient id="ps-lamp"><stop stop-color="#edc78c" stop-opacity=".35"/><stop offset="1" stop-color="#edc78c" stop-opacity="0"/></radialGradient></defs>
+ <g class="nup-peer-window" opacity=".82" transform="translate(12 9) scale(.86)">{{ room.window(0,0) }}</g>
+ <g class="nco-floor-tree">{{ room.tree(-48,66) }}</g>
+ <ellipse cx="270" cy="85" rx="244" ry="80" fill="url(#ps-ambient)"/>
+ <g stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M16 127 84 105H454L505 127 433 150H82Z" fill="url(#ps-desk)" opacity=".85"/><path d="M16 127v8l66 23h351l72-23v-8M82 150v8m351-8v8M91 158v8m330-8v8" opacity=".5"/><path d="M106 115H407M88 123H445M112 134H462" opacity=".12"/>
+  <ellipse class="studio-glow" cx="83" cy="88" rx="65" ry="48" fill="url(#ps-lamp)" stroke="none"/><path d="M44 119h51m-25 0V72l22-27" stroke="#c9ae8e" stroke-width="2.7"/><path d="M80 39q18-12 32 1l6 19H74Z" fill="#c8a46f" fill-opacity=".25" stroke="#dfbd87"/><path d="M78 59h36" stroke="#efd2a1" stroke-width="2"/>
+  <rect x="119" y="21" width="165" height="92" rx="9" fill="var(--ops-inset)"/><rect x="126" y="28" width="151" height="75" rx="5" fill="var(--ops-surface)"/><path d="M201 113v13m-26 0h52" stroke-width="3"/><path d="M126 43h151" opacity=".4"/><circle cx="136" cy="35" r="2" fill="currentColor"/><path d="M145 35h35" opacity=".6"/>
+  {% for y in [56,73,90] %}<rect x="133" y="{{y-7}}" width="88" height="14" rx="4" fill="var(--ops-inset)"/><circle cx="143" cy="{{y-2}}" r="2.1"/><path d="M139 {{y+4}}q4-5 8 0M153 {{y}}h31M190 {{y}}h16" opacity=".7"/>{% endfor %}
+  <g transform="translate(250 73)"><circle r="19" fill="url(#ps-ambient)"/><circle r="16" stroke-dasharray="3 4" class="studio-orbit"/><path d="M0-11 9-6v8c0 5-9 10-9 10S-9 7-9 2v-8Z" stroke="var(--ops-teal)"/><path d="M-4 1l3 3 5-6" stroke="var(--ops-teal)"/></g>
+  <path class="studio-scan" d="M130 45h143v55H130Z" pathLength="100" stroke-dasharray="8 92" stroke-width="2"/><path d="M156 132h93l10 9H147Z" fill="var(--ops-inset)"/><path d="M161 135h77m-67 3h58" opacity=".5"/>
+  <g transform="translate(340 70)"><ellipse rx="45" ry="41" fill="url(#ps-ambient)" stroke="none"/><g class="studio-orbit"><ellipse rx="37" ry="30" stroke-dasharray="3 5" opacity=".7"/><circle cy="-30" r="3" fill="currentColor" stroke="none"/></g><g class="studio-float"><path d="M0-21 23-10v24L0 27-23 14v-24Z" fill="var(--ops-inset)"/><path d="M0-14 14-7v9c0 9-14 17-14 17S-14 11-14 2v-9Z" fill="url(#ps-ambient)" stroke="var(--ops-teal)"/><path d="M-5 2 0 7 8-4" stroke="var(--ops-teal)" stroke-width="2"/></g></g>
+  <path d="M280 103h24l18 15h37l18-9h23" stroke-dasharray="4 5" opacity=".45"/><path class="studio-connection" d="M280 103h24l18 15h37l18-9h23" pathLength="100" stroke-dasharray="10 90" stroke="var(--ops-teal)" stroke-width="2.4"/>
+  <rect x="398" y="99" width="73" height="24" rx="6" fill="var(--ops-inset)"/><path d="M409 99V79m51 20V79" stroke-width="2.6"/><path class="studio-glow" d="M424 89q11-12 22 0M418 82q17-19 34 0"/>
+  {% for x in [410,420,430,440] %}<circle cx="{{x}}" cy="113" r="2" fill="currentColor" stroke="none" class="studio-glow" style="animation-delay:{{loop.index * -0.5}}s"/>{% endfor %}
+  <path d="M100 113h15v13q-7 6-15 0ZM115 116h4q5 5-4 7" fill="var(--ops-inset)" stroke="#d9b989"/><path class="studio-steam" d="M104 110q-4-5 1-10t0-8m6 18q-3-5 1-10" stroke="#d9b989" opacity=".55"/>
+ </g>
+ <g font-family="system-ui,sans-serif" font-size="9" font-weight="650" letter-spacing="1.2" fill="currentColor" text-anchor="middle"><text x="202" y="15">PEER DIRECTORY</text><text x="340" y="35">ACCESS CORE</text><text x="435" y="139">WG / AWG</text></g>
+</svg>

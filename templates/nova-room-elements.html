@@ -1,0 +1,112 @@
+{% import 'nova-login-room-art.html' as loginroom %}
+{# Shared decorative primitives inspired by the Nova authentication room. No live-data claims. #}
+{% macro frame() -%}
+<g fill="none" stroke="var(--nrh-line)" stroke-width=".9" opacity=".48" stroke-linejoin="round">
+  <path d="M12 122V12H628V122L605 151H35Z M12 122H628M22 137H618M115 122L94 151M230 122L221 151M320 122V151M410 122L419 151M525 122L546 151"/>
+  <path d="M12 12L32 25H608L628 12M32 25V122M608 25V122" opacity=".65"/>
+</g>
+{%- endmacro %}
+{% macro window(x,y) -%}
+<g transform="translate({{x}} {{y}})" stroke="var(--nrh-line)" stroke-width="1.25" stroke-linejoin="round">
+  <rect width="112" height="62" rx="4" fill="var(--nrh-trim)"/><rect x="5" y="5" width="102" height="52" rx="2" fill="var(--nrh-sky)"/>
+  <circle cx="86" cy="16" r="7" fill="var(--nrh-moon)" stroke="none" opacity=".85"/>
+  <path d="M6 50L25 32L43 48L62 25L105 51V56H6Z" fill="var(--nrh-hill)" stroke="none"/>
+  <path d="M56 5V57M5 31H107" fill="none"/>
+</g>
+{%- endmacro %}
+{% macro desk(x,y) -%}
+<g transform="translate({{x}} {{y}})" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.4">
+  <ellipse class="nrh-lamp-halo" cx="32" cy="28" rx="35" ry="28" fill="var(--nrh-warm)" opacity=".07"/>
+  <g stroke="var(--nrh-wood-line)" fill="var(--nrh-wood)"><rect y="82" width="182" height="7" rx="2"/><path d="M10 89H16V108H10ZM166 89H172V108H166Z"/></g>
+  <g fill="var(--nrh-raised)" stroke="var(--nrh-violet)"><rect x="55" y="23" width="96" height="48" rx="4"/><rect x="60" y="28" width="86" height="37" rx="2" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/><path d="M103 71V82M91 82H115" fill="none"/></g>
+  <path d="M65 58L77 48L88 53L102 39L113 49L124 37L140 45" fill="none" stroke="var(--nrh-mint)" stroke-width="1.5"/>
+  <path class="nrh-monitor-signal" d="M65 58L77 48L88 53L102 39L113 49L124 37L140 45" pathLength="100" fill="none" stroke="var(--nrh-mint)" stroke-width="2.3" stroke-dasharray="8 92"/>
+  <g stroke="var(--nrh-warm)" fill="none"><path d="M17 82V39Q17 27 30 27H38M9 82H26"/><path d="M27 31Q38 10 50 31Z" fill="var(--nrh-wood)"/><path d="M27 31H50" stroke-width="2"/></g>
+  <g stroke="var(--nrh-wood-line)" fill="var(--nrh-raised)"><rect x="158" y="68" width="12" height="14" rx="2"/><path d="M170 71Q180 71 176 77H170" fill="none"/></g>
+  <path class="nrh-steam" d="M161 64q-3-4 0-8t0-7M167 64q-3-4 0-8t0-7" stroke="var(--nrh-violet)" fill="none" opacity=".35"/>
+</g>
+{%- endmacro %}
+{% macro plant(x,y) -%}
+<g transform="translate({{x}} {{y}})" stroke="var(--nrh-wood-line)" stroke-width="1.2" stroke-linejoin="round">
+  <g stroke="var(--nrh-mint)" fill="var(--nrh-leaf)"><path d="M15 27Q-3 15 1 3Q15 9 15 27ZM15 27Q16 1 29 0Q30 16 15 27ZM15 27Q28 15 33 20Q31 27 15 27Z"/><path d="M15 8V30" fill="none"/></g>
+  <path d="M4 27H27L23 45H8Z" fill="var(--nrh-wood)"/>
+</g>
+{%- endmacro %}
+{% macro rack(x,y,accent='mint') -%}
+<g transform="translate({{x}} {{y}})" stroke="var(--nrh-{{accent}})" stroke-width="1.35" stroke-linejoin="round">
+  <path d="M0 11L12 0H53L43 11Z" fill="var(--nrh-raised)"/><path d="M43 11L53 0V86L43 97Z" fill="var(--nrh-screen)"/><rect y="11" width="43" height="86" rx="3" fill="var(--nrh-raised)"/>
+  {% for ry in [19,37,55,73] %}<g><rect x="5" y="{{ry}}" width="33" height="13" rx="3" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/><circle class="nrh-led" cx="11" cy="{{ry+6.5}}" r="2" fill="var(--nrh-{{accent}})" stroke="none" style="--nrh-delay:{{loop.index * -0.63}}s"/><path d="M18 {{ry+6.5}}h14" stroke="var(--nrh-line)" stroke-width="1.8"/></g>{% endfor %}
+</g>
+{%- endmacro %}
+{% macro fleet() -%}
+<svg class="nova-login-room-art nova-section-art nova-relays nova-room-header-art nova-fleet-room" width="640" height="160" viewBox="0 0 640 160" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<g class="nlr-new">
+{{ loginroom.room('nodes') }}
+</g>
+<g class="nlr-previous">
+  {{ frame() }}
+  <g opacity=".75">{{ window(37,17) }}</g>
+  {{ desk(25,30) }}
+  <g fill="none" stroke="var(--nrh-line)" stroke-width="1.2" stroke-linejoin="round"><path d="M249 130V139H462V102M319 130V139M389 130V139" stroke-dasharray="3 4"/></g>
+  <path class="nrh-fleet-signal" d="M249 130V139H462V102" pathLength="100" stroke="var(--nrh-mint)" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 94"/>
+  {{ rack(228,31) }}{{ rack(298,26,'violet') }}{{ rack(368,31) }}
+  <g stroke-linejoin="round" stroke-linecap="round" stroke-width="1.3">
+    <rect x="454" y="25" width="145" height="76" rx="5" stroke="var(--nrh-violet)" fill="var(--nrh-raised)"/><rect x="460" y="31" width="133" height="64" rx="3" stroke="var(--nrh-line)" fill="var(--nrh-screen)"/>
+    <path d="M474 80L496 59L523 73L548 45L580 62M496 59L548 45M523 73L580 62" stroke="var(--nrh-mint)" fill="none"/>
+    {% for x,y in [(474,80),(496,59),(523,73),(548,45),(580,62)] %}<circle cx="{{x}}" cy="{{y}}" r="3" fill="var(--nrh-mint)"/>{% endfor %}
+    <path d="M526 101V113M512 113H540" fill="none" stroke="var(--nrh-violet)"/>
+    <rect x="449" y="114" width="152" height="7" rx="2" fill="var(--nrh-wood)" stroke="var(--nrh-wood-line)"/><path d="M459 121V137M591 121V137" stroke="var(--nrh-wood-line)"/>
+  </g>
+  <g class="nrh-extra">{{ plant(594,82) }}</g>
+  <g class="nrh-art-label" fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8.5" font-weight="650" letter-spacing="1.25" text-anchor="middle"><text x="116" y="155">MONITORING DESK</text><text x="320" y="155">REMOTE FLEET</text><text x="524" y="155">TELEMETRY</text></g>
+</g>
+</svg>
+{%- endmacro %}
+{% macro metric(kind) -%}
+<svg class="nrh-node-glyph nrh-node-glyph--{{kind}}" viewBox="0 0 48 34" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+{% if kind == 'nodes' %}<rect x="10" y="3" width="28" height="8" rx="2"/><rect x="10" y="13" width="28" height="8" rx="2"/><rect x="10" y="23" width="28" height="8" rx="2"/>{% for y in [7,17,27] %}<circle cx="15" cy="{{y}}" r="1.4" fill="currentColor"/><path d="M21 {{y}}h12" opacity=".6"/>{% endfor %}
+{% elif kind == 'peers' %}<circle cx="24" cy="9" r="5"/><circle cx="9" cy="13" r="4"/><circle cx="39" cy="13" r="4"/><path d="M15 29V25a9 9 0 0 1 18 0v4M2 29v-5a7 7 0 0 1 9-7M46 29v-5a7 7 0 0 0-9-7"/>
+{% elif kind == 'interfaces' %}<rect x="18" y="3" width="12" height="9" rx="2"/><path d="M24 12v7M7 19h34M7 19v5M24 19v5M41 19v5"/>{% for x in [2,19,36] %}<rect x="{{x}}" y="24" width="10" height="7" rx="2"/>{% endfor %}
+{% else %}<path d="M24 3 43 31H5Z"/><path d="M24 13v8" stroke-width="2"/><circle cx="24" cy="26" r="1.3" fill="currentColor"/>{% endif %}
+</svg>
+{%- endmacro %}
+
+{# Floor-standing indoor tree, rather than a small desk plant. #}
+{% macro tree(x,y) -%}
+<g transform="translate({{x}} {{y}})" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3">
+  <ellipse cx="23" cy="82" rx="22" ry="4" fill="var(--nrh-line)" opacity=".17"/>
+  <path d="M23 66V14M23 42L8 29M23 54L38 37M23 29L36 18" fill="none" stroke="var(--nrh-wood-line)" stroke-width="2"/>
+  <g fill="var(--nrh-leaf)" stroke="var(--nrh-mint)">
+    <path d="M23 29Q3 25 5 8Q21 8 23 29ZM23 31Q21 9 35 0Q44 18 23 31ZM23 47Q1 47 0 30Q17 28 23 47ZM23 56Q27 31 45 33Q45 50 23 56ZM23 65Q6 65 4 50Q19 49 23 65Z"/>
+  </g>
+  <path d="M7 65H39L34 83H12Z" fill="var(--nrh-wood)" stroke="var(--nrh-wood-line)"/><path d="M7 65H39V69H7Z" fill="var(--nrh-trim)" stroke="var(--nrh-wood-line)"/>
+</g>
+{%- endmacro %}
+{% macro cozy_shell() -%}
+<g stroke-linejoin="round" stroke-width=".9">
+  <path d="M12 12H628V122L605 151H35L12 122Z" fill="var(--nrh-trim)" fill-opacity=".43" stroke="var(--nrh-line)" stroke-opacity=".5"/>
+  <path d="M32 25H608V122H32Z" fill="var(--nrh-raised)" fill-opacity=".55"/>
+  <path d="M12 122H628L605 151H35Z" fill="var(--nrh-wood)" fill-opacity=".18"/>
+  {{ frame() }}
+  <path d="M32 116H608M40 141H600" fill="none" stroke="var(--nrh-wood-line)" opacity=".35"/>
+</g>
+{%- endmacro %}
+{% macro awg_metric(kind) -%}
+<svg class="nco-summary-art nco-awg-art" viewBox="0 0 48 38" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{% if kind == 'all' %}
+ <rect x="5" y="4" width="38" height="9" rx="3"/><rect x="5" y="15" width="38" height="9" rx="3"/><rect x="5" y="26" width="38" height="9" rx="3"/>{% for y in [8.5,19.5,30.5] %}<circle cx="12" cy="{{y}}" r="1.8" class="nco-beacon" fill="currentColor" style="--nco-delay:{{loop.index * -0.7}}s"/><path d="M20 {{y}}h16" opacity=".55"/>{% endfor %}
+{% elif kind == 'peers' %}
+ <circle cx="12" cy="10" r="5"/><circle cx="36" cy="10" r="5"/><path d="M4 26q0-9 8-9t8 9M28 26q0-9 8-9t8 9M12 29v5h24v-5"/><path d="M12 29v5h24v-5" class="nco-scan" pathLength="100" stroke-dasharray="20 80" stroke-width="2.2"/>
+{% elif kind == 'links' %}
+ <rect x="4" y="4" width="30" height="20" rx="4"/><rect x="14" y="13" width="30" height="20" rx="4" fill="var(--ops-surface)"/><path d="M20 20h17M20 25h11"/><circle cx="37" cy="29" r="8" class="nco-orbit" pathLength="100" stroke-dasharray="18 82"/>
+{% elif kind == 'runtime' %}
+ <rect x="10" y="5" width="28" height="28" rx="5"/><rect x="16" y="11" width="16" height="16" rx="2"/><path d="M17 1v4M24 1v4M31 1v4M17 33v4M24 33v4M31 33v4M5 12h5M5 19h5M5 26h5M38 12h5M38 19h5M38 26h5"/><path d="M18 20h3l2-5 3 8 3-4h2" class="nco-beacon"/>
+{% elif kind == 'active' %}
+ <circle cx="24" cy="19" r="15" opacity=".5"/><circle cx="24" cy="19" r="15" class="nco-orbit" pathLength="100" stroke-dasharray="17 83"/><path d="M13 20h5l4-8 5 14 4-6h4" stroke-width="2"/><circle cx="24" cy="19" r="3" fill="currentColor" class="nco-beacon"/>
+{% elif kind == 'inactive' %}
+ <rect x="7" y="5" width="34" height="28" rx="8"/><path d="M19 12v14M29 12v14" stroke-width="3"/><path class="nco-scan" d="M10 5H38" pathLength="100" stroke-dasharray="22 78"/>
+{% else %}
+ <path d="M24 4 44 34H4Z"/><path d="M24 14v9" stroke-width="2.4"/><circle class="nco-beacon" cx="24" cy="28" r="1.5" fill="currentColor"/><path class="nco-scan" d="M24 4 44 34H4Z" pathLength="100" stroke-dasharray="18 82" opacity=".65"/>
+{% endif %}
+</svg>
+{%- endmacro %}

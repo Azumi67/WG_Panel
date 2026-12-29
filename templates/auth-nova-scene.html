@@ -1,0 +1,105 @@
+<div class="nova-auth-scene{% if departure_scene|default(false) %} ns-departure-room{% endif %}" aria-hidden="true">
+<svg class="nova-room" viewBox="0 0 1440 900" preserveAspectRatio="{{ 'xMidYMid meet' if departure_scene|default(false) else 'xMidYMid slice' }}" xmlns="http://www.w3.org/2000/svg" focusable="false">
+  <defs>
+    <linearGradient id="nr-wall" x2="0" y2="1"><stop stop-color="var(--nr-wall-top)"/><stop offset="1" stop-color="var(--nr-wall-bottom)"/></linearGradient>
+    <linearGradient id="nr-floor" x2="0" y2="1"><stop stop-color="var(--nr-floor-top)"/><stop offset="1" stop-color="var(--nr-floor-bottom)"/></linearGradient>
+    <linearGradient id="nr-sky" x2="0" y2="1"><stop stop-color="var(--nr-sky-top)"/><stop offset="1" stop-color="var(--nr-sky-bottom)"/></linearGradient>
+    <linearGradient id="nr-wood" x2="0" y2="1"><stop stop-color="var(--nr-wood-light)"/><stop offset="1" stop-color="var(--nr-wood)"/></linearGradient>
+    <linearGradient id="nr-screen" x2="1" y2="1"><stop stop-color="#253654"/><stop offset="1" stop-color="#121d33"/></linearGradient>
+    <radialGradient id="nr-lampglow"><stop stop-color="#ffd393" stop-opacity=".44"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient>
+    <radialGradient id="nr-screenhalo"><stop stop-color="#92a7ff" stop-opacity=".26"/><stop offset="1" stop-color="#92a7ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="nr-vignette"><stop offset=".44" stop-color="#0a1020" stop-opacity="0"/><stop offset="1" stop-color="#080e1c" stop-opacity=".36"/></radialGradient>
+    <clipPath id="nr-windowclip"><rect x="1013" y="105" width="327" height="294" rx="8"/></clipPath>
+  </defs>
+
+  {% if departure_scene|default(false) %}<rect x="-1500" y="0" width="4440" height="900" fill="url(#nr-wall)"/><rect x="-1500" y="646" width="4440" height="254" fill="url(#nr-floor)"/><path d="M-1500 646H2940V661H-1500Z" fill="var(--nr-trim)"/>{% endif %}
+  <rect width="1440" height="900" fill="url(#nr-wall)"/>
+  <path d="{% if departure_scene|default(false) %}M-1500 0H2940V34H-1500Z{% else %}M0 0H1440V34H0Z M0 0H42V650H0Z M1398 0H1440V650H1398Z{% endif %}" fill="var(--nr-trim)" opacity=".5"/>
+  {% if not departure_scene|default(false) %}<path d="M42 34H1398V642H42Z" fill="none" stroke="var(--nr-line)" stroke-width="2"/>{% endif %}
+  <path d="M0 646H1440V900H0Z" fill="url(#nr-floor)"/>
+  <path d="M0 646H1440V661H0Z" fill="var(--nr-trim)"/>
+  <g stroke="var(--nr-line)" opacity=".35" fill="none"><path d="M0 712H1440M0 787H1440M0 870H1440"/><path d="M145 660-120 900M385 660 260 900M650 660 620 900M900 660 1000 900M1135 660 1330 900"/></g>
+  <ellipse cx="720" cy="811" rx="445" ry="69" fill="var(--nr-rug)" opacity=".55"/><ellipse cx="720" cy="811" rx="415" ry="54" fill="none" stroke="var(--nr-line)" stroke-width="2" opacity=".6"/>
+
+  <g stroke="var(--nr-line)" stroke-width="2" stroke-linejoin="round">
+    <rect x="87" y="116" width="321" height="14" rx="5" fill="var(--nr-wood)"/>
+    <path d="M108 130v32l31-32m238 0v32l-31-32" fill="none"/>
+    <rect x="106" y="56" width="21" height="60" rx="3" fill="#9a8aba"/><rect x="132" y="69" width="24" height="47" rx="3" fill="#6f9e9d"/><rect x="161" y="48" width="28" height="68" rx="3" fill="#b39479"/><path d="m194 116 12-61 23 5-11 56Z" fill="#687aa5"/>
+    <path d="M114 66h5m20 14h10m20-19h13m29 8 10 2" stroke="#e4d4bc" opacity=".75"/>
+    <rect x="262" y="49" width="65" height="67" rx="4" fill="var(--nr-trim)"/><rect x="269" y="56" width="51" height="53" rx="2" fill="#ded0b9"/><path d="m275 98 15-23 9 12 8-9 10 20Z" fill="#7f8d9e" stroke="none"/><circle cx="307" cy="68" r="5" fill="#d4a578" stroke="none"/>
+    <path d="M351 88q-21-20-16-38 21 4 23 30 8-36 24-38 8 25-19 48" fill="#6e9a84"/><path d="M341 87h36l-6 29h-24Z" fill="#b18a76"/>
+  </g>
+  {% if departure_scene|default(false) %}
+  {% include "nova-departure-door.html" %}
+  {% else %}
+
+  <rect x="990" y="82" width="373" height="344" rx="16" fill="var(--nr-trim)" stroke="var(--nr-line)" stroke-width="3"/>
+  <g clip-path="url(#nr-windowclip)">
+    <rect x="1013" y="105" width="327" height="294" fill="url(#nr-sky)"/>
+    <g class="nr-moon"><circle cx="1267" cy="163" r="45" fill="#d6d8ff" opacity=".08"/><path d="M1277 136a29 29 0 1 0 15 48 32 32 0 0 1-15-48Z" fill="#e8e2f6"/></g><circle class="nr-sun" cx="1267" cy="163" r="31" fill="#fff0bf"/>
+    <g class="nr-stars" fill="#ece5ff"><circle cx="1040" cy="137" r="2"/><circle cx="1108" cy="180" r="1.7"/><circle cx="1183" cy="132" r="2.2"/><circle cx="1318" cy="219" r="1.6"/><circle cx="1157" cy="217" r="1.5"/><circle cx="1287" cy="119" r="1.4"/></g>
+    <g class="nr-cloud" fill="var(--nr-cloud)" opacity=".55"><path d="M1010 211q14-16 32-7 14-23 39-4 15-5 30 11Z"/><path d="M1211 247q21-22 44-10 19-27 44-3 23-5 38 13Z"/></g>
+    <path d="M1000 335l76-62 75 55 76-56 122 70v67h-349Z" fill="var(--nr-hill-far)"/><path d="M1000 360l92-50 66 37 78-39 113 52v49h-349Z" fill="var(--nr-hill-near)"/>
+    <g class="nr-winter-cap" fill="#d9e4f1" opacity=".85"><path d="m1056 289 20-16 20 15-15-4-5-4-7 5Zm152-3 19-14 26 15-18-3-8-5-8 5Z"/><path d="M1013 365h327v10h-327Z" opacity=".5"/></g><path d="M1013 366h327v34h-327Z" fill="var(--nr-horizon)"/>
+    <g class="nr-season-trees" fill="var(--nr-horizon)"><path d="M1051 327l-24 42h48ZM1082 341l-17 29h34ZM1308 310l-29 59h58Z"/></g>
+    <g class="nr-season-rain" stroke="#b5c9e7" stroke-width="1.6" stroke-linecap="round">
+      {% for i in range(36) %}<path class="nr-ground-rain" d="M{{1021+(i*37)%311}} 87l-5 18" style="--fall-delay:{{-i*0.113}}s;--fall-speed:{{1.3+(i%5)*0.15}}s"/>{% endfor %}
+      <g fill="none" opacity=".5">{% for x in range(1030,1340,40) %}<ellipse class="nr-ripple" cx="{{x}}" cy="390" rx="9" ry="1.8" style="--fall-delay:{{-loop.index0*0.29}}s"/>{% endfor %}</g>
+    </g>
+    <g class="nr-season-snow" fill="#e3edf8"><path d="M1013 392Q1050 385 1090 392T1170 391T1250 390T1340 390V399H1013Z" opacity=".85"/>
+      {% for i in range(32) %}<circle class="nr-ground-snow" cx="{{1021+(i*43)%311}}" cy="100" r="{{1.7+i%3*0.55}}" style="--fall-delay:{{-i*0.47}}s;--fall-speed:{{6+i%5}}s"/>{% endfor %}
+    </g>
+  </g>
+  <path d="M1176 105V399M1013 253H1340" stroke="var(--nr-trim)" stroke-width="12"/><rect x="978" y="412" width="397" height="16" rx="5" fill="var(--nr-wood-light)"/>
+  <g class="nr-curtains" aria-hidden="true">
+    <rect x="958" y="71" width="437" height="10" rx="5" fill="var(--nr-wood-light)" stroke="var(--nr-line)" stroke-width="2"/>
+    <circle cx="958" cy="76" r="7" fill="var(--nr-trim)"/><circle cx="1395" cy="76" r="7" fill="var(--nr-trim)"/>
+    <path d="M970 85H1060Q1054 185 1009 250Q1026 323 1027 410L961 416Q960 327 980 250Q958 174 970 85Z M1293 85H1383Q1395 174 1373 250Q1393 327 1392 416L1326 410Q1327 323 1344 250Q1299 185 1293 85Z" fill="var(--nr-curtain)" stroke="var(--nr-line)" stroke-width="2.5"/>
+    <g fill="none" stroke="var(--nr-line)" stroke-width="2.5" opacity=".62"><path d="M986 89Q981 181 993 249Q977 330 978 407 M1010 89Q1015 178 999 250Q1006 335 1010 407 M1040 89Q1030 192 1005 246 M1367 89Q1372 181 1360 249Q1376 330 1375 407 M1343 89Q1338 178 1354 250Q1347 335 1343 407 M1313 89Q1323 192 1348 246"/></g>
+    <path d="M980 247Q995 253 1010 247 M1343 247Q1358 253 1373 247" fill="none" stroke="var(--nr-wood-light)" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  {% endif %}
+
+  <ellipse cx="229" cy="448" rx="260" ry="210" fill="url(#nr-screenhalo)" class="nr-monitor-glow"/>
+  <ellipse cx="125.5" cy="398" rx="242" ry="239" fill="url(#nr-lampglow)" class="nr-lamp-glow"/>
+  <ellipse cx="254" cy="752" rx="246" ry="28" fill="#0d1020" opacity=".14"/>
+  <path d="M82 557h25v185H82zm322 0h25v185h-25z" fill="var(--nr-trim)" stroke="var(--nr-line)" stroke-width="2"/>
+  <rect x="66" y="538" width="385" height="28" rx="7" fill="url(#nr-wood)" stroke="var(--nr-line)" stroke-width="2"/>
+  <rect x="294" y="567" width="107" height="115" rx="5" fill="var(--nr-wood)" stroke="var(--nr-line)" stroke-width="2"/><path d="M300 605h94m-94 36h94" stroke="var(--nr-line)"/><path d="M336 586h21m-21 36h21m-21 36h21" stroke="var(--nr-metal)" stroke-width="3" stroke-linecap="round"/>
+  <rect x="149" y="319" width="251" height="161" rx="11" fill="#202438" stroke="var(--nr-metal)" stroke-width="3"/><rect x="160" y="330" width="229" height="138" rx="5" fill="url(#nr-screen)"/>
+  <rect x="169" y="340" width="211" height="17" rx="3" fill="#34415e"/><g fill="#b6a2ed"><circle cx="179" cy="348" r="2.4"/><circle cx="188" cy="348" r="2.4"/><circle cx="197" cy="348" r="2.4"/></g><text x="210" y="352" font-family="monospace" font-size="9" fill="#d4d9f2">{{ 'TEAM / ACCESS' if team_auth|default(false) else 'WG / NOVA' }}</text>
+  {% if departure_scene|default(false) %}
+  <g class="nd-monitor-lock" fill="none" stroke="#a9c9d5" stroke-width="2.5"><rect x="252" y="389" width="45" height="34" rx="7"/><path d="M261 389v-10a13 13 0 0 1 26 0v10m-13 12v10"/></g><text x="274" y="448" text-anchor="middle" font-family="monospace" font-size="10" fill="#b6c2d8">{{ "SESSION ENDED" if completed else "WORKSPACE / DEPARTURE" }}</text>{% if departure_scene|default(false) %}<path d="M172 459h205" stroke="#9ba9d8" stroke-width="1" opacity=".24"/><path class="nd-screen-progress" d="M173 459h202" pathLength="100" stroke="#a8c6e7" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="28 72"/>{% endif %}
+  {% elif team_auth|default(false) %}
+  <g stroke="#b7a6e8" fill="none" stroke-width="1.8" stroke-linejoin="round">
+    <rect x="173" y="370" width="80" height="65" rx="6"/><rect x="263" y="370" width="45" height="65" rx="6"/>
+    <circle cx="190" cy="386" r="5"/><path d="M180 406q10-15 20 0m7-21h34m-34 9h26m-34 22h42"/>
+    <circle cx="285" cy="386" r="5"/><path d="M275 406q10-15 20 0m-15 12h10"/>
+    <path d="M308 402h16" stroke-dasharray="4 3" class="nr-graph-pulse" pathLength="100"/><path d="M345 373l24 10v22q0 19-24 31-24-12-24-31v-22z"/><path d="m334 402 8 8 14-19" stroke="#9ce0d5" stroke-width="2.8"/>
+  </g>
+  <text x="174" y="454" font-family="monospace" font-size="10" fill="#a8cfc9">TEAM SIGN-IN · RESTRICTED ACCESS</text>
+  {% else %}
+  <g fill="none" stroke="#485c7e" stroke-width="1"><path d="M173 377H280M173 398H280M173 419H280M173 440H280"/><rect x="296" y="370" width="73" height="74" rx="5"/></g>
+  <path d="M174 431 188 416 200 423 214 390 227 405 240 383 253 414 279 390" stroke="#9ce0d5" stroke-width="2.5" fill="none" stroke-linejoin="round" class="nr-graph" pathLength="100"/>
+  <path class="nr-graph-pulse" d="M174 431 188 416 200 423 214 390 227 405 240 383 253 414 279 390" stroke="#f0fffa" stroke-width="3" fill="none" stroke-linecap="round" pathLength="100"/>
+  <g fill="#9c9be5"><rect x="307" y="413" width="9" height="20" rx="2"/><rect x="321" y="399" width="9" height="34" rx="2"/><rect x="335" y="383" width="9" height="50" rx="2"/><rect x="349" y="407" width="9" height="26" rx="2"/></g>
+  {% endif %}
+  <circle cx="275" cy="475" r="2" fill="#a2e3d2"/><path d="M265 480h20v39h-20Z" fill="var(--nr-metal)"/><rect x="234" y="516" width="82" height="10" rx="4" fill="var(--nr-metal)"/>
+  <path d="M171 525h148l15 11H156Z" fill="var(--nr-device)" stroke="var(--nr-metal)"/><path d="M181 529h125m-136 4h145" stroke="var(--nr-metal)" stroke-dasharray="6 3"/><rect x="351" y="518" width="23" height="18" rx="8" fill="var(--nr-device)" stroke="var(--nr-metal)"/>
+  <path d="M105 527V397q0-14 14-14h16" fill="none" stroke="var(--nr-metal)" stroke-width="7" stroke-linecap="round"/><path d="M89 398q7-43 36-43 26 0 37 43Z" fill="#d5a46f" stroke="#8d715b" stroke-width="2"/><path d="M89 398h73" stroke="#ffe0a6" stroke-width="4" stroke-linecap="round"/><ellipse cx="105" cy="532" rx="30" ry="6" fill="var(--nr-metal)"/>
+  <g><path d="M414 508h24v23q-12 8-24 0Z" fill="#ba91b8"/><path d="M438 512q15-2 12 9-2 7-12 5" fill="none" stroke="#ba91b8" stroke-width="4"/><path class="nr-steam nr-steam-one" d="M420 501q-8-9 0-17t0-15"/><path class="nr-steam nr-steam-two" d="M431 501q-7-9 0-17t0-15"/></g>
+  {% if not departure_scene|default(false) %}
+
+  <ellipse cx="1197" cy="749" rx="198" ry="24" fill="#0d1020" opacity=".14"/>
+  <rect x="1034" y="562" width="304" height="161" rx="7" fill="url(#nr-wood)" stroke="var(--nr-line)" stroke-width="2"/><rect x="1024" y="550" width="324" height="19" rx="5" fill="var(--nr-wood-light)" stroke="var(--nr-line)"/><path d="M1054 580h126v118h-126ZM1192 580h126v118h-126Z" fill="var(--nr-wood)" stroke="var(--nr-line)" stroke-width="2"/><path d="M1167 631v23m38-23v23" stroke="var(--nr-metal)" stroke-width="3" stroke-linecap="round"/><path d="M1051 723v19m269-19v19" stroke="var(--nr-trim)" stroke-width="10"/>
+  <path d="M1071 511v-61m142 61v-61" stroke="var(--nr-metal)" stroke-width="5" stroke-linecap="round"/><rect x="1054" y="509" width="176" height="39" rx="8" fill="var(--nr-device)" stroke="var(--nr-metal)" stroke-width="2"/><path d="M1066 523h152" stroke="var(--nr-metal)" stroke-opacity=".55"/>
+  <g class="nr-leds" fill="#8be3c3"><circle class="nr-led" cx="1074" cy="535" r="3"/><circle class="nr-led" cx="1087" cy="535" r="3"/><circle class="nr-led" cx="1100" cy="535" r="3"/><circle class="nr-led" cx="1113" cy="535" r="3"/></g><path d="M1192 535h23" stroke="#a8a5cc" stroke-width="2" stroke-dasharray="3 3"/>
+  <g fill="none" stroke="#94dace" stroke-width="2.5" stroke-linecap="round"><path class="nr-wifi nr-wifi-1" d="M1130 487q12-11 24 0"/><path class="nr-wifi nr-wifi-2" d="M1118 473q24-22 48 0"/><path class="nr-wifi nr-wifi-3" d="M1105 459q37-34 74 0"/><circle cx="1142" cy="496" r="2.5" fill="#94dace" stroke="none"/></g>
+  <path d="M1224 543q48 0 48 22v132q0 20 20 20h17" fill="none" stroke="var(--nr-metal)" stroke-width="3" opacity=".55"/><path class="nr-cable-packet" d="M1224 543q48 0 48 22v132q0 20 20 20h17" pathLength="100" fill="none" stroke="#96e1d1" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 95"/>
+  <g stroke="var(--nr-line)" stroke-width="1.5"><path d="M1284 522q-18-43-39-57 4 40 32 63m10-10q-8-57 11-79 15 43-7 78m-2 5q25-49 49-45-10 36-43 52" fill="#709783"/><path d="M1267 518h44l-8 32h-28Z" fill="#b68878"/></g>
+  {% endif %}
+
+  <g stroke="var(--nr-line)" stroke-width="2"><path d="M166 654q-5-40 17-50h91q21 5 21 50l-7 34H174Z" fill="var(--nr-chair)"/><rect x="172" y="671" width="118" height="24" rx="11" fill="var(--nr-chair)"/><path d="M231 695v40m0 0-41 14m41-14 41 14" stroke="var(--nr-metal)" stroke-width="6" stroke-linecap="round"/></g>
+  <rect {% if departure_scene|default(false) %}x="-1500" width="4440"{% else %}width="1440"{% endif %} height="900" fill="url(#nr-vignette)" class="nr-vignette" pointer-events="none"/>
+</svg>
+</div>

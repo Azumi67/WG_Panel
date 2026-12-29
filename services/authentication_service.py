@@ -56,6 +56,9 @@ def bind_authentication(*,
 
     @login_manager.user_loader
     def load_user(user_id):
+        if str(user_id).startswith('team:'):
+            from reseller_portal.team_access import load_team
+            return load_team(user_id)
         if user_id != '1':
             return None
         from models import AdminAccount
@@ -70,6 +73,9 @@ def bind_authentication(*,
         from reseller_portal.request_guard import reserve
         from hashlib import sha256
         identity=sha256((request.remote_addr or '?').encode()).hexdigest()
+        
+        
+        db.session.rollback()
         return reserve([('admin-security-ip:'+identity,25,900)])
 
     return {

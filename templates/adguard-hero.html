@@ -1,0 +1,26 @@
+{% import "nova-room-elements.html" as room %}
+  <header class="nova-pan-header ag-hero ag-room-header">{% with pan_kind='adguard' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    <span class="ag-legacy-emblem" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></span>
+    <div class="nv-hero-copy"><span class="ag-kicker">{{ ag_kicker|default("VPN SECURITY") }}</span><h1>AdGuard</h1><p>{{ ag_description|default("Manage DNS filtering, protection policies and protected interfaces on the selected server.") }}</p></div>
+    {% import 'nova-login-room-art.html' as loginroom %}
+<svg class="nova-login-room-art nv-hero-art ag-art" viewBox="0 0 640 160" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<g class="nlr-new">
+{{ loginroom.room('adguard') }}
+</g>
+<g class="nlr-previous">
+      {{ room.frame() }}{{ room.window(54,16) }}{{ room.desk(48,31) }}{{ room.plant(14,79) }}
+      <g stroke="var(--ag-room-violet)" fill="var(--ag-room-raised)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="257" y="23" width="206" height="104" rx="8"/><rect x="264" y="30" width="192" height="82" rx="4" fill="var(--ag-room-screen)"/>
+        <path d="M360 127v10m-21 0h42" fill="none"/>
+        <path d="M360 39l30 11v22q0 20-30 32-30-12-30-32V50z" fill="var(--ag-selected)"/>
+        <path d="M347 70l9 9 18-21" fill="none" stroke="var(--ag-good)" stroke-width="3"/>
+        {% for y in [52,68,84] %}<path d="M277 {{y}}h38M405 {{y}}h38" stroke="var(--ag-room-line)"/><circle cx="280" cy="{{y}}" r="2" fill="var(--ag-good)" stroke="none" class="nrh-led"/>{% endfor %}
+        <path d="M237 71H256M464 71H519" stroke-dasharray="3 5" fill="none"/>
+        <circle class="ag-packet" cx="469" cy="71" r="3" fill="var(--ag-good)" stroke="none"/>
+      </g>
+      {{ room.rack(526,32) }}{{ room.plant(592,78) }}
+      <path d="M244 139H611" stroke="var(--ag-room-wood)" stroke-width="5" stroke-linecap="round"/>
+      <g fill="var(--ag-room-label)" font-size="7.5" text-anchor="middle" letter-spacing="1"><text x="143" y="150">DNS CONSOLE</text><text x="360" y="150">ADGUARD FILTER</text><text x="552" y="150">TUNNEL HOST</text></g>
+    </g>
+</svg>
+  </header>

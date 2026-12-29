@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-auth-page="register">
   <head>
-    <script src="{{ url_for('static', filename='js/auth-appearance.js') }}"></script>
+{% include 'nova-room-bootstrap.html' %}
+    <script nonce="{{ web_csp_nonce() }}" src="{{ url_for('static', filename='js/auth-appearance.js') }}"></script>
     <meta charset="utf-8" />
     <title>WG Panel — Register</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -652,6 +653,7 @@
       rel="stylesheet"
       href="{{ url_for('static', filename='css/auth-workspace.css') }}"
     />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth-nova.css') }}" />
     <style>
       #twofa-modal:not([open]){display:none!important}
       #twofa-modal[open]{display:block!important;position:fixed;inset:0;margin:auto;padding:0;width:min(880px,calc(100vw - 28px));height:fit-content;max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--auth-line,var(--line));border-radius:16px;background:var(--auth-card,var(--card-bg));color:var(--auth-ink,var(--text))}
@@ -664,14 +666,24 @@
       html[data-theme=dark] .auth-card .btn.ghost{color:#d6caff!important}
       #twofa-modal .icon-btn{color:var(--auth-ink,var(--text));background:var(--auth-soft,var(--chip))}
     </style>
-  </head>
+      <link rel="icon" id="auth-favicon" type="image/svg+xml" href="{{ url_for('static', filename='img/workspace-mark.svg') }}" data-nova="{{ url_for('static', filename='img/nova-panel-mark.svg') }}" data-legacy="{{ url_for('static', filename='img/wireguard-badge.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-brand.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-core.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-auth-refine.css') }}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-parity.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-finance-refine.css')}}"><script nonce="{{ web_csp_nonce() }}" defer src="{{url_for('static',filename='js/nova-panoramic.js')}}"></script><link rel="stylesheet" href="{{ url_for('static', filename='css/nova-accessibility.css') }}">
+<script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/nova-adaptive.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-interaction-refinements.css') }}">
+</head>
 
   <body class="bg-glow">
     <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
     <div class="auth-center">
       {% include 'auth-intro.html' %}
+      {% include 'auth-nova-scene.html' %}
       <main class="auth-card">
+        {% include 'auth-nova-heading.html' %}
         <div class="brand">
           <img
             class="auth-legacy-mark"
@@ -701,7 +713,8 @@
             <input
               id="setup_token"
               name="setup_token"
-              type="text"
+              type="password"
+              autocomplete="off"
               placeholder="Enter provided one-time token"
               required
             />
@@ -903,17 +916,17 @@
       </main>
     </div>
 
-    <script
+    <script nonce="{{ web_csp_nonce() }}"
       defer
       src="{{ url_for('static', filename='js/qrcode.min.js') }}"
     ></script>
 
-    <script>
+    <script nonce="{{ web_csp_nonce() }}">
       (() => {
         const cv = document.getElementById("bg-canvas");
         if (
           !cv ||
-          document.documentElement.dataset.design === "modern" ||
+          ["modern", "nova"].includes(document.documentElement.dataset.design) ||
           document.documentElement.dataset.workspaceMotion === "off" ||
           matchMedia("(prefers-reduced-motion: reduce)").matches
         )
@@ -1114,7 +1127,7 @@
                 ...(CSRF ? { "X-CSRFToken": CSRF } : {}),
               },
               credentials: "same-origin",
-              body: JSON.stringify({ username }),
+              body: JSON.stringify({ username, setup_token: document.getElementById("setup_token")?.value || "" }),
             });
             if (!r.ok) throw new Error("init failed");
             const j = await r.json();
@@ -1220,7 +1233,7 @@
                 ...(CSRF ? { "X-CSRFToken": CSRF } : {}),
               },
               credentials: "same-origin",
-              body: JSON.stringify({ code }),
+              body: JSON.stringify({ code, setup_token: document.getElementById("setup_token")?.value || "" }),
             });
             const j = await r.json().catch(() => ({}));
             if (!r.ok || j.error) throw new Error(j.error || "verify failed");

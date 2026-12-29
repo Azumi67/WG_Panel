@@ -1,3 +1,4 @@
+from panel_core.portal_clients import peer_protocol
 from panel_core.awg_runtime import encode_client_options
 import re
 from panel_core.customer_timers import _effective_expiry_ts, now_ts
@@ -52,6 +53,7 @@ def _subscription_settings_default():
     return {
 
         'layout': 'ps5',
+        'nova_room': True,
 
         'hero_style': 'banner',
         'page_width': 'wide',
@@ -891,6 +893,7 @@ def _normalize_subscription_settings(
             'prism',
             'circuit',
             'pulse',
+            'nova_room',
             'none',
         },
         'aurora',
@@ -1163,6 +1166,7 @@ def _normalize_subscription_settings(
     )
 
     for key in (
+        'nova_room',
         'show_percentage',
         'show_used_detail',
         'show_quick_stats',
@@ -1187,6 +1191,9 @@ def _normalize_subscription_settings(
             d[key] = _sub_bool(
                 incoming.get(key)
             )
+
+    if d.get('background') == 'nova_room':
+        d['background'] = 'orbits'
 
     identity = (
         incoming.get('identity')
@@ -1686,10 +1693,10 @@ def bind_services(*,
         return int(total)
 
     def _sub_public_url(sub):
-        return url_for('subscription_public_page', token=sub.token, _external=True)
+        return url_for('subscription_public_page', token=sub.token, _external=True) if (sub.token or '').strip() else ''
 
     def _sub_config_url(sub):
-        return url_for('subscription_public_config', token=sub.token, _external=True)
+        return url_for('subscription_public_config', token=sub.token, _external=True) if (sub.token or '').strip() else ''
 
     def _apply_subscription_timer(sub, *, restart=False):
 
@@ -2717,6 +2724,7 @@ def bind_services(*,
                 }
 
             locs.append({
+                'protocol': peer_protocol(peer),
                 'link_id': getattr(
                     link,
                     'id',
@@ -3110,6 +3118,7 @@ def bind_services(*,
             'note': sub.note or '',
             'display_timezone': _panel_timezone_name(),
 
+            'qos_up':getattr(sub,'qos_up',0),'qos_down':getattr(sub,'qos_down',0),
             'data_limit_value': int(
                 getattr(
                     sub,
@@ -3343,6 +3352,8 @@ def bind_services(*,
         return _create_subscription_peer(target, payload, compensation=compensation, stage=True)
 
     def _create_subscription_peer(target, payload, compensation=None, *, stage=False):
+        from panel_core.security_foundation import validate_network
+        validate_network(payload)
         scope = (target.get('scope') or 'local').lower()
         priv = subprocess.check_output(['wg', 'genkey'], timeout=3).strip().decode()
         pub = subprocess.check_output(['wg', 'pubkey'], input=priv.encode(), timeout=3).strip().decode()
@@ -3461,8 +3472,20 @@ def bind_services(*,
         return peer
 
     def _attach_subscription_target(sub, target, data, idx=0, total=1, compensation=None):
+        capped = bool(getattr(sub,'qos_down',0) or getattr(sub,'qos_up',0))
+        if capped:
+            if str(target.get('scope') or 'local').lower() != 'local':
+                raise ValueError('Speed limits require local subscription connections.')
+            if target.get('peer_id'):
+                candidate = db.session.get(Peer, int(target['peer_id']))
+                iface = candidate.iface if candidate else None
+            else:
+                iface = db.session.get(InterfaceConfig, int(target['iface_id'])) if target.get('iface_id') else InterfaceConfig.query.filter_by(name=target.get('iface')).first()
+            if not iface or iface.node_id or ':' in iface.name:
+                raise ValueError('Speed limits require local subscription connections.')
         if target.get('peer_id'):
             peer = db.session.get(Peer, int(target.get('peer_id'))) or abort(404)
+            if capped and peer.iface.node_id:raise ValueError('Speed limits require local peers.')
             existing = SubscriptionPeer.query.filter_by(peer_id=peer.id).first()
             if existing and existing.subscription_id != sub.id:
                 raise ValueError(f'Peer {peer.name} is already attached to another subscription')

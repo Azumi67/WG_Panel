@@ -1,0 +1,2 @@
+{# Render the non-secret regional preference before the shared room clock. #}
+<script nonce="{{ web_csp_nonce() if web_csp_nonce is defined else '' }}" src="{{ url_for('static', filename='js/nova-room-clock.js') }}" data-room-timezone="{{ (reseller_timezone|default('') if (reseller_mode|default(false) or tenant|default(false)) else PANEL_TIMEZONE|default('')) or '' }}"></script>

@@ -1,0 +1,9 @@
+[Unit]
+Description=Check WG Panel staged DNS protection and resolver health
+[Timer]
+OnBootSec=15s
+OnUnitInactiveSec=15s
+AccuracySec=2s
+Unit=wgpanel-content-watchdog.service
+[Install]
+WantedBy=timers.target

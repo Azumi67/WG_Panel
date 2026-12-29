@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh WG Panel encrypted DNS library candidate (opt-in)
+After=network-online.target
+[Service]
+User=root
+Group=root
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/wgpanel-content-protection/engine.py refresh-doh-library
+TimeoutStartSec=210

@@ -1,0 +1,40 @@
+{% import 'nova-login-room-art.html' as loginroom %}
+{% import 'nova-room-elements.html' as room %}
+{% macro scene(kind) -%}
+<svg class="nova-login-room-art nova-room-header-art nsr-room" width="640" height="160" viewBox="0 0 640 160" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<g class="nlr-new">
+{{ loginroom.room('diagnostics' if kind=='diagnostics' else 'billing') }}
+</g>
+<g class="nlr-previous">
+ {{room.cozy_shell()}}{{room.tree(23,54)}}{{room.window(88,15)}}{{room.desk(83,30)}}
+ <g stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" stroke="var(--nrh-violet)" fill="var(--nrh-raised)">
+ {% if kind=='diagnostics' %}
+ <rect x="277" y="29" width="213" height="94" rx="7"/><rect x="284" y="36" width="199" height="80" rx="4" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/>
+ <path d="M300 83h21l9-16 12 29 11-23h17" stroke="var(--nrh-mint)" fill="none"/><path class="nsr-flow" d="M300 83h21l9-16 12 29 11-23h17" pathLength="100" stroke="var(--nrh-mint)" stroke-dasharray="15 85" fill="none"/>
+ {% for y in [54,76,98] %}<rect x="392" y="{{y-6}}" width="12" height="12" rx="3"/><path d="M395 {{y}}l3 3 4-6" stroke="var(--nrh-mint)" fill="none"/><path d="M413 {{y}}h52" stroke="var(--nrh-line)"/><circle class="nsr-pulse" cx="473" cy="{{y}}" r="2" fill="var(--nrh-mint)" stroke="none"/>{% endfor %}
+ <path d="M383 123v12m-17 0h34" fill="none"/>
+ {{room.rack(530,34)}}
+ {% else %}
+ <rect x="275" y="29" width="211" height="94" rx="7"/><rect x="282" y="36" width="197" height="80" rx="4" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/>
+ <rect x="294" y="48" width="68" height="25" rx="4"/><path d="M304 57h44m-44 7h29" fill="none"/>
+ {% for y in [51,72,93] %}<rect x="377" y="{{y}}" width="88" height="9" rx="4" stroke="var(--nrh-line)"/><path d="M382 {{y+4.5}}h26" stroke="var(--nrh-mint)"/><path class="nsr-flow" d="M382 {{y+4.5}}h26" pathLength="100" stroke-dasharray="20 80" stroke="var(--nrh-violet)"/>{% endfor %}
+ <path d="M295 88h62m-62 9h43M380 123v12m-17 0h34" fill="none"/>
+ <rect x="526" y="48" width="66" height="65" rx="6"/><path d="M526 65h66M541 41v14m36-14v14" fill="none"/><circle cx="559" cy="88" r="14" stroke="var(--nrh-mint)" fill="none"/><path d="M559 80v8l6 4" stroke="var(--nrh-mint)" fill="none"/><circle class="nsr-pulse" cx="559" cy="88" r="18" fill="none" stroke="var(--nrh-mint)" stroke-dasharray="12 100"/>
+ {% endif %}
+ </g>
+ <path d="M273 137H600" stroke="var(--nrh-wood-line)" stroke-width="5" stroke-linecap="round"/><path d="M284 139v10m304-10v10" stroke="var(--nrh-wood-line)"/>
+ <g fill="var(--nrh-label)" font-size="8" font-family="system-ui,sans-serif" font-weight="650" letter-spacing=".8" text-anchor="middle"><text x="173" y="156">WORKSTATION</text><text x="382" y="156">{{'DIAGNOSTIC CONSOLE' if kind=='diagnostics' else 'PLAN ALLOWANCE'}}</text><text x="559" y="156">{{'SYSTEM HEALTH' if kind=='diagnostics' else 'BILLING CYCLE'}}</text></g>
+</g>
+</svg>
+{%- endmacro %}
+{% macro metric(kind) -%}
+<svg class="nsr-glyph nsr-glyph-{{kind}}" width="44" height="38" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{% if kind=='problems' or kind=='advisories' %}<path d="M24 4L44 35H4Z"/><path d="M24 14v9" stroke-width="2.3"/><circle cx="24" cy="29" r="1.5" fill="currentColor" class="nsr-pulse"/>
+{% elif kind=='fixable' %}<path d="M31 6a10 10 0 0 0-12 13L6 32l5 5 13-13A10 10 0 0 0 37 12l-8 7-6-6z"/><circle cx="36" cy="30" r="7" stroke-dasharray="12 5" class="nsr-pulse"/>
+{% elif kind=='healthy' %}<path d="M24 4L40 11V22Q40 31 24 37Q8 31 8 22V11Z"/><path d="M16 21l6 6 10-13"/><circle cx="24" cy="20" r="19" stroke-dasharray="12 107" class="nsr-spin"/>
+{% elif kind=='traffic' %}<ellipse cx="24" cy="8" rx="16" ry="5"/><path d="M8 8v24q16 11 32 0V8M8 16q16 11 32 0M8 24q16 11 32 0"/><path class="nsr-flow" d="M8 24q16 11 32 0" pathLength="100" stroke-dasharray="18 82"/>
+{% elif kind=='time' %}<rect x="6" y="7" width="36" height="30" rx="5"/><path d="M6 16h36M15 3v9m18-9v9"/><circle cx="25" cy="26" r="8"/><path d="M25 21v5l4 3" class="nsr-spin" style="transform-origin:25px 26px"/>
+{% elif kind=='peers' %}{% for x in [10,24,38] %}<circle cx="{{x}}" cy="11" r="4"/><path d="M{{x-6}} 29q0-10 6-10t6 10"/>{% endfor %}<path d="M10 32v4h28v-4M24 29v7" class="nsr-flow" pathLength="100" stroke-dasharray="16 84"/>
+{% else %}<rect x="4" y="5" width="32" height="23" rx="4"/><rect x="12" y="12" width="32" height="23" rx="4" fill="var(--nsr-surface)"/><path d="M18 20h20m-20 7h13"/><circle cx="38" cy="32" r="6" stroke="var(--nrh-mint)" class="nsr-pulse"/>{% endif %}
+</svg>
+{%- endmacro %}

@@ -1,0 +1,171 @@
+
+{% set variant = pan_kind|default('dashboard') %}
+{% set k = {'reseller-peers':'peers','reseller-subscriptions':'subscriptions','public-peer':'peers','public-subscription':'subscriptions'}.get(variant,variant) %}
+{% set left_window = k in ['nodes','amnezia','backup','diagnostics','operations','activity','api'] %}
+{% set rackroom = k in ['nodes','backup','activity','dashboard','api'] %}
+{% set names = {'dashboard':'NETWORK OBSERVATORY','reseller-dashboard':'ACCOUNT OVERVIEW','peers':'CLIENT DEVICES','subscriptions':'CLIENT ACCESS','nodes':'REMOTE FLEET','amnezia':'PROTOCOL LAB','adguard':'DNS FILTER','accounts':'PARTNER DESK','plans':'PLAN CATALOG','orders':'PAYMENT REVIEW','bot':'SHOP CONSOLE','audit':'AUDIT TRAIL','activity':'EVENT MONITOR','reseller-activity':'CUSTOMER EVENTS','backup':'RECOVERY DESK','diagnostics':'SYSTEM WORKSHOP','settings':'PREFERENCES','api':'API TERMINAL','security':'ACCESS DESK','telegram':'MESSAGE CONSOLE','billing':'PLAN ALLOWANCE','wallet':'ACCOUNT LEDGER','finance':'FINANCE STUDIO','shield':'SECURITY ROOM','staff':'STAFF ACCESS','operations':'OPERATIONS'} %}
+{% set live = {
+'dashboard':[('#nova-hero-rx','RX'),('#nova-hero-tx','TX')],
+'peers':[('#nova-peer-total','Peers'),('#nova-peer-online','Online')],
+'reseller-peers':[('#sum-total','Peers'),('#sum-online','Online')],
+'reseller-subscriptions':[('#sub-clients','Clients'),('#sub-used','Used')],
+'reseller-dashboard':[('#metric-connected','Online'),('#metric-clients','Clients')],
+'nodes':[('#nodes-total','Nodes'),('#nodes-online','Online')],
+'subscriptions':[('#st-modern-total','Clients'),('#st-used','Used')],
+'amnezia':[('[data-nova-awg-total]','Interfaces'),('[data-nova-awg-active]','Active')],
+'adguard':[('#cp-interface-count','Interfaces'),('#cp-profile-count','Policies')],
+'accounts':[('[data-rp-live-count="accounts"]','Accounts'),('[data-rp-live-count="pending"]','Pending')],
+'diagnostics':[('[data-summary-status="problems"] .ops2-summary-copy b','Problems'),('[data-summary-status="healthy"] .ops2-summary-copy b','Healthy')],
+'activity':[('#log-stat-total','Events'),('#log-stat-warnings','Warnings')],
+'reseller-activity':[('#tenant-activity-total','Events')], 'finance':[('#finance-approved','Approved'),('#finance-pending','Open')], 'shield':[('#shield-live','Sessions'),('#shield-team','Team')], 'staff':[('#staff-active','Active'),('#staff-total','Accounts')]
+}.get(variant,[]) %}
+{% macro window(x,y) %}
+<g transform="translate({{x}} {{y}})">
+  <rect width="138" height="90" rx="4" fill="var(--pan-frame)"/>
+  <rect x="5" y="5" width="128" height="80" rx="2" fill="var(--pan-sky)"/>
+  <g clip-path="url(#pan-sky-clip-{{variant}})">
+    <g class="pan-day">
+      <circle cx="106" cy="22" r="17" fill="url(#pan-sun-halo-{{variant}})" opacity=".65"/>
+      <circle cx="106" cy="22" r="10" fill="#f5ebc7"/>
+      <g class="pan-cloud-far" fill="#e9edf4" opacity=".48"><path d="M65 35q4-5 10-3 4-8 12-5 7 0 10 6 6-1 9 2H65Z"/></g>
+      <g class="pan-cloud-near" fill="#f0eff5" opacity=".84"><path d="M10 27q4-8 12-4 8-11 19 3h7q6 0 8 4H10Z"/></g>
+    </g>
+    <g class="pan-night">
+      <circle cx="106" cy="22" r="21" fill="url(#pan-moon-halo-{{variant}})" opacity=".7"/>
+      <path d="M112 12a12 12 0 1 0 9 18 13 13 0 0 1-9-18" fill="#e1d7ed"/>
+      <g fill="#e9e2fa">
+        {% for sx,sy,sr,delay,period in [(15,11,1.25,-1.1,4.5),(31,23,1.65,-2.2,6),(49,12,1.15,-2.6,7),(76,18,1.45,-3.1,5),(89,8,1.1,-3.4,6.5),(126,38,1.25,-4.2,8)] %}
+        <circle class="pan-star" cx="{{sx}}" cy="{{sy}}" r="{{sr}}" style="--pan-star-delay:{{delay}}s;--pan-star-period:{{period}}s"/>
+        {% endfor %}
+      </g>
+    </g>
+    <g class="pan-weather-overcast">
+      <rect x="5" y="5" width="128" height="80" fill="var(--pan-overcast-sky)" opacity=".72"/>
+      <g class="pan-overcast-cloud" fill="var(--pan-weather-cloud)" opacity=".78">
+        <path d="M-28 22Q-12 5 4 16Q18-3 34 12Q48 1 63 17Q76 4 92 16Q108 3 122 15Q141 6 162 23V32H-28Z"/>
+        <path d="M-28 41Q-7 23 12 34Q28 17 48 33Q63 23 81 34Q100 18 120 33Q141 25 162 41V49H-28Z" opacity=".55"/>
+      </g>
+    </g>
+    <path d="M5 75 37 49 65 73 91 52 133 76V85H5Z" fill="var(--pan-far)"/>
+    <path d="M5 80 40 65 68 80 96 65 133 81V85H5Z" fill="var(--pan-hill)"/>
+    <g class="pan-winter-snowcap" fill="var(--pan-mountain-snow)"><path d="M23 61 37 49 50 60 42 57 37 54 31 58Z M79 62 91 52 106 61 98 58 91 57 85 60Z"/></g>
+    <g class="pan-weather-rain" stroke="var(--pan-rain)" stroke-width=".85" stroke-linecap="round">
+      {% for i in range(24) %}<path class="pan-ground-rain" d="M{{9+(i*17)%122}} -7l-2 8" style="--fall-delay:{{-i*0.137}}s;--fall-speed:{{0.85+(i%5)*0.12}}s"/>{% endfor %}
+      <g opacity=".5" fill="none">{% for x in [17,42,68,96,119] %}<ellipse class="pan-ripple" cx="{{x}}" cy="82" rx="4" ry=".8" style="--fall-delay:{{-loop.index0*0.31}}s"/>{% endfor %}</g>
+    </g>
+    <g class="pan-weather-snow" fill="var(--pan-snow)">
+      <path d="M5 83Q19 80 35 83T66 82T99 83T133 81V85H5Z" opacity=".8"/>
+      {% for i in range(20) %}<circle class="pan-ground-snow" cx="{{8+(i*19)%123}}" cy="3" r="{{1.1+i%3*0.23}}" style="--fall-delay:{{-i*0.53}}s;--fall-speed:{{5+i%4}}s"/>{% endfor %}
+    </g>
+    <g class="pan-glass-rain" fill="none" stroke="var(--pan-glass-wet)" stroke-linecap="round">
+      {% for gx,gy in [(14,13),(43,29),(59,8),(86,18),(113,31),(123,58),(24,57),(53,65),(95,63)] %}
+      <g class="pan-glass-drop" style="--glass-delay:{{-loop.index0*1.3}}s"><path d="M{{gx}} {{gy}}v{{4+loop.index0%4}}" stroke-width=".65" opacity=".55"/><ellipse cx="{{gx}}" cy="{{gy+5+loop.index0%4}}" rx="1" ry="1.8" stroke-width=".65"/></g>
+      {% endfor %}
+    </g>
+    <g class="pan-glass-frost" fill="url(#pan-frost-{{variant}})">
+      <path d="M5 5H133V85H5Z" opacity=".19"/>
+      <path d="M5 5H40L30 9 21 9 16 19 12 25 9 38 5 47ZM133 5H107L116 13 124 19 129 38 133 45ZM5 85V64L12 74 23 77 30 85ZM133 85H100L114 78 121 72 133 59Z" opacity=".8"/>
+      <g fill="none" stroke="var(--pan-glass-wet)" stroke-width=".6" opacity=".5"><path d="M7 81l18-16m-12 10 1-7m5 1 7 0M131 82l-17-15m10 9-1-8m-5 3-6 0M8 7l14 13m-8-7 1 7m3-3 6 1"/></g>
+    </g>
+    <path class="pan-window-reflection" d="M16 5H28L5 38V21ZM105 5H111L57 85H51Z" fill="#f1eafa"/>
+  </g>
+  <path d="M69 5V85M5 45H133" stroke="var(--pan-frame)" stroke-width="5"/>
+  <g stroke-linecap="round"><path d="M-9 -4H147" stroke="var(--pan-metal)" stroke-width="3"/><path d="M-5 0H25Q20 27 8 48Q17 66 23 89H-6Q-10 44-5 0ZM143 0H113Q118 27 130 48Q121 66 115 89H144Q148 44 143 0Z" fill="var(--pan-curtain)" stroke="var(--pan-line)" stroke-width=".8"/><path d="M3 2Q6 26 3 47L5 86M15 2Q13 27 7 46L15 86M135 2Q132 26 135 47L133 86M123 2Q125 27 131 46L123 86" fill="none" stroke="var(--pan-line)" opacity=".65"/><path d="M-5 48H10M128 48H143" stroke="var(--pan-furniture-top)" stroke-width="3"/></g>
+  <rect x="-9" y="90" width="156" height="5" rx="2" fill="var(--pan-furniture-top)"/>
+</g>
+{% endmacro %}
+{% macro plant(x,y) %}<g transform="translate({{x}} {{y}})"><path d="M0 0Q-19-9-15-26 0-22 2-3Q0-34 12-42 23-19 6-1Q24-22 34-17 26-2 9 4" fill="var(--pan-leaf)"/><path d="M3 5V-25" stroke="var(--pan-leaf-dark)" fill="none"/><path d="M-7 0H20L16 17H-3Z" fill="var(--pan-pot)" stroke="var(--pan-line)" stroke-width=".7"/></g>{% endmacro %}
+{% macro rack(x,y,w=62,h=120) %}<g transform="translate({{x}} {{y}})"><rect width="{{w}}" height="{{h}}" rx="5" fill="var(--pan-furniture)" stroke="var(--pan-line)"/><rect x="5" y="5" width="{{w-10}}" height="{{h-10}}" rx="3" fill="var(--pan-equipment)"/>{% for row in range(5) %}{% set yy=10+row*(h-17)/5 %}<rect x="9" y="{{yy}}" width="{{w-18}}" height="{{(h-17)/5-4}}" rx="2" fill="#38445b" stroke="#74819b" stroke-width=".7"/><circle cx="15" cy="{{yy+5}}" r="1.8" fill="#90d4c1" class="pan-led" style="--pan-delay:{{row*-0.7}}s"/><path d="M22 {{yy+5}}h{{w-38}}" stroke="#9caac2" stroke-width="1.2"/>{% endfor %}<path d="M8 {{h}}v4m{{w-16}}-4v4" stroke="var(--pan-line)" stroke-width="3"/></g>{% endmacro %}
+{% macro screen(k,x,y,w=216,h=92) %}
+<g transform="translate({{x}} {{y}})"><rect width="{{w}}" height="{{h}}" rx="6" fill="var(--pan-bezel)" stroke="var(--pan-line)" stroke-width="1.3"/><rect x="5" y="5" width="{{w-10}}" height="{{h-10}}" rx="3" fill="#202b42"/><rect x="9" y="9" width="{{w-18}}" height="10" rx="2" fill="#3d4863"/><circle class="pan-screen-beacon" cx="14" cy="14" r="1.5" fill="#baa7e3"/><rect class="pan-screen-reflection" x="{{w-45}}" y="10" width="30" height="7" rx="2" fill="#a4c6da"/><text x="20" y="16.7" font-size="6.5" fill="#d1d9e8" letter-spacing=".7">{{names.get(k,'WORKSPACE')}}</text>
+<g transform="translate(10 24)" fill="none" stroke="#b6acd9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+{% if k in ['dashboard','diagnostics'] %}<path d="M0 39h24l12-20 13 30 17-28 15 13 18-11 17 10" stroke="#86cabc"/><path d="M0 39h24l12-20 13 30 17-28 15 13 18-11 17 10" pathLength="100" stroke="#d5f1e7" stroke-dasharray="13 87" class="pan-flow"/>{% if k=='diagnostics' %}{% for z in [8,25,42] %}<rect x="139" y="{{z}}" width="9" height="9" rx="2"/><path d="m141 {{z+4}} 2 2 4-5m6 2h30" stroke="#86cabc"/>{% endfor %}{% else %}<rect x="139" y="5" width="44" height="43" rx="3"/><path d="M146 39V30m9 9V16m9 23V23m10 16V10" stroke="#86cabc" stroke-width="4"/>{% endif %}
+{% elif k=='subscriptions' %}<rect x="0" y="4" width="53" height="39" rx="4"/><circle cx="13" cy="15" r="5"/><path d="M5 31q8-11 16 0M27 15h18m-18 8h14"/><path d="M53 24h18m42 0h18" stroke="#86cabc" stroke-dasharray="4 5" class="pan-flow"/><path d="M92 3l20 8v14q0 15-20 23-20-8-20-23V11Z"/><path d="m84 25 6 6 10-13" stroke="#86cabc"/>{% for z in [4,27] %}<rect x="132" y="{{z}}" width="56" height="17" rx="3"/><path d="M138 {{z+12}}h40" stroke="#86cabc"/><path d="M138 {{z+6}}h28"/>{% endfor %}
+{% elif k=='reseller-dashboard' %}<rect x="0" y="4" width="77" height="42" rx="4"/><circle cx="16" cy="16" r="6"/><path d="M7 36q9-14 18 0M32 13h36m-36 9h28m-28 9h33"/><path d="M77 26h13" stroke="#86cabc" stroke-dasharray="3 3" class="pan-flow"/>{% for z in [4,19,34] %}<rect x="90" y="{{z}}" width="96" height="12" rx="3"/><path d="M95 {{z+6}}h{{[42,62,28][loop.index0]}}" stroke="#86cabc" stroke-width="2.5"/>{% endfor %}
+{% elif k in ['peers','accounts'] %}{% for z in [0,64,128] %}<rect x="{{z}}" y="4" width="55" height="38" rx="4"/><circle cx="{{z+13}}" cy="15" r="5"/><path d="M{{z+5}} 31q8-11 16 0M{{z+27}} 15h20m-20 8h16m-16 8h18"/>{% endfor %}<path d="M55 23h9m55 0h9" stroke="#86cabc" stroke-dasharray="3 3" class="pan-flow"/>
+{% elif k=='shield' %}
+<g stroke="{{'#f3ac94' if freeze>now else '#90e1c4'}}"><path d="M92 1l24 8v14q0 17-24 28Q68 40 68 23V9Z" fill="#303859"/>
+{% if freeze>now %}<rect x="83" y="21" width="18" height="14" rx="3"/><path d="M87 21v-6a5 5 0 0 1 10 0v6m-5 5v4"/>{% else %}<path d="M80 24l8 9 16-18" stroke-width="3"/>{% endif %}</g>
+{% for z in [6,21,36] %}<circle cx="5" cy="{{z+3}}" r="2" fill="#86cabc" class="pan-led"/><path d="M13 {{z+3}}h38m82 0h44"/>{% endfor %}
+{% elif k=='finance' %}<path d="M2 44H115M4 44V4" opacity=".6"/>{% for x,h in [(13,12),(31,22),(49,17),(67,32),(85,38),(103,43)] %}<rect x="{{x}}" y="{{44-h}}" width="10" height="{{h}}" rx="2" fill="#86cabc" opacity=".7"/>{% endfor %}<path class="pan-flow" d="M10 30l26-12 18 4 23-16 30-4" stroke="#d4e8de" stroke-dasharray="5 4"/><rect x="130" y="6" width="55" height="39" rx="5"/><path d="M139 16h36m-36 9h26m-26 9h31" stroke="#86cabc"/>
+{% elif k=='staff' %}{% for x in [0,60] %}<rect x="{{x}}" y="5" width="48" height="39" rx="5"/><circle cx="{{x+13}}" cy="17" r="5"/><path d="M{{x+5}} 33q8-12 16 0m5-16h15m-15 8h12"/>{% endfor %}<path d="M108 25h17" class="pan-flow" stroke-dasharray="4 4" stroke="#86cabc"/><path d="M155 3l26 10v15q0 13-26 23-26-10-26-23V13Z"/><path d="m144 27 8 8 14-18" stroke="#86cabc"/>
+{% elif k=='nodes' %}{% for z in [0,66,132] %}<rect x="{{z}}" y="9" width="50" height="32" rx="3"/><path d="M{{z+7}} 18h36m-36 8h36m-36 8h36"/><circle cx="{{z+7}}" cy="18" r="1.6" fill="#86cabc" class="pan-led"/>{% endfor %}<path d="M50 25h16m50 0h16" stroke="#86cabc" stroke-dasharray="4 5" class="pan-flow"/>
+{% elif k in ['adguard','security','amnezia'] %}<path d="M92 2l23 8v15q0 17-23 27-23-10-23-27V10Z"/><path d="{% if k=='amnezia' %}M82 34l10-17 10 17m-16-6h12{% elif k=='security' %}M84 26v-6a8 8 0 0 1 16 0v6m-20 0h24v13H80Z{% else %}m82 26 7 7 13-16{% endif %}" stroke="#86cabc"/>{% for z in [5,22,39] %}<rect x="0" y="{{z}}" width="43" height="9" rx="2"/><rect x="145" y="{{z}}" width="43" height="9" rx="2" stroke="#86cabc"/>{% endfor %}<path d="M43 26h26m46 0h30" stroke="#86cabc" stroke-dasharray="5 5" class="pan-flow"/>
+{% elif k in ['backup','plans','billing','wallet','orders'] %}<ellipse cx="26" cy="9" rx="21" ry="6"/><path d="M5 9v32q21 13 42 0V9M5 20q21 13 42 0M5 31q21 13 42 0"/><path d="M47 25h27m47 0h23" stroke="#86cabc" stroke-dasharray="4 5" class="pan-flow"/><rect x="74" y="5" width="47" height="40" rx="3"/><path d="M81 16h33m-33 10h26m-26 10h31"/><rect x="144" y="12" width="42" height="31" rx="3"/><path d="M155 12V6q10-11 20 0v6" stroke="#86cabc"/>
+{% elif k in ['telegram','bot'] %}<path d="m0 12 65-10-22 47-14-19-13 12 5-19zm21 11 44-21-36 28" stroke="#86cabc"/>{% for z in [0,17,34] %}<rect x="82" y="{{z}}" width="98" height="12" rx="5"/><path d="M91 {{z+6}}h{{[60,45,68][loop.index0]}}"/>{% endfor %}
+{% elif k=='settings' %}{% for z in [8,25,42] %}<path d="M6 {{z}}h123"/><circle cx="{{[36,87,59][loop.index0]}}" cy="{{z}}" r="5" fill="#202b42"/>{% endfor %}<rect x="145" y="5" width="40" height="43" rx="5"/><path d="M155 29l8 7 12-19" stroke="#86cabc"/>
+{% else %}{% for z in [4,16,28,40] %}<circle cx="5" cy="{{z+3}}" r="2" fill="#86cabc" class="pan-led"/><path d="M14 {{z+3}}h{{[88,65,112,96][loop.index0]}}"/><path d="M147 {{z+3}}h35" stroke="#86cabc"/>{% endfor %}{% endif %}
+</g><path d="M{{w/2}} {{h}}v10m-16 1h32" stroke="var(--pan-metal)" stroke-width="4" fill="none" stroke-linecap="round"/>
+{% if live %}<g transform="translate(10 {{h-15}})" fill="#e1e7f2" font-size="8" font-weight="500">{% for id,label in live %}<svg x="{{loop.index0*99}}" y="0" width="94" height="11" overflow="hidden"><text x="0" y="7">{{label}} <tspan data-pan-source="{{id}}" fill="#95d8c8">—</tspan></text></svg>{% endfor %}</g>{% endif %}</g>
+{% endmacro %}
+
+{% macro bookcase(x,y,w=77,h=142) %}
+<g transform="translate({{x}} {{y}})"><rect width="{{w}}" height="{{h}}" rx="3" fill="var(--pan-furniture)" stroke="var(--pan-line)" stroke-width=".8"/><rect x="6" y="6" width="{{w-12}}" height="{{h-13}}" rx="2" fill="var(--pan-wall)"/><g fill="var(--pan-furniture-top)"><rect x="4" y="40" width="{{w-8}}" height="4"/><rect x="4" y="78" width="{{w-8}}" height="4"/><rect x="4" y="113" width="{{w-8}}" height="4"/></g>{% for y in [40,78] %}{% for x in [10,20,30,40] %}<rect x="{{x}}" y="{{y-19-(loop.index0%2)*8}}" width="8" height="{{19+(loop.index0%2)*8}}" rx="1" fill="{{['#9c91b7','#82a39b','#b4a2b6','#8199b1'][loop.index0]}}"/><path d="M{{x+2}} {{y-5}}h4" stroke="var(--pan-wall)" opacity=".65"/>{% endfor %}<rect x="52" y="{{y-13}}" width="{{w-62}}" height="13" rx="1" fill="var(--pan-chair)"/>{% endfor %}<rect x="10" y="89" width="{{w-20}}" height="24" rx="2" fill="var(--pan-chair)"/><path d="M{{w/2-6}} 96h12" stroke="var(--pan-line)" stroke-width="2"/><rect x="8" y="119" width="{{w-16}}" height="16" rx="2" fill="var(--pan-furniture-top)"/><path d="M9 {{h}}v4m{{w-18}}-4v4" stroke="var(--pan-metal)" stroke-width="3"/></g>
+{% endmacro %}
+{% macro shelf(x,y,w=140) %}<g transform="translate({{x}} {{y}})"><rect width="{{w}}" height="5" rx="2" fill="var(--pan-furniture-top)"/><path d="M7 5v10l10-10m{{w-24}} 0 10 10V5" fill="none" stroke="var(--pan-line)" stroke-width="1.4"/>{% for x in [8,19,30,43,54] %}<rect x="{{x}}" y="{{-17+(loop.index0%2)*4}}" width="9" height="{{17-(loop.index0%2)*4}}" rx="1" fill="{{['#9c91b7','#8faeaa','#a0abc7','#b8a8be','#8d99b6'][loop.index0]}}"/>{% endfor %}<rect x="80" y="-17" width="27" height="17" rx="2" fill="var(--pan-frame)"/><path d="M83-3l8-9 7 6 6-5v8Z" fill="var(--pan-hill)"/><g transform="translate({{w-17}} -5) scale(.7)"><path d="M0 0q-15-12-9-20 8 2 10 12 2-16 9-15 4 11-6 21" fill="var(--pan-leaf)"/><path d="M-6-3h16L8 5H-4Z" fill="var(--pan-pot)"/></g></g>{% endmacro %}
+{% macro cabinet(x,y,w=130) %}<g transform="translate({{x}} {{y}})"><rect x="4" y="4" width="{{w-8}}" height="36" rx="3" fill="var(--pan-furniture)" stroke="var(--pan-line)" stroke-width=".6"/><rect width="{{w}}" height="6" rx="2" fill="var(--pan-furniture-top)"/><path class="pan-cabinet-doors" d="M{{w/2}} 9v26m-7-18v7m14-7v7" stroke="var(--pan-line)" stroke-width="1.2"/>
+<g class="pan-season-winter" transform="translate({{w/2-43}} 8)">
+  <rect width="86" height="29" rx="3" fill="var(--pan-bezel)" stroke="var(--pan-line)" stroke-width=".7"/>
+  <rect x="4" y="4" width="78" height="21" rx="2" fill="#302b3c"/>
+  <ellipse class="pan-fire-glow" cx="43" cy="18" rx="35" ry="10" fill="#d98751" opacity=".23"/>
+  <g fill="#95634f" stroke="#c68c68" stroke-width=".6"><rect x="18" y="21" width="31" height="3" rx="1.5" transform="rotate(-5 33 22)"/><rect x="40" y="21" width="29" height="3" rx="1.5" transform="rotate(5 54 22)"/></g>
+  <g fill="#e9a16b">{% for fx,fy,fw,delay in [(23,9,12,-1.4),(34,6,15,-0.4),(47,8,13,-2.1),(59,12,10,-0.9)] %}<g transform="translate({{fx}} {{fy}})"><path class="pan-fire-tongue" style="--fire-delay:{{delay}}s;--fire-speed:{{2.4+loop.index0*0.43}}s" d="M0 {{13 if fy==9 else 22-fy}} Q-3 {{11-fy}} {{fw*0.45}} 0 Q{{fw*0.3}} 5 {{fw*0.65}} 7 Q{{fw+3}} {{15-fy}} {{fw}} {{22-fy}}Z"/><path class="pan-fire-inner" style="--fire-delay:{{delay}}s" d="M{{fw*0.35}} {{22-fy}}q-2-4 2-7 4 4 3 7Z" fill="#ffdfa0"/></g>{% endfor %}</g>
+  <path d="M13 24h61" stroke="#dc9665" stroke-width=".8" opacity=".75"/>
+</g><path d="M12 40v5m{{w-24}}-5v5" stroke="var(--pan-metal)" stroke-width="3"/></g>{% endmacro %}
+{% macro fan(x,y) %}
+<g class="pan-season-summer" transform="translate({{x}} {{y}})">
+  <path d="M0 1v12m-11 1h22" stroke="var(--pan-metal)" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cy="-10" r="17" fill="var(--pan-equipment)" stroke="var(--pan-metal)" stroke-width="1.4"/>
+  <g transform="translate(0 -10)"><g class="pan-fan-rotor" fill="#a9a4c2" opacity=".9">{% for angle in [0,120,240] %}<path transform="rotate({{angle}})" d="M0-2Q-12-4-10-11Q0-17 4-4Z"/>{% endfor %}</g></g>
+  <g fill="none" stroke="var(--pan-metal)" stroke-width=".7" opacity=".8"><circle cy="-10" r="14"/><circle cy="-10" r="9"/><path d="M-16-10h32M0-26V6M-11-21l22 22m0-22L-11 1"/></g><circle cy="-10" r="2.5" fill="#d5cbdc"/>
+</g>{% endmacro %}
+{% set infra = k in ['nodes','backup','activity','reseller-activity','audit','api','amnezia','operations'] %}
+{% set deskx = 215 if infra else 205 %}
+<div class="nova-pan-visual" data-pan-room="{{variant}}">
+<svg class="nova-pan-scene" viewBox="0 0 640 200" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<clipPath id="pan-sky-clip-{{variant}}"><rect x="5" y="5" width="128" height="80" rx="2"/></clipPath>
+<linearGradient id="pan-frost-{{variant}}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dbe9f5" stop-opacity=".85"/><stop offset=".5" stop-color="#c4d9ee" stop-opacity=".35"/><stop offset="1" stop-color="#e7eff9" stop-opacity=".8"/></linearGradient>
+<radialGradient id="pan-sun-halo-{{variant}}"><stop stop-color="#fff1c6" stop-opacity=".55"/><stop offset="1" stop-color="#fff1c6" stop-opacity="0"/></radialGradient>
+<radialGradient id="pan-moon-halo-{{variant}}"><stop stop-color="#c6c6ef" stop-opacity=".22"/><stop offset="1" stop-color="#c6c6ef" stop-opacity="0"/></radialGradient>
+<radialGradient id="pan-lamp-pool-{{variant}}"><stop stop-color="#ffd295" stop-opacity=".32"/><stop offset="1" stop-color="#ffd295" stop-opacity="0"/></radialGradient>
+<radialGradient id="pan-lamp-{{variant}}"><stop stop-color="#ffd295" stop-opacity=".8"/><stop offset="1" stop-color="#ffd295" stop-opacity="0"/></radialGradient><linearGradient id="pan-beam-{{variant}}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd295" stop-opacity="1"/><stop offset="1" stop-color="#ffd295" stop-opacity="0"/></linearGradient><linearGradient id="pan-wall-{{variant}}" x2="0" y2="1"><stop stop-color="var(--pan-wall-light)"/><stop offset="1" stop-color="var(--pan-wall)"/></linearGradient><linearGradient id="pan-ground-fade-{{variant}}" gradientUnits="userSpaceOnUse" x1="-680" y1="0" x2="35" y2="0"><stop stop-color="white" stop-opacity="0"/><stop offset=".35" stop-color="white" stop-opacity=".10"/><stop offset=".72" stop-color="white" stop-opacity=".54"/><stop offset="1" stop-color="white"/></linearGradient><mask id="pan-ground-mask-{{variant}}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-1600" y="0" width="2240" height="200" style="mask-type:alpha"><rect x="-1600" width="2240" height="200" fill="url(#pan-ground-fade-{{variant}})"/></mask></defs>
+
+<g class="pan-ground" mask="url(#pan-ground-mask-{{variant}})">
+<path d="M-1600 155H640V200H-1600Z" fill="var(--pan-floor)"/>
+<path d="M-1600 155H640" stroke="var(--pan-trim)" stroke-width="2.5"/>
+<g stroke="var(--pan-line)" fill="none" opacity=".19" stroke-width=".75"><path d="M-1600 174H640M-1600 190H640M-440 157l-90 43m190-43-70 43m190-43-50 43m190-43-32 43m162-43-29 43m155-43-12 43m140-43v43m125-43 15 43m110-43 32 43"/></g>
+</g>
+<ellipse class="pan-lamp-pool" cx="{{deskx-19}}" cy="184" rx="58" ry="10" fill="url(#pan-lamp-pool-{{variant}})"/>
+<ellipse cx="333" cy="190" rx="158" ry="8" fill="var(--pan-shadow)" opacity=".24"/><ellipse cx="334" cy="189" rx="132" ry="9" fill="var(--pan-chair)" opacity=".29"/><ellipse cx="334" cy="189" rx="122" ry="6" fill="none" stroke="var(--pan-line)" opacity=".23"/>
+{% if infra %}
+ {{window(32,16)}}
+ {{cabinet(39,141,125)}}{{fan(72,126)}}
+ {% if k=='backup' %}{{bookcase(540,40,82,142)}}<g transform="translate(477 126)"><rect width="53" height="56" rx="3" fill="var(--pan-furniture)"/><path d="M4 19h45M4 38h45m-31-28h17m-17 18h17m-17 18h17" stroke="var(--pan-line)"/></g>
+ {% elif k=='amnezia' %}{{rack(547,53,72,129)}}<g transform="translate(480 130)"><rect width="57" height="20" rx="3" fill="var(--pan-equipment)"/><path d="M5 11h10l5-7 6 12 5-5h19" fill="none" stroke="#90d4c1" stroke-width="1.5"/><path d="M6 20v31m45-31v31" stroke="var(--pan-metal)" stroke-width="4"/></g>
+ {% elif k in ['activity','reseller-activity','audit'] %}{{rack(550,48,67,134)}}<g transform="translate(476 111)"><rect y="0" width="65" height="71" rx="3" fill="var(--pan-furniture)" stroke="var(--pan-line)" stroke-width=".7"/>{% for y in [5,27,49] %}<rect x="5" y="{{y}}" width="55" height="18" rx="2" fill="var(--pan-furniture-top)"/><path d="M27 {{y+8}}h11" stroke="var(--pan-metal)" stroke-width="1.5"/>{% endfor %}<path d="M8 71v4m49-4v4" stroke="var(--pan-metal)" stroke-width="3"/></g>
+ {% elif k=='api' %}{{bookcase(548,42,74,140)}}<g transform="translate(479 112)"><rect width="58" height="70" rx="3" fill="var(--pan-furniture)" stroke="var(--pan-line)"/><rect x="6" y="6" width="46" height="58" rx="3" fill="var(--pan-equipment)"/><path d="m15 20-5 5 5 5m11-10 5 5-5 5m-8 5 5-17M13 43h32m-32 7h21" stroke="#a9cfc7" fill="none" stroke-width="1.3"/><path d="M8 70v4m42-4v4" stroke="var(--pan-metal)" stroke-width="3"/></g>
+ {% else %}{{rack(482,43,65,139)}}{{rack(555,58,64,124)}}{% endif %}
+ <g class="pan-mantel-plant">{{plant(133,124)}}</g>
+{% else %}
+ {{bookcase(62,42,83,140)}}<g transform="translate(91 31) scale(.64)">{{plant(0,0)}}</g>
+ {{window(475,16)}}{{cabinet(472,141,149)}}{{fan(516,126)}}
+ <g class="pan-cabinet-equipment">
+ {% if k in ['peers','subscriptions','accounts','reseller-dashboard'] %}<g transform="translate(487 111)"><rect width="49" height="30" rx="3" fill="var(--pan-equipment)"/><rect x="4" y="4" width="41" height="22" rx="2" fill="#35405a"/><path d="M10 12h29m-29 7h20" stroke="#a3c8c4"/><rect x="57" y="0" width="16" height="30" rx="3" fill="var(--pan-bezel)"/><rect x="60" y="4" width="10" height="20" rx="1" fill="#4c607a"/></g>
+ {% elif k in ['plans','orders','billing','wallet','finance'] %}<g transform="translate(486 117)">{% for z in [0,8,16] %}<rect y="{{z}}" width="53" height="7" rx="2" fill="{{['#a8a0bf','#8eaaa9','#b6adca'][loop.index0]}}"/>{% endfor %}<rect x="62" y="-4" width="23" height="28" rx="3" fill="var(--pan-equipment)"/><path d="M67 1h13m-13 5h10m-10 7h13" stroke="#a8d7cb"/></g>
+ {% elif k=='diagnostics' %}<g transform="translate(486 115)"><rect width="67" height="26" rx="3" fill="var(--pan-equipment)"/><rect x="5" y="5" width="35" height="16" rx="2" fill="#202b42"/><path d="M8 14h6l4-5 5 9 5-6h8" fill="none" stroke="#90d4c1"/><circle cx="53" cy="13" r="6" fill="var(--pan-metal)"/><path d="M53 8v5l3 2" stroke="var(--pan-bezel)"/></g>
+ {% elif k=='settings' %}<g transform="translate(486 116)"><rect width="67" height="25" rx="3" fill="var(--pan-equipment)"/>{% for y in [6,12,18] %}<path d="M7 {{y}}h53" stroke="#a7b0c5"/><circle cx="{{[22,43,32][loop.index0]}}" cy="{{y}}" r="2.5" fill="#a9cfc7"/>{% endfor %}</g>
+ {% else %}<g transform="translate(486 126)"><rect width="66" height="15" rx="4" fill="var(--pan-equipment)"/><path d="M6 0v-14m54 14v-14" stroke="var(--pan-metal)" stroke-width="2"/>{% for x in [9,17,25] %}<circle cx="{{x}}" cy="9" r="1.8" fill="#92d6c3" class="pan-led"/>{% endfor %}</g>{% endif %}
+ </g><g class="pan-mantel-plant">{{plant(590,124)}}</g>
+{% endif %}
+{{shelf(deskx+42,23,150)}}
+<g transform="translate({{deskx}} 0)">
+<rect x="0" y="138" width="230" height="8" rx="3" fill="var(--pan-furniture-top)" stroke="var(--pan-line)" stroke-width=".5"/><path d="M10 146v38m208-38v38" stroke="var(--pan-metal)" stroke-width="7"/><rect x="176" y="146" width="37" height="34" rx="2" fill="var(--pan-furniture)"/><path d="M179 157h31m-31 11h31m-20-15h8m-8 11h8m-8 10h8" stroke="var(--pan-line)" stroke-width=".9"/>
+{{screen(k,17,32,203,91)}}
+<rect x="48" y="131" width="121" height="7" rx="3" fill="var(--pan-chair)" opacity=".45"/><path d="M62 132h83l6 5H56Z" fill="var(--pan-equipment)"/><path d="M65 134h75m-67 1h60" stroke="#aab2ca" opacity=".6" stroke-width=".65"/><ellipse cx="162" cy="134" rx="6" ry="3" fill="var(--pan-equipment)"/>
+<rect x="23" y="128" width="9" height="10" rx="2" fill="var(--pan-pot)"/><path d="M32 130q7-2 5 4h-5" fill="none" stroke="var(--pan-pot)" stroke-width="1.5"/><path d="M26 126q-4-4 0-7m4 7q-4-4 0-7" fill="none" stroke="var(--pan-line)" class="pan-steam"/>
+<g transform="translate(-46 0)"><ellipse class="pan-lamp pan-lamp-halo" cx="27" cy="72" rx="63" ry="65" fill="url(#pan-lamp-{{variant}})"/><path class="pan-lamp-cone" d="M11 72H43L76 184H-22Z" fill="url(#pan-beam-{{variant}})"/><path d="M-7 183V64q0-24 17-24t17 24" stroke="var(--pan-metal)" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M11 72q4-22 16-22t16 22Z" fill="var(--pan-lamp)" stroke="var(--pan-line)" stroke-width=".8"/><path class="pan-lamp-edge" d="M11 72H43" stroke="#f2e0c3" stroke-width="1.5"/><ellipse cx="-7" cy="184" rx="12" ry="3" fill="var(--pan-metal)"/></g>
+<rect x="76" y="147" width="64" height="34" rx="10" fill="var(--pan-chair)" stroke="var(--pan-line)" stroke-width=".7"/><rect x="80" y="173" width="56" height="9" rx="4" fill="var(--pan-chair)" stroke="var(--pan-line)" stroke-width=".8"/><path d="M73 161v16m70-16v16M108 182v8m-17 6 17-6 17 6" fill="none" stroke="var(--pan-metal)" stroke-width="2.8" stroke-linecap="round"/>
+</g>
+{% if not infra %}{{plant(158,167)}}{% endif %}
+</svg></div>

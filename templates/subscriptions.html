@@ -1,16 +1,22 @@
 {% extends 'base.html' %}
+{% from 'nova-workflow-art.html' import workflow %}
+{% from 'portal-studio-icons.html' import studio_icon %}
 {% block head_extras %}
+<meta name="wg-subscription-preview-css" content="{{url_for('static',filename='css/subscription_public.css')}}">
+
 <link rel="stylesheet" href="{{ url_for('static', filename='css/peer-diagnose.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/awg-client-fields.css', v='awg-client-fields') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/awg-client-fields.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/subscriptions.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/subscription-dark.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/subscription-mobile.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-subscriptions.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-subscription-lifecycle.css') }}">
 {% endblock %}
 {% block content %}
 <script>window.WG_PANEL_IS_ADMIN={{ (current_user.is_authenticated and (current_user.is_admin|default(false) or current_user.is_superuser|default(false)))|tojson }};</script>
 <script defer src="{{ url_for('static', filename='js/peer-diagnose.js') }}"></script>
 
-<script defer src="{{ url_for('static', filename='js/toast.js') }}"></script>
+
 
 <style>
 .subx-interface-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:stretch}
@@ -20,7 +26,7 @@
 .subx-interface-card .ifc-check{position:absolute;right:10px;bottom:10px;width:24px;height:24px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#fff;display:grid;place-items:center;font-size:11px;transition:.14s}
 .subx-interface-card:has(input:checked){border-color:#10b981;background:#ecfdf5;box-shadow:0 12px 28px rgba(16,185,129,.14)}
 .subx-interface-card:has(input:checked) .ifc-check{background:#10b981;border-color:#10b981;color:#fff}
-.ifc-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;min-width:0}.ifc-icon{width:34px;height:34px;border-radius:12px;background:#111827;color:#fff;display:grid;place-items:center;flex:0 0 auto}.ifc-title-wrap{display:grid;gap:1px;min-width:0}.ifc-title-wrap b{font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ifc-title-wrap small{font-size:11px;color:var(--muted,#64748b)}.ifc-state{font-style:normal;font-size:10.5px;border-radius:999px;padding:3px 7px;white-space:nowrap;font-weight:900}.ifc-state.ok{background:#dcfce7;color:#166534}.ifc-state.warn{background:#fffbeb;color:#92400e;border:1px solid #f59e0b55}.ifc-main{display:grid;gap:5px;padding-right:30px}.ifc-name{font-size:13px;font-weight:950;display:flex;gap:6px;align-items:center;min-width:0}.ifc-meta{display:flex;gap:6px;flex-wrap:wrap;color:var(--muted,#64748b);font-size:11.5px}.ifc-meta span{border:1px solid var(--line,#e5e7eb);background:#fff;border-radius:999px;padding:3px 7px;max-width:100%;overflow-wrap:anywhere}.subx-group-v2 summary{gap:8px}.group-source{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#e5e7eb);border-radius:999px;padding:4px 8px;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:900}.group-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:560px){.subx-interface-grid{grid-template-columns:1fr}.ifc-top{grid-template-columns:auto minmax(0,1fr)}.ifc-state{grid-column:2}.ifc-main{padding-right:0}}
+.ifc-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;min-width:0}.ifc-icon{width:34px;height:34px;border-radius:12px;background:#111827;color:#fff;display:grid;place-items:center;flex:0 0 auto}.ifc-title-wrap{display:grid;gap:1px;min-width:0}.ifc-title-wrap b{font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ifc-title-wrap small{font-size:11px;color:var(--muted,#64748b)}.ifc-state{font-style:normal;font-size:10.5px;border-radius:999px;padding:3px 7px;white-space:nowrap;font-weight:900}.ifc-state.ok{background:#dcfce7;color:#166534}.ifc-state.warn{background:#fffbeb;color:#92400e;border:1px solid #f59e0b55}.ifc-main{display:grid;gap:5px;padding-right:30px}.ifc-name{font-size:13px;font-weight:950;display:flex;gap:6px;align-items:center;min-width:0}.ifc-meta{display:flex;gap:6px;flex-wrap:wrap;color:var(--muted,#64748b);font-size:11.5px}.ifc-meta span{border:1px solid var(--line,#e5e7eb);background:#fff;border-radius:999px;padding:3px 7px;max-width:100%;overflow-wrap:anywhere}.subx-source-group summary{gap:8px}.group-source{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#e5e7eb);border-radius:999px;padding:4px 8px;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:900}.group-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:560px){.subx-interface-grid{grid-template-columns:1fr}.ifc-top{grid-template-columns:auto minmax(0,1fr)}.ifc-state{grid-column:2}.ifc-main{padding-right:0}}
 .subx-existing-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--line,#e5e7eb);background:#f8fafc;border-radius:14px;padding:10px 12px;margin-bottom:10px}.subx-existing-toolbar b{font-size:13px}.subx-existing-toolbar span{font-size:12px;color:var(--muted,#64748b)}.subx-existing-sections{display:grid;gap:10px}.subx-existing-section{border:1px solid var(--line,#e5e7eb);border-radius:16px;background:var(--card-bg,#fff);overflow:hidden}.subx-existing-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;background:linear-gradient(180deg,#fff,#f8fafc);border-bottom:1px solid var(--line,#e5e7eb)}.subx-existing-head-main{min-width:0;display:grid;gap:2px}.subx-existing-head-main b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.subx-existing-head-main small{font-size:11.5px;color:var(--muted,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.subx-existing-head-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.subx-existing-list.compact{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;padding:10px}.subx-existing-list.compact .current-row{margin:0;min-width:0}.subx-existing-more{display:flex;justify-content:center;padding:0 10px 10px}.subx-existing-more .group-btn{background:#fff}.group-selected:not(:empty){border:1px solid #10b98155;background:#ecfdf5;color:#047857;border-radius:999px;padding:3px 7px;font-size:11px;font-weight:900}@media(max-width:620px){.subx-existing-head{grid-template-columns:1fr}.subx-existing-head-actions{justify-content:flex-start}.subx-existing-list.compact{grid-template-columns:1fr}}
 .subx-current-selected{border:1px solid #bfdbfe;background:#eff6ff;border-radius:15px;padding:10px 12px;margin-bottom:10px;display:grid;gap:8px}
 .subx-current-selected.empty{display:none!important}
@@ -172,9 +178,61 @@
 </style>
 
 
-  <div class="subx-page subx-redesign">
-  <section class="subx-hero-panel">
-    <div class="subx-hero-left">
+  <div class="subx-page subx-redesign{% if not tenant %} nova-filters-closed{% endif %}">
+  {% import 'nova-room-elements.html' as room %}
+  <section id="nova-unified-header" class="nova-pan-header subx-hero-panel nova-unified-header">{% with pan_kind='subscriptions' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    {% import 'nova-login-room-art.html' as loginroom %}
+<svg class="nova-login-room-art nova-sub-pass-art nova-sub-cycle-art nova-sub-flow-art" viewBox="0 0 640 160" aria-hidden="true" focusable="false">
+<g class="nlr-new">
+{{ loginroom.room('subscriptions') }}
+</g>
+<g class="nlr-previous">
+      <g class="nco-sub-room">
+        {{ room.cozy_shell() }}
+        <g transform="translate(17 23) scale(.72)">{{ room.window(0,0) }}</g>
+        <g transform="translate(579 11) scale(.42)">{{ room.window(0,0) }}</g>
+        <g stroke="var(--nrh-wood-line)" fill="var(--nrh-wood)" stroke-width="1.2"><rect x="45" y="129" width="548" height="7" rx="2"/><path d="M56 136V151M582 136V151"/></g>
+        <g fill="var(--nrh-raised)" stroke="var(--nrh-violet)" stroke-width="1.25"><rect x="42" y="18" width="556" height="106" rx="7"/><rect x="47" y="23" width="546" height="96" rx="4" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/><path d="M320 124V129M302 129H338" fill="none"/></g>
+        <g stroke="var(--nrh-warm)" stroke-width="1.5" fill="none"><path d="M30 129V91Q30 80 41 80H46M22 129H38"/><path d="M36 84Q46 63 57 84Z" fill="var(--nrh-wood)"/><ellipse cx="46" cy="88" rx="25" ry="19" fill="var(--nrh-warm)" stroke="none" opacity=".07"/></g>
+        <g stroke="var(--nrh-wood-line)" fill="var(--nrh-raised)" stroke-width="1.3"><rect x="65" y="116" width="12" height="13" rx="2"/><path d="M77 119Q87 119 82 125H77" fill="none"/></g>
+        <path class="nrh-steam" d="M68 112q-3-4 0-8t0-7M74 112q-3-4 0-8t0-7" fill="none" stroke="var(--nrh-violet)" opacity=".4"/>
+        <g transform="translate(600 96) scale(.57)">{{ room.tree(0,0) }}</g>
+      </g>
+      <svg class="nup-sub-lifecycle" x="50" y="24" width="540" height="93" viewBox="0 0 520 88" overflow="visible">
+        <defs>
+          <path id="sub11-input" d="M124 38H205" pathLength="100"/>
+          <path id="sub11-time" d="M315 38H343L367 20H389" pathLength="100"/>
+          <path id="sub11-data" d="M315 38H343L367 58H389" pathLength="100"/>
+        </defs>
+        <g fill="none" stroke="var(--nrh-violet)" stroke-width="1.3" opacity=".55"><use href="#sub11-input"/><use href="#sub11-time"/><use href="#sub11-data"/></g>
+        <g fill="none" stroke="var(--nrh-mint)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="12 88"><use class="sub9-flow" href="#sub11-input"/><use class="sub9-flow sub9-delay" href="#sub11-time"/><use class="sub9-flow" href="#sub11-data"/></g>
+
+        <g stroke="var(--nrh-violet)" stroke-width="1.5" fill="var(--nrh-raised)" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="22" y="9" width="96" height="53" rx="7" opacity=".65"/><rect x="16" y="15" width="108" height="53" rx="7"/>
+          <circle cx="39" cy="32" r="7" fill="var(--nrh-screen)"/><path d="M27 55v-4q12-15 24 0v4z" fill="var(--nrh-screen)"/>
+          <path d="M62 28h48M62 39h35M62 50h42" fill="none" stroke="var(--nrh-line)" stroke-width="2"/>
+          <circle cx="111" cy="57" r="3" stroke="none" fill="var(--nrh-mint)"/>
+        </g>
+
+        <g stroke="var(--nrh-violet)" stroke-width="1.5" fill="var(--nrh-raised)" stroke-linejoin="round">
+          <rect x="205" y="9" width="110" height="59" rx="9"/><rect x="212" y="16" width="96" height="45" rx="5" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/>
+          <path d="M260 20l15 6v11q0 12-15 20-15-8-15-20V26z" fill="var(--nrh-raised)"/>
+          <path d="m252 37 6 6 11-13" stroke="var(--nrh-mint)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M222 28h16m-16 10h13m48-10h15m-12 10h12" stroke="var(--nrh-line)" fill="none"/>
+        </g>
+
+        <g fill="var(--nrh-raised)" stroke="var(--nrh-violet)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="389" y="4" width="114" height="31" rx="6"/><rect x="389" y="43" width="114" height="31" rx="6"/>
+          <circle cx="408" cy="19.5" r="10" fill="var(--nrh-screen)"/><path d="M408 13v7l5 3" fill="none" stroke="var(--nrh-mint)" stroke-width="2"/>
+          <path d="M399 65V59m7 6V55m7 10V50" fill="none" stroke="var(--nrh-mint)" stroke-width="3"/>
+          <path d="M430 26h60M430 65h60" stroke="var(--nrh-line)" stroke-width="3"/><path d="M430 26h38M430 65h46" stroke="var(--nrh-mint)" stroke-width="3"/>
+        </g>
+        <g fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8.5" font-weight="700" letter-spacing=".45"><text x="430" y="18">TIME LIMIT</text><text x="430" y="57">DATA LIMIT</text></g>
+        <g fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" letter-spacing=".7"><text x="70" y="83">CLIENT PROFILES</text><text x="260" y="83">ACCESS POLICY</text><text x="446" y="86">ALLOWANCES</text></g>
+      </svg>
+    </g>
+</svg>
+    <div class="subx-hero-left nuh-copy">
       <div class="subx-orb"><i class="fas fa-users-gear"></i></div>
       <div class="subx-title-wrap">
         <div class="subx-title-line">
@@ -185,10 +243,10 @@
             <span id="subx-live-state">Waiting for first refresh…</span>
           </div>
         </div>
-        <p>Manage each client as one access policy across local and remote WireGuard configs.</p>
+        <p>Manage client access across WireGuard and AmneziaWG configurations.</p>
       </div>
     </div>
-    <div class="subx-top-actions">
+    <div class="subx-top-actions nuh-actions">
       <button id="open-sub-settings" class="btn secondary subx-action-btn" type="button" title="Public portal settings"><i class="fas fa-wand-magic-sparkles"></i><span>Portal design</span></button>
       <button id="open-sub-modal" class="btn subx-action-btn" type="button"><i class="fas fa-plus"></i><span>New client</span></button>
     </div>
@@ -218,7 +276,22 @@
   </section>
 
 {% if not reseller_mode|default(false) and current_user.is_authenticated and current_user.is_admin|default(false) %}<div data-reseller-visibility data-resource-reload></div>{% endif %}
-  <div id="subs-list" class="subx-list"></div>
+  <section class="nova-sub-only nova-life-metrics" id="nova-life-metrics" aria-label="Subscription overview"></section>
+  <div class="nova-sub-only nova-life-toolbar"><button type="button" id="nova-life-filter-toggle" aria-expanded="{{ 'true' if tenant else 'false' }}" aria-controls="nova-life-filters"><i class="fas fa-sliders" aria-hidden="true"></i> Filters</button><div id="nova-sub-search-host"></div><button type="button" id="nova-life-reset"><i class="fas fa-rotate-left" aria-hidden="true"></i> Clear filters</button></div>
+  <div class="nova-sub-workspace">
+    <aside id="nova-life-filters" class="nova-sub-only nova-sub-filters" aria-label="Access and location filters">
+      <header><i class="fas fa-sliders" aria-hidden="true"></i><h2>Access filters</h2></header>
+      <div id="nova-sub-filter-host"></div><section id="nova-life-protocols" aria-label="Protocol filters"></section><section id="nova-country-filter" class="nova-country-filter" aria-label="Server location filters"></section><div id="nova-sub-scope-host" class="nova-sub-scope-host"></div>
+      <div class="nova-sub-filter-summary"><small>Combined accounted usage</small><strong id="nova-sub-total-usage">—</strong><small>Across visible customer policies</small></div>
+    </aside>
+    <div class="nova-sub-inventory">
+      <header class="nova-sub-only nova-sub-inventory-head"><div><i class="fas fa-users" aria-hidden="true"></i><strong>Client directory</strong><span id="nova-sub-filtered">—</span></div><label class="nova-sub-sort-label"><span class="nova-sub-sr">Sort clients</span><select id="nova-sub-sort" aria-label="Sort clients"><option value="default">Default order</option><option value="name">Name A–Z</option><option value="usage">Most data used</option><option value="expiry">Earliest expiry</option><option value="created">Newest clients</option></select></label><div class="nova-life-view" role="group" aria-label="Directory view"><button type="button" data-nova-view="table" aria-label="Table view" title="Table view" aria-pressed="true"><i class="fas fa-list" aria-hidden="true"></i></button><button type="button" data-nova-view="cards" aria-label="Card view" title="Card view" aria-pressed="false"><i class="fas fa-table-cells-large" aria-hidden="true"></i></button></div></header>
+      <div class="nova-sub-only nova-sub-columns" aria-hidden="true"><span>Client</span><span>Access</span><span>Accounted usage</span><span>Server location</span><span>Actions</span></div>
+      <div id="subs-list" class="subx-list"></div>
+    </div>
+    <aside class="nova-sub-only nova-sub-inspector" id="nova-sub-inspector" aria-label="Selected client"><div class="nova-sub-placeholder"><i class="fas fa-user" aria-hidden="true"></i><strong>Select a client</strong><p>Review access, allowance and configurations.</p></div></aside>
+  </div>
+  <section class="nova-sub-only nova-client-workspace" id="nova-client-workspace" hidden aria-label="Client workspace"></section>
 
   <div id="subs-empty" class="subx-empty" hidden>
     <i class="fas fa-inbox"></i>
@@ -237,6 +310,7 @@
           <h2 id="sub-modal-title"><i class="fas fa-user-plus"></i> Create client subscription</h2>
           <p>Create a client in one simple form. Just choose a name, set the limits, and decide where this client should work.</p>
         </div>
+        {{ workflow("subscription") }}
         <button class="subx-close" id="sub-close" type="button" aria-label="Close"><i class="fas fa-times"></i></button>
       </div>
       <div class="subx-form-roadmap" aria-label="Subscription setup flow">
@@ -251,21 +325,32 @@
           <select class="input" id="sub-profile-select"><option value="">Choose profile…</option></select>
           <button type="button" id="sub-profile-apply"><i class="fas fa-play"></i><span>Apply</span></button>
           <button type="button" id="sub-profile-save"><i class="fas fa-plus"></i><span>Save profile</span></button>
-          <button type="button" id="sub-profile-update" title="Update selected profile"><i class="fas fa-rotate"></i></button>
-          <button type="button" id="sub-profile-default" title="Set selected profile as default"><i class="fas fa-star"></i></button>
-          <button type="button" id="sub-profile-rename" title="Rename selected profile"><i class="fas fa-pen"></i></button>
-          <button type="button" id="sub-profile-delete" title="Delete selected profile"><i class="fas fa-trash"></i></button>
+          <button type="button" id="sub-profile-update" title="Update selected profile" aria-label="Update selected profile"><i class="fas fa-rotate"></i></button>
+          <button type="button" id="sub-profile-default" title="Set selected profile as default" aria-label="Set selected profile as default"><i class="fas fa-star"></i></button>
+          <button type="button" id="sub-profile-rename" title="Rename selected profile" aria-label="Rename selected profile"><i class="fas fa-pen"></i></button>
+          <button type="button" id="sub-profile-delete" title="Delete selected profile" aria-label="Delete selected profile"><i class="fas fa-trash"></i></button>
         </div>
       </section>
 
       <div class="subx-modal-body">
+        <nav class="nova-sub-editor-nav" aria-label="Client editor sections">
+          <span class="nova-editor-kicker">CLIENT SETUP</span>
+          <button type="button" data-nova-sub-jump="nova-sub-identity"><i class="fas fa-id-card"></i><span>Identity</span></button>
+          <button type="button" data-nova-sub-jump="nova-sub-policy"><i class="fas fa-shield-halved"></i><span>Access policy</span></button>
+          <button type="button" data-nova-sub-jump="nova-sub-contact"><i class="fas fa-address-book"></i><span>Contact</span></button>
+          <button type="button" data-nova-sub-jump="nova-sub-configs"><i class="fas fa-layer-group"></i><span>Configurations</span></button>
+          <button type="button" data-nova-sub-jump="new-defaults"><i class="fas fa-sliders"></i><span>Advanced</span></button>
+          <small>All changes are applied when you save.</small>
+        </nav>
         <section class="subx-client-card">
-          <div class="subx-section-title"><i class="fas fa-id-card"></i> Client information</div>
+          <div id="nova-sub-identity" class="subx-section-title"><i class="fas fa-id-card"></i> Client information</div>
           <p class="subx-step-hint">Only the client name is required. Contact fields are optional.</p>
           <div class="subx-form-grid">
-            <label><span>Client name</span><input class="input" name="name" placeholder="e.g. ali-premium" required></label>
-            <label><span>Note</span><input class="input" name="note" placeholder="internal note"></label>
+            <label><span>Client name</span><input dir="auto" class="input" name="name" placeholder="e.g. ali-premium" required></label>
+            <label><span>Note</span><input dir="auto" class="input" name="note" placeholder="internal note"></label>
+            <div id="nova-sub-policy" class="nova-editor-heading"><i class="fas fa-shield-halved"></i><div><b>Access policy</b><small>Shared data allowance and validity</small></div></div>
             <div class="two">
+{% include 'speed-fields.html' %}
               <label><span>Data limit</span><input class="input" name="data_limit_value" type="number" min="0" value="0"></label>
               <label><span>Unit</span><select class="input" name="data_limit_unit"><option value="Mi">MiB</option><option value="Gi" selected>GiB</option></select></label>
             </div>
@@ -274,9 +359,10 @@
               <label><span>Hours</span><input class="input" name="time_limit_hours" type="number" min="0" max="23" value="0"></label>
               <label><span>Minutes</span><input class="input" name="time_limit_minutes" type="number" min="0" max="59" value="0"></label>
             </div>
+            <div id="nova-sub-contact" class="nova-editor-heading"><i class="fas fa-address-book"></i><div><b>Contact details</b><small>Optional customer information</small></div></div>
             <div class="two">
-              <label><span>Phone</span><input class="input" name="phone_number" placeholder="+31..."></label>
-              <label><span>Telegram</span><input class="input" name="telegram_id" placeholder="@username or ID"></label>
+              <label><span>Phone</span><input dir="ltr" class="input" name="phone_number" placeholder="+31..."></label>
+              <label><span>Telegram</span><input dir="ltr" class="input" name="telegram_id" placeholder="@username or ID"></label>
             </div>
             <label class="subx-switch"><input type="checkbox" name="start_on_first_use"><span></span><b>Start timer on first use</b></label>
             {% if not reseller_mode|default(false) %}<label class="subx-switch"><input type="checkbox" name="unlimited"><span></span><b>Unlimited client</b></label>{% endif %}
@@ -293,12 +379,12 @@
         </section>
 
         <section class="subx-inbound-card" id="sub-inbound-section">
-          <div class="subx-inbound-head subx-inbound-head-v2">
+          <div class="subx-inbound-head subx-inbound-heading">
             <div>
               <div class="subx-section-title"><i class="fas fa-network-wired"></i> Configs for this client</div>
               <p id="inbound-mode-help">Choose where this client should work. The subscription can create new configs or use configs that already exist.</p>
             </div>
-            <div class="subx-mode subx-mode-v2" role="tablist" aria-label="Config source">
+            <div class="subx-mode subx-source-mode" role="tablist" aria-label="Config source">
               <button type="button" class="active" data-mode="new"><i class="fas fa-circle-plus"></i><span>Create new<br><small>recommended</small></span></button>
               <button type="button" data-mode="current"><i class="fas fa-user-check"></i><span>Use existing<br><small>already created</small></span></button>
             </div>
@@ -321,7 +407,7 @@
               <span class="adv8-copy">
                 <span class="advanced-inline-title">
                   <span class="advanced-optional-badge"><i class="fas fa-sparkles"></i> Optional</span>
-                  <b>Advanced WireGuard options</b>
+                  <b>Shared network settings</b>
                   <small>Routes, endpoints, DNS, MTU, and keepalive</small>
                 </span>
               </span>
@@ -359,7 +445,7 @@
                       <span><b>Allowed IPs</b><small>Each chip is written to the client config.</small></span>
                       <button type="button" id="sub-route-reset" title="Restore full-tunnel defaults"><i class="fas fa-rotate-left"></i><span>Default</span></button>
                     </div>
-                    <input type="hidden" name="allowed_ips" id="sub-allowed-ips-value" value="0.0.0.0/0, ::/0">
+                    <input dir="ltr" type="hidden" name="allowed_ips" id="sub-allowed-ips-value" value="0.0.0.0/0, ::/0">
                     <input type="hidden" id="sub-internal-networks" value="">
                     <input type="hidden" id="sub-selected-internal-networks" value="">
                     <div class="adv8-route-editor" id="sub-route-editor">
@@ -385,7 +471,7 @@
                 <div class="adv8-endpoint-stack">
                   <label class="adv8-endpoint-card server-endpoint-card">
                     <span class="adv8-endpoint-label"><b>Server endpoint</b><em>Client connects here</em></span>
-                    <input class="input" name="endpoint" inputmode="url" autocomplete="off" placeholder="Use interface endpoint automatically">
+                    <input dir="ltr" class="input" name="endpoint" inputmode="url" autocomplete="off" placeholder="Use interface endpoint automatically">
                     <small>Written into the exported client configuration. Leave blank to use the selected interface endpoint.</small>
                   </label>
                   <div class="advanced-guide-fixed-wrap fixed-endpoint-card">
@@ -412,6 +498,7 @@
     </div>
   </details>
 </div>
+                </div>
               </section>
 
               <section class="adv8-section client">
@@ -427,7 +514,8 @@
               </section>
             </div>
           </details>
-          <div class="subx-filter-tools">
+          
+          <div id="nova-sub-configs" class="subx-filter-tools">
             <div class="subx-filters">
               <button type="button" class="active" data-scope="all">All</button>
               <button type="button" data-scope="local">Local</button>
@@ -448,6 +536,11 @@
             <span id="picker-hint">Select one or more interfaces. The client will share one data and time policy across all configs.</span>
           </div>
           <div id="inbound-list" class="subx-picker"></div>
+          <section class="nova-config-view" id="nova-config-view" hidden aria-label="Interface settings">
+            <h3 id="nova-config-view-title">Interface settings</h3>
+            <div class="nova-interface-choices" id="nova-interface-choices" role="group" aria-label="Choose a configuration"></div>
+            <div id="nova-interface-panels"></div>
+          </section>
           <div id="awg-subscription-fields" class="awg-subscription-fields" hidden></div>
 
           <div class="subx-selected">
@@ -455,25 +548,26 @@
             <div id="selected-preview">No inbound selected</div>
           </div>
         </section>
-      </div>
+      {% include 'reseller/protection_fields.html' %}
+</div>
 
       <div class="subx-modal-foot">
         <button type="button" class="btn secondary" id="sub-cancel">Cancel</button>
         <button type="submit" class="btn" id="sub-submit"><i class="fas fa-check"></i> Create subscription</button>
-      </div>
-    </form>
+      </div></form>
   </div>
 </div>
 
 
 
+<template id="studio-nova-room-fallback">{% with public_room_kind='public-subscription' %}{% include 'public-nova-room.html' %}{% endwith %}</template>
 <div id="sub-settings-modal" class="modal" aria-hidden="true" role="dialog" aria-labelledby="sub-settings-title">
   <div class="modal-backdrop" data-close-settings="1"></div>
   <div class="studio8-modal">
     <header class="studio8-head">
       <div class="studio8-title">
         <span class="studio8-title-icon"><i class="fas fa-wand-magic-sparkles"></i></span>
-        <span><h2 id="sub-settings-title">Portal design studio</h2><p>Customize the real public portal and inspect the complete desktop or mobile result.</p></span>
+        <span><small class="nova-sub-only nova-life-kicker">NOVA / PORTAL STUDIO</small><h2 id="sub-settings-title">Portal design studio</h2><p>Customize the real public portal and inspect the complete desktop or mobile result.</p></span>
       </div>
       <div class="studio8-head-actions"><button type="button" class="btn secondary" id="studio-calm-preset">Calm appearance</button><button class="subx-close" id="settings-close" type="button" aria-label="Close"><i class="fas fa-times"></i></button></div>
     </header>
@@ -487,33 +581,38 @@
         <select class="input" id="studio-profile-select"><option value="">Choose profile…</option></select>
         <button type="button" id="studio-profile-apply"><i class="fas fa-play"></i><span>Apply</span></button>
         <button type="button" id="studio-profile-save"><i class="fas fa-plus"></i><span>Save</span></button>
-        <button type="button" id="studio-profile-update" title="Update selected profile"><i class="fas fa-rotate"></i></button>
-        <button type="button" id="studio-profile-default" title="Set selected profile as default"><i class="fas fa-star"></i></button>
-        <button type="button" id="studio-profile-rename" title="Rename selected profile"><i class="fas fa-pen"></i></button>
-        <button type="button" id="studio-profile-delete" title="Delete selected profile"><i class="fas fa-trash"></i></button>
+        <button type="button" id="studio-profile-update" title="Update selected profile" aria-label="Update selected profile"><i class="fas fa-rotate"></i></button>
+        <button type="button" id="studio-profile-default" title="Set selected profile as default" aria-label="Set selected profile as default"><i class="fas fa-star"></i></button>
+        <button type="button" id="studio-profile-rename" title="Rename selected profile" aria-label="Rename selected profile"><i class="fas fa-pen"></i></button>
+        <button type="button" id="studio-profile-delete" title="Delete selected profile" aria-label="Delete selected profile"><i class="fas fa-trash"></i></button>
       </div>
     </section>
 
+    <div class="nova-studio-viewbar" role="group" aria-label="Studio workspace view">
+      <button type="button" data-nova-studio-view="edit" aria-pressed="true"><i class="fas fa-sliders"></i> Settings</button>
+      <button type="button" data-nova-studio-view="preview" aria-pressed="false"><i class="fas fa-eye"></i> Preview</button>
+    </div>
     <div class="studio8-body">
       <aside class="studio8-editor">
         <nav class="studio8-nav" aria-label="Template customization sections">
-          <button type="button" class="active" data-studio8-tab="layout"><i class="fas fa-layer-group"></i><span><b>Layout</b><small>Structure</small></span></button>
-          <button type="button" data-studio8-tab="modules"><i class="fas fa-table-cells-large"></i><span><b>Modules</b><small>All layouts</small></span></button>
-          <button type="button" data-studio8-tab="appearance"><i class="fas fa-palette"></i><span><b>Appearance</b><small>Colors & surfaces</small></span></button>
-          <button type="button" data-studio8-tab="statistics"><i class="fas fa-chart-pie"></i><span><b>Statistics</b><small>Usage display</small></span></button>
-          <button type="button" data-studio8-tab="motion"><i class="fas fa-wind"></i><span><b>Motion</b><small>Animation</small></span></button>
-          <button type="button" data-studio8-tab="content"><i class="fas fa-eye"></i><span><b>Content</b><small>Visible sections</small></span></button>
-          <button type="button" data-studio8-tab="actions"><i class="fas fa-arrow-pointer"></i><span><b>Actions</b><small>Buttons & links</small></span></button>
-          <button type="button" data-studio8-tab="identity"><i class="fas fa-id-badge"></i><span><b>Identity</b><small>Text & icon</small></span></button>
-          <button type="button" data-studio8-tab="support"><i class="fas fa-headset"></i><span><b>Support</b><small>Contact links</small></span></button>
+          <button type="button" class="active" data-studio8-tab="layout">{{ studio_icon("layout") }}<span><b>Layout</b><small>Structure</small></span></button>
+          <button type="button" data-studio8-tab="modules">{{ studio_icon("modules") }}<span><b>Modules</b><small>All layouts</small></span></button>
+          <button type="button" data-studio8-tab="appearance">{{ studio_icon("appearance") }}<span><b>Appearance</b><small>Colors & surfaces</small></span></button>
+          <button type="button" data-studio8-tab="statistics">{{ studio_icon("statistics") }}<span><b>Statistics</b><small>Usage display</small></span></button>
+          <button type="button" data-studio8-tab="motion">{{ studio_icon("motion") }}<span><b>Motion</b><small>Animation</small></span></button>
+          <button type="button" data-studio8-tab="content">{{ studio_icon("eye") }}<span><b>Content</b><small>Visible sections</small></span></button>
+          <button type="button" data-studio8-tab="actions">{{ studio_icon("actions") }}<span><b>Actions</b><small>Buttons & links</small></span></button>
+          <button type="button" data-studio8-tab="identity">{{ studio_icon("identity") }}<span><b>Identity</b><small>Text & icon</small></span></button>
+          <button type="button" data-studio8-tab="support">{{ studio_icon("support") }}<span><b>Support</b><small>Contact links</small></span></button>
         </nav>
 
         <div class="studio8-panels">
+          <div class="nova-studio-section-label" aria-hidden="true"><i class="fas fa-sliders"></i><span id="nova-studio-section-name">Layout</span></div>
           <section class="studio8-panel active" data-studio8-panel="layout">
             <div class="studio8-section-head"><div><b>Page layout</b><small>Choose the information hierarchy. The current layout is highlighted and shown at the right.</small></div><em id="studio-layout-summary">PS5</em></div>
             <section class="studio16-resetbar" aria-label="Layout reset controls">
               <div class="studio16-reset-copy"><span><i class="fas fa-sliders"></i></span><div><b>Preset behavior</b><small>Choose whether a new layout starts clean or keeps your current tuning.</small></div></div>
-              <label class="studio16-reset-toggle"><input type="checkbox" id="studio-reset-on-layout-change" checked><span></span><div><b>Reset when switching</b><small>Recommended: load the new preset's intended structure, surface and motion.</small></div></label>
+              <label class="studio16-reset-toggle"><input type="checkbox" id="studio-reset-on-layout-change" role="switch" checked><span aria-hidden="true"></span><div><b>Reset when switching</b><small>Recommended: load the new preset's intended structure, surface and motion.</small></div></label>
               <div class="studio16-reset-actions"><button type="button" id="studio-reset-layout"><i class="fas fa-rotate-left"></i><span>Reset current layout</span></button><button type="button" id="studio-reset-all" class="danger"><i class="fas fa-arrow-rotate-left"></i><span>Factory reset</span></button></div>
               <div class="studio16-capability-map"><span><i class="fas fa-layer-group"></i> Structure</span><span><i class="fas fa-table-cells-large"></i> Modules</span><span><i class="fas fa-palette"></i> Colors</span><span><i class="fas fa-wind"></i> Motion</span><span><i class="fas fa-bell"></i> Toasts</span><span><i class="fas fa-mobile-screen"></i> Mobile</span></div>
             </section>
@@ -678,6 +777,7 @@
               <label><input type="radio" name="sub-background" value="prism"><span class="studio8-bg-choice"><i class="bgdemo prism"></i><span><b>Prism</b><small>Layered ribbons and light streaks</small></span></span></label>
               <label><input type="radio" name="sub-background" value="circuit"><span class="studio8-bg-choice"><i class="bgdemo circuit"></i><span><b>Circuit</b><small>Technical grid with animated paths</small></span></span></label>
               <label><input type="radio" name="sub-background" value="pulse"><span class="studio8-bg-choice"><i class="bgdemo pulse"></i><span><b>Pulse</b><small>Orbital glow and pulses</small></span></span></label>
+              
               <label><input type="radio" name="sub-background" value="none"><span class="studio8-bg-choice"><i class="bgdemo none"></i><span><b>None</b><small>Static background</small></span></span></label>
             </div>
             <h3>Accent palette</h3>
@@ -872,14 +972,15 @@
       <section class="studio8-preview">
         <div class="studio8-preview-head">
           <div class="studio121-preview-title"><b><i class="fas fa-eye"></i> Real public-page preview</b><small>Uses the actual public-page structure, responsive CSS, backgrounds, and animation engine.</small></div>
+          <label class="portal-room-control studio8-toggle-card"><input type="checkbox" id="portal-nova-room" checked><span class="studio8-toggle"></span>{{ studio_icon("room") }}<span><b>Nova room header</b><small>Show the illustrated room on this portal</small></span></label>
           <div class="studio8-preview-controls">
-            <div><button type="button" class="active" data-preview-theme="auto"><i class="fas fa-circle-half-stroke"></i><span>Auto</span></button><button type="button" data-preview-theme="light"><i class="fas fa-sun"></i><span>Light</span></button><button type="button" data-preview-theme="dark"><i class="fas fa-moon"></i><span>Dark</span></button></div>
-            <div><button type="button" class="active" data-preview-device="desktop"><i class="fas fa-desktop"></i><span>Desktop</span></button><button type="button" data-preview-device="mobile"><i class="fas fa-mobile-screen"></i><span>Mobile</span></button></div>
-            <div><button type="button" data-preview-fit="page"><i class="fas fa-down-left-and-up-right-to-center"></i><span>Overview</span></button><button type="button" class="active" data-preview-fit="width"><i class="fas fa-arrows-left-right"></i><span>Fit width</span></button><button type="button" data-preview-fit="actual"><i class="fas fa-magnifying-glass"></i><span>100%</span></button></div>
-            <div class="studio8-preview-playback"><button type="button" id="studio-preview-motion-toggle" class="active" aria-pressed="true" title="Pause or resume the animated preview"><i class="fas fa-pause"></i><span>Pause motion</span></button></div>
+            <div><button type="button" class="active" data-preview-theme="auto">{{ studio_icon("auto") }}<span>Auto</span></button><button type="button" data-preview-theme="light">{{ studio_icon("sun") }}<span>Light</span></button><button type="button" data-preview-theme="dark">{{ studio_icon("moon") }}<span>Dark</span></button></div>
+            <div><button type="button" class="active" data-preview-device="desktop">{{ studio_icon("desktop") }}<span>Desktop</span></button><button type="button" data-preview-device="mobile">{{ studio_icon("mobile") }}<span>Mobile</span></button></div>
+            <div><button type="button" data-preview-fit="page" title="Zoom out and scroll the full page">{{ studio_icon("overview") }}<span>Overview</span></button><button type="button" class="active" data-preview-fit="width" title="Fit the selected device width">{{ studio_icon("fit") }}<span>Fit width</span></button><button type="button" data-preview-fit="actual">{{ studio_icon("zoom") }}<span>100%</span></button></div>
+            <div class="studio8-preview-playback"><button type="button" id="studio-preview-motion-toggle" class="active" aria-pressed="true" title="Pause or resume the animated preview"><span data-studio-pause>{{ studio_icon("pause") }}</span><span data-studio-play hidden>{{ studio_icon("play") }}</span><span data-studio-motion-text>Pause motion</span></button></div>
           </div>
         </div>
-        <div class="studio8-frame-stage" data-preview-device="desktop" data-preview-fit="width"><div class="studio8-frame-canvas"><iframe id="studio-preview-frame" title="Public subscription preview" scrolling="auto"></iframe></div></div>
+        <div class="studio8-frame-stage" data-preview-device="desktop" data-preview-fit="width" tabindex="0" role="region" aria-label="Scrollable public subscription preview"><div class="studio8-frame-canvas"><iframe id="studio-preview-frame" title="Public subscription preview" scrolling="no"></iframe></div></div>
         <div class="studio8-preview-summary"><span id="preview-layout-name">PS5</span><span id="preview-accent-name">Mint</span><span id="preview-stats-name">Hybrid</span><span id="preview-motion-name">Balanced</span></div>
       </section>
     </div>
@@ -945,7 +1046,18 @@
 
 
 
+<dialog id="nova-awg-attachment-editor" aria-labelledby="nova-awg-editor-title" aria-describedby="nova-awg-editor-target">
+  <form>
+    <header>
+      <h2 id="nova-awg-editor-title">Edit AmneziaWG configuration</h2>
+      <p id="nova-awg-editor-target"></p>
+    </header>
+    <div class="awg-fields"></div>
+    <p class="nova-config-error" role="alert" hidden></p>
+    <footer><button type="button" class="btn secondary" data-awg-cancel>Cancel</button><button type="submit" class="btn">Save interface settings</button></footer>
+  </form>
+</dialog>
 <script>window.WG_PUBLIC_CUSTOMIZATION_CSS={{url_for('static',filename='css/public-customization.css')|tojson}};</script>
-<script defer src="{{ url_for('static', filename='js/awg-client-fields.js', v='awg-client-fields') }}"></script>
-<script defer src="{{ url_for('static', filename='js/subscriptions.js', ui='dialogs') }}"></script>
+<script defer src="{{ url_for('static', filename='js/awg-client-fields.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/subscriptions.js') }}"></script>
 {% endblock %}

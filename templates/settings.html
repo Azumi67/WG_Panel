@@ -1,30 +1,42 @@
 {% extends "base.html" %} {% block preload_flags %} {% set use_poppins_regular =
 true %} {% set use_poppins_semibold = true %} {% set use_fa_solid = true %} {%
 set use_fa_brands = true %} {% endblock %} {% block head_extras %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-settings-room.css') }}">
 <style id="settings-critical-theme">
-  html[data-theme="dark"],
-  html[data-theme="dark"] body,
-  html[data-theme="dark"] main,
-  html[data-theme="dark"] .content,
-  html[data-theme="dark"] #set-panels,
-  html[data-theme="dark"] #set-panels > .panel,
-  html[data-theme="dark"] #set-panels .subpanel,
-  html[data-theme="dark"] #set-panels .cards {
+  html:not([data-layout="nova"]) body .nova-settings-heading { display:none !important; }
+  html[data-layout="nova"] body .modern-page-heading { display:none !important; }
+  .nova-settings-heading { display:none; }
+  html[data-layout="nova"] body .nova-settings-heading { display:grid; }
+  .nova-settings-heading .nova-settings-room { width:100%; max-height:122px; }
+  html[data-theme="dark"]:not([data-layout="nova"]),
+  html[data-theme="dark"]:not([data-layout="nova"]) body,
+  html[data-theme="dark"]:not([data-layout="nova"]) main,
+  html[data-theme="dark"]:not([data-layout="nova"]) .content,
+  html[data-theme="dark"]:not([data-layout="nova"]) #set-panels,
+  html[data-theme="dark"]:not([data-layout="nova"]) #set-panels > .panel,
+  html[data-theme="dark"]:not([data-layout="nova"]) #set-panels .subpanel,
+  html[data-theme="dark"]:not([data-layout="nova"]) #set-panels .cards {
     background: #071015 !important;
     color: #edf3f6;
   }
 </style>
 <link
   rel="stylesheet"
-  href="{{ url_for('static', filename='css/settings.css', ui='awgnode4') }}"
+  href="{{ url_for('static', filename='css/settings.css') }}"
 />
 <link
   rel="stylesheet"
   href="{{ url_for('static', filename='css/settings-dark.css') }}"
 />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-content-protection.css') }}">
 {% if telegram_application_shell|default(false) %}<script defer src="{{url_for('static',filename='js/workspace-features.js')}}"></script><script defer src="{{url_for('static',filename='js/api_docs.js')}}"></script>{% endif %}
 {% endblock %} {% block content %}
 
+<header class="nova-pan-header nova-settings-heading nv-stable-hero">{% with pan_kind='settings' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+  <div class="nset-heading-copy nv-hero-copy"><span class="nset-kicker">NOVA / CONFIGURATION ROOM</span><h1>{{'Telegram' if telegram_application_shell|default(false) else 'Settings'}}</h1><p>Configure panel access, network policies and delivery preferences.</p></div>
+  {% include 'nova-settings-room.html' %}
+  <div class="nset-heading-context nv-hero-actions"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>Workspace preferences</span></div>
+</header>
 <header class="modern-page-heading">
   <span class="modern-only modern-eyebrow">WORKSPACE PREFERENCES</span>
   <div class="page-title">
@@ -35,10 +47,11 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
   </p>
 </header>
 
-<div class="ws-settings-layout">
+<div id="nv-settings-studio" class="ws-settings-layout nova-settings-suite">
   <div class="tabs" id="set-tabs" style="margin-bottom: 10px">
-{% for key,label,icon in [('panel','Panel','fa-lock'),('security','Security','fa-shield-halved'),('iface','Interface','fa-network-wired'),('traffic','Traffic','fa-route'),('telegram','Telegram','fa-telegram'),('admin','Admin','fa-user-shield')] %}
-{% if telegram_application_shell|default(false) %}<a href="{{url_for('settings_page',tab=key)}}" class="tab {{'active' if key=='telegram'}}" data-tab="{{key}}" {% if key=='telegram' %}aria-current="page"{% endif %}><i class="{{'fa-brands' if key=='telegram' else 'fa-solid'}} {{icon}}"></i> {{label}}</a>{% else %}<button class="tab {{'active' if key=='panel'}}" data-tab="{{key}}"><i class="{{'fa-brands' if key=='telegram' else 'fa-solid'}} {{icon}}"></i> {{label}}</button>{% endif %}
+{% from 'access-art.html' import icon as access_icon %}
+{% for key,label,icon in [('panel','Panel','fa-lock'),('security','HTTP Protection','fa-shield-halved'),('iface','Interface','fa-network-wired'),('traffic','Traffic','fa-route'),('qos','QoS','fa-gauge-high'),('telegram','Telegram','fa-telegram'),('admin','Admin','fa-user-shield')] if key!='qos' or speed_panel|default(false) or telegram_application_shell|default(false) %}
+{% if telegram_application_shell|default(false) %}<a href="{{url_for('settings_page',tab=key)}}" class="tab {{'active' if key=='telegram'}}" data-tab="{{key}}" {% if key=='telegram' %}aria-current="page"{% endif %}>{% if key=='qos' %}{{access_icon('speed')}}{% else %}<i class="{{'fa-brands' if key=='telegram' else 'fa-solid'}} {{icon}}"></i>{% endif %} {{label}}</a>{% else %}<button class="tab {{'active' if key=='panel'}}" data-tab="{{key}}">{% if key=='qos' %}{{access_icon('speed')}}{% else %}<i class="{{'fa-brands' if key=='telegram' else 'fa-solid'}} {{icon}}"></i>{% endif %} {{label}}</button>{% endif %}
 {% endfor %}
   </div>
 {% if telegram_application_shell|default(false) %}
@@ -88,10 +101,11 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         role="tabpanel"
         aria-labelledby="TLS"
       >
+        <div class="nset-sub-intro"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Configure the public address, certificate paths and HTTPS policy.</span></div>
         <div class="cards">
           <div class="card full">
             <div class="card-header">
-              <i class="fa-solid fa-lock"></i><span>Panel Security (TLS)</span>
+              <i class="fa-solid fa-lock"></i><span>Secure panel access</span>
               <span class="card-value">
                 <span id="cur-scheme" class="badge gray" title="Current scheme"
                   >—</span
@@ -132,7 +146,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   </div>
                 </div>
 
-                <div class="form-grid-2">
+                <div class="form-grid-2 nset-tls-fields">
                   <div class="form-group">
                     <label for="https-port">HTTPS port</label>
                     <input
@@ -171,6 +185,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   HTTPS is enabled; listener port is managed by TLS settings.
                 </div>
 
+                <div class="nset-tls-policy">
                 <div class="section-head inline">
                   <div class="head-text">
                     <div class="h5">
@@ -199,10 +214,9 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   </div>
                 </div>
               </div>
+              </div>
 
-              <button class="btn" id="save-panel">
-                <i class="fa-solid fa-check"></i> Save
-              </button>
+              <div class="nset-tls-actions"><span class="nset-save-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Verify the domain, port and certificate paths before saving access settings.</span><button class="btn" id="save-panel"><i class="fa-solid fa-check"></i> Save</button></div>
             </div>
           </div>
         </div>
@@ -216,6 +230,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         aria-labelledby="Runtime"
         hidden
       >
+        <div class="nset-sub-intro"><i class="fa-solid fa-gauge-simple-high" aria-hidden="true"></i><span>Manage the application listener, workers and restart behavior.</span></div>
         <div class="cards">
           <div class="card full">
             <div class="card-header">
@@ -280,19 +295,19 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div class="card-body">
               <div class="rt-grid">
                 <div class="form-group">
-                  <label>Bind (host:port)</label>
+                  <label for="rt2-bind">Bind address (host:port)</label>
                   <input
                     id="rt2-bind"
                     class="input"
                     placeholder="e.g. 0.0.0.0:8000"
                   />
                   <div class="small-text muted">
-                    Leave empty to use PORT on 0.0.0.0
+                    Leave blank to listen on all addresses using the configured port.
                   </div>
                 </div>
 
                 <div class="form-group">
-                  <label>Threads (per worker)</label>
+                  <label for="rt-threads">Threads per worker</label>
                   <input
                     id="rt-threads"
                     type="number"
@@ -304,7 +319,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
 
                 <div class="form-group">
-                  <label>PORT</label>
+                  <label for="rt2-port">Listener port</label>
                   <input
                     id="rt2-port"
                     type="number"
@@ -316,7 +331,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
 
                 <div class="form-group">
-                  <label>Timeout (s)</label>
+                  <label for="rt-timeout">Request timeout (seconds)</label>
                   <input
                     id="rt-timeout"
                     type="number"
@@ -328,7 +343,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
 
                 <div class="form-group">
-                  <label>Workers</label>
+                  <label for="rt-workers">Worker processes</label>
                   <input
                     id="rt-workers"
                     type="number"
@@ -340,7 +355,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
 
                 <div class="form-group">
-                  <label>Graceful Timeout (s)</label>
+                  <label for="rt-gtimeout">Graceful shutdown timeout (seconds)</label>
                   <input
                     id="rt-gtimeout"
                     type="number"
@@ -375,7 +390,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
               </div>
 
-              <div class="savebar">
+              <div class="savebar nv-runtime-savebar">
                 <button class="btn" id="save-runtime">
                   <i class="fa-solid fa-floppy-disk"></i> Save runtime
                 </button>
@@ -396,6 +411,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         aria-labelledby="Regional"
         hidden
       >
+        <div class="nset-sub-intro"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Choose the timezone shared by the panel and scheduled operations.</span></div>
         <div class="cards">
           <div class="card full regional-card">
             <div class="card-header regional-card__head">
@@ -521,7 +537,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div class="sec-overview__text">
               <span class="sec-kicker">Panel protection</span>
               <div class="sec-title-row">
-                <h2>Security center</h2>
+                <h2>HTTP protection</h2>
                 <span class="sec-info-wrap">
                   <button
                     id="sec-info-trigger"
@@ -645,8 +661,8 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   ><i class="fa-solid fa-wave-square"></i
                 ></span>
                 <div>
-                  <strong>HTTP protection</strong
-                  ><small>Engine, response mode and client identity</small>
+                  <strong>Protection engine</strong>
+                  <small>Engine, response mode and client identity</small>
                 </div>
               </div>
               <div class="sec-head-actions">
@@ -886,7 +902,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   >
                 </div>
               </div>
-              <span class="sec-pill neutral">Security controls</span>
+              <button type="button" class="btn secondary sm nv-refine-only" data-nv-jump="sec-deny-input">Access rules</button>
             </div>
             <div class="sec-card__body sec-side-compact-body">
               <div class="sec-mini-section">
@@ -953,7 +969,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               <div class="sec-mini-divider"></div>
               <div class="sec-mini-section sec-trust">
                 <div class="sec-mini-section__title">
-                  <strong>Trusted IPs / CIDRs</strong
+                  <strong><i class="fa-solid fa-shield-check" aria-hidden="true"></i> Trusted IPs / CIDRs <span class="nv-ip-count" data-nv-count="trusted" aria-live="polite"></span></strong
                   ><small
                     >Permanent allow list. Keep it intentionally small.</small
                   >
@@ -966,7 +982,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 <div class="sec-trust__add">
                   <input
                     class="input"
-                    id="sec-trusted-input"
+                    id="sec-trusted-input" name="security_trusted_network" autocapitalize="none"
                     type="text"
                     spellcheck="false"
                     autocomplete="off"
@@ -1095,7 +1111,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             ></span>
             <div>
               <span class="sec-advanced-titleline"
-                ><strong id="sec-advanced-title">Advanced Security</strong
+                ><strong id="sec-advanced-title">Advanced security</strong
                 ><button
                   id="sec-advanced-info-trigger"
                   class="sec-advanced-info-trigger"
@@ -1376,7 +1392,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 
           <section class="sec-advanced-section">
             <div class="sec-advanced-title">
-              <strong>Permanent deny list</strong
+              <strong><i class="fa-solid fa-ban" aria-hidden="true"></i> Permanent deny list <span class="nv-ip-count" data-nv-count="deny" aria-live="polite"></span></strong
               ><small
                 >Application-level deny rules. The panel refuses to save a rule
                 that contains your current client IP.</small
@@ -1389,7 +1405,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div class="sec-trust__add">
               <input
                 class="input"
-                id="sec-deny-input"
+                id="sec-deny-input" name="security_denied_network" autocapitalize="none"
                 type="text"
                 spellcheck="false"
                 autocomplete="off"
@@ -1402,7 +1418,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 
           <section class="sec-advanced-section">
             <div class="sec-advanced-title">
-              <strong>Temporary allow list</strong
+              <strong><i class="fa-solid fa-clock" aria-hidden="true"></i> Temporary allow list <span class="nv-ip-count" data-nv-count="temporary" aria-live="polite"></span></strong
               ><small
                 >Bypasses temporary quarantine until expiry. It does not
                 override a permanent deny.</small
@@ -1412,7 +1428,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div class="sec-temp-allow-add">
               <input
                 class="input"
-                id="sec-temp-allow-input"
+                id="sec-temp-allow-input" name="security_temporary_network" autocapitalize="none"
                 type="text"
                 spellcheck="false"
                 autocomplete="off"
@@ -1442,7 +1458,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 
           <section class="sec-advanced-section" id="sec-alert-options-section">
             <div class="sec-advanced-title">
-              <strong>Telegram security event delivery</strong
+              <strong><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Telegram security event delivery</strong
               ><small
                 >Fine-grained delivery; protection is always independent of
                 these switches.</small
@@ -1528,8 +1544,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div>
               <strong id="sec-history-title">Security event history</strong
               ><small
-                >Meaningful threshold, block and release events. Up to 500
-                events are retained.</small
+                >Thresholds, blocks and releases · up to 500 retained events.</small
               >
             </div>
           </div>
@@ -1544,13 +1559,13 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         </div>
         <div class="sec-modal-body">
           <div class="sec-history-stats">
-            <span><b id="sec-stat-rejected">0</b><small>Rejected</small></span>
+            <span><b id="sec-stat-rejected">0</b><small>Rejected · 24h</small></span>
             <span
-              ><b id="sec-stat-sensitive">0</b><small>Sensitive</small></span
+              ><b id="sec-stat-sensitive">0</b><small>Sensitive · 24h</small></span
             >
-            <span><b id="sec-stat-blocks">0</b><small>Blocks</small></span>
-            <span><b id="sec-stat-logins">0</b><small>Login fails</small></span>
-            <span><b id="sec-stat-ips">0</b><small>Unique IPs</small></span>
+            <span><b id="sec-stat-blocks">0</b><small>Blocks · 24h</small></span>
+            <span><b id="sec-stat-logins">0</b><small>Login fails · 24h</small></span>
+            <span><b id="sec-stat-ips">0</b><small>Unique IPs · 24h</small></span>
           </div>
           <div class="sec-history-toolbar">
             <input
@@ -1620,10 +1635,9 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 ><i class="fa-solid fa-network-wired"></i
               ></span>
               <span>
-                <strong>WireGuard Interface</strong>
+                <strong>Interface control</strong>
                 <small
-                  >Manage local or remote interface settings and runtime
-                  state.</small
+                  >Manage the device, exported endpoint and runtime in one place.</small
                 >
               </span>
             </div>
@@ -1639,10 +1653,10 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div class="iface-selector-card">
               <div class="iface-selector-card__top">
                 <div>
-                  <div class="iface-eyebrow">Location</div>
+                  <div class="iface-eyebrow">Device location</div>
                   <div
                     class="seg seg--pill iface-scope-switch"
-                    role="tablist"
+                    role="group"
                     aria-label="Interface scope"
                   >
                     <input
@@ -1651,10 +1665,9 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                       name="iface-scope"
                       value="local"
                       checked
-                      hidden
                     />
-                    <label for="iface-scope-local" role="tab"
-                      ><i class="fa-regular fa-computer"></i> Local</label
+                    <label for="iface-scope-local"
+                      ><i class="fa-solid fa-desktop"></i> Local</label
                     >
 
                     <input
@@ -1662,10 +1675,9 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                       id="iface-scope-node"
                       name="iface-scope"
                       value="node"
-                      hidden
                     />
-                    <label for="iface-scope-node" role="tab"
-                      ><i class="fa-solid fa-server"></i> Node</label
+                    <label for="iface-scope-node"
+                      ><i class="fa-solid fa-server"></i> Remote node</label
                     >
                   </div>
                 </div>
@@ -1698,7 +1710,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                     aria-label="Select interface"
                   ></select>
                   <div class="small-text muted">
-                    Select the WireGuard device you want to inspect or manage.
+                    Select the interface to manage.
                   </div>
                 </div>
               </div>
@@ -1707,22 +1719,20 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             <div id="iface-view" hidden>
               <div class="iface-section-heading">
                 <div>
-                  <span class="iface-eyebrow">Interface details</span>
-                  <h3>Identity and network settings</h3>
+                  <h3>Interface details</h3>
                 </div>
                 <span class="iface-section-note"
-                  ><i class="fa-solid fa-circle-info"></i> Read-only values are
-                  discovered from the active configuration.</span
+                  ><i class="fa-solid fa-circle-info"></i> Read-only</span
                 >
               </div>
 
-              <div class="iface-grid iface-field-grid">
+              <div class="iface-grid iface-field-grid nv-iface-identity">
                 <div class="form-group iface-field-card is-readonly">
                   <div class="iface-field-label">
-                    <i class="fa-solid fa-tag"></i
-                    ><label for="i-name">Name</label>
+                    <i class="fa-solid fa-network-wired"></i
+                    ><label for="i-name">Interface name</label>
                   </div>
-                  <input class="input" id="i-name" disabled />
+                  <input class="input" id="i-name" dir="ltr" disabled />
                 </div>
 
                 <div class="form-group iface-field-card is-readonly">
@@ -1730,17 +1740,20 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                     <i class="fa-solid fa-file-lines"></i
                     ><label for="i-path">Config path</label>
                   </div>
-                  <input class="input" id="i-path" disabled />
+                  <input class="input" id="i-path" dir="ltr" disabled />
                 </div>
 
                 <div class="form-group iface-field-card is-readonly">
                   <div class="iface-field-label">
-                    <i class="fa-solid fa-location-dot"></i
+                    <i class="fa-solid fa-diagram-project"></i
                     ><label for="i-address">Address</label>
                   </div>
-                  <input class="input" id="i-address" disabled />
+                  <input class="input" id="i-address" dir="ltr" disabled />
                 </div>
 
+              </div>
+              <div class="nv-iface-group-heading"><span class="nv-iface-symbol"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span><div><span class="iface-eyebrow">Network configuration</span><h3>Interface settings</h3><small id="nv-iface-edit-note">Listener and client defaults · local devices only</small></div></div>
+              <div class="iface-grid iface-field-grid nv-iface-network">
                 <div class="form-group iface-field-card is-editable">
                   <div class="iface-field-label">
                     <i class="fa-solid fa-plug"></i
@@ -1760,14 +1773,14 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 <div class="form-group iface-field-card is-editable">
                   <div class="iface-field-label">
                     <i class="fa-solid fa-globe"></i
-                    ><label for="i-dns">DNS</label>
+                    ><label for="i-dns">Client DNS default</label>
                   </div>
                   <input
                     class="input"
                     id="i-dns"
-                    placeholder="Optional DNS server"
+                    placeholder="Inherit panel DNS"
                   />
-                  <small>Leave empty to keep the current client default.</small>
+                  <small>Used for exported clients without a peer DNS override. Empty inherits the panel default.</small>
                 </div>
 
                 <div class="form-group iface-field-card is-editable">
@@ -1787,6 +1800,12 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   <small>Leave empty to use automatic MTU selection.</small>
                 </div>
 
+              </div>
+              <div class="nv-iface-group-actions"><span>Changes apply to this local device and its client defaults.</span><div><button class="btn iface-save-btn" id="iface-save">
+                    <i class="fa-solid fa-floppy-disk"></i> Save changes
+                  </button></div></div>
+              <div class="nv-iface-group-heading"><span class="nv-iface-symbol"><i class="fa-solid fa-route" aria-hidden="true"></i></span><div><span class="iface-eyebrow">Client access</span><h3>Published endpoint</h3><small>Control the address exported to clients, independently of the UDP listener.</small></div></div>
+              <div class="iface-grid iface-field-grid nv-iface-endpoint">
                 <div class="form-group iface-field-card is-editable">
                   <div class="iface-field-label">
                     <i class="fa-solid fa-tower-broadcast"></i
@@ -1826,8 +1845,8 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 
                 <div class="form-group iface-field-card is-readonly">
                   <div class="iface-field-label">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i
-                    ><label for="i-ep-effective">Peers get</label>
+                    <i class="fa-solid fa-link"></i
+                    ><label for="i-ep-effective">Effective endpoint</label>
                   </div>
                   <input class="input" id="i-ep-effective" disabled />
                   <small id="i-ep-source"
@@ -1837,50 +1856,40 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
               </div>
 
-              <div class="iface-actionbar">
-                <div class="iface-actionbar__copy">
-                  <strong>Apply changes</strong>
-                  <span
-                    >Save editable values, or change the current runtime
-                    state.</span
-                  >
-                </div>
-                <div class="iface-actions">
-                  <button class="btn iface-save-btn" id="iface-save">
-                    <i class="fa-solid fa-floppy-disk"></i> Save changes
-                  </button>
-                  <button class="btn secondary iface-up-btn" id="iface-up">
-                    <i class="fa-solid fa-play"></i> Bring up
-                  </button>
-                  <button class="btn danger iface-down-btn" id="iface-down">
-                    <i class="fa-solid fa-stop"></i> Bring down
-                  </button>
-                  <button
+              <div class="nv-iface-group-actions nv-endpoint-actions"><span>Saving changes future exports. Applying to existing peers is a separate action.</span><div><button
                     class="btn secondary"
                     id="iface-ep-save"
                     type="button"
                   >
                     <i class="fa-solid fa-tower-broadcast"></i> Save endpoint
-                  </button>
-                  <button
+                  </button><button
                     class="btn secondary"
                     id="iface-ep-clear"
                     type="button"
                   >
                     <i class="fa-solid fa-eraser"></i> Clear endpoint
-                  </button>
-                  <button class="btn danger" id="iface-ep-apply" type="button">
+                  </button><button class="btn danger" id="iface-ep-apply" type="button">
                     <i class="fa-solid fa-arrows-turn-to-dots"></i> Apply to
                     existing peers
-                  </button>
-                </div>
-              </div>
+                  </button></div></div>
+              <div class="iface-actionbar nv-iface-runtime"><div class="iface-actionbar__copy"><span class="iface-eyebrow">Runtime controls</span><strong>Interface power</strong><span>Bringing an interface down interrupts its connections.</span></div><div class="iface-actions"><button class="btn secondary iface-up-btn" id="iface-up">
+                    <i class="fa-solid fa-play"></i> Bring up
+                  </button><button class="btn danger iface-down-btn" id="iface-down">
+                    <i class="fa-solid fa-stop"></i> Bring down
+                  </button></div></div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
+    {% if speed_panel|default(false) %}
+    <section class="panel" data-panel="qos" id="qos-tab" aria-label="QoS speed limits">
+      {% with devices=speed_panel.devices, accounts=speed_panel.accounts, limits=speed_panel.limits, state=speed_panel.state, checked=speed_panel.checked, failure=speed_panel.failure %}
+      {% include 'reseller/speed.html' %}
+      {% endwith %}
+    </section>
+    {% endif %}
     <section class="panel" data-panel="traffic" id="traffic-tab">
       <div class="traffic-shell traffic-shell--control">
         <div class="traffic-overview">
@@ -1889,7 +1898,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               ><i class="fa-solid fa-route"></i
             ></span>
             <div>
-              <span class="traffic-kicker">WireGuard forwarding policy</span>
+              <span class="traffic-kicker">Tunnel forwarding policy</span>
               <div class="traffic-overview__headline">
                 <h2>Traffic Control</h2>
                 <button
@@ -1926,7 +1935,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                       ><i class="fa-solid fa-check"></i
                       ><b>Client traffic path</b
                       ><small
-                        >Filters forwarded WireGuard traffic only.</small
+                        >Filters forwarded WG / AWG packets on the selected interface.</small
                       ></span
                     >
                     <span
@@ -1950,7 +1959,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                 </div>
               </div>
               <p>
-                Block domains, IP ranges or countries for a whole WireGuard
+                Block domains, IP ranges or countries for a whole WireGuard or AmneziaWG
                 interface or one specific peer.
               </p>
             </div>
@@ -1974,7 +1983,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         <div class="traffic-note">
           <i class="fa-solid fa-circle-info"></i>
           <div>
-            <b>WireGuard traffic only.</b
+            <b>Forwarded tunnel traffic only.</b
             ><span
               >Rules are applied on the forwarded client path. They do not
               change AllowedIPs or block traffic generated by the server
@@ -1982,6 +1991,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
             >
           </div>
         </div>
+
 
         <section class="traffic-card traffic-policies-card">
           <header class="traffic-card__head traffic-policy-head">
@@ -2036,7 +2046,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               <div>
                 <strong id="traffic-verify-heading">Check policy setup</strong
                 ><small
-                  >Confirms that the live WireGuard and nftables rules are ready
+                  >Confirms that the live tunnel and nftables rules are ready
                   for this policy.</small
                 >
               </div>
@@ -2118,7 +2128,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               <div class="traffic-manual-test__note">
                 <i class="fa-solid fa-circle-info"></i
                 ><span
-                  >This checks the live nftables sets and the exact WireGuard
+                  >This checks the live nftables sets and the exact tunnel
                   peer/interface rule. It predicts the live verdict but does not
                   impersonate the peer or generate fake peer traffic.</span
                 >
@@ -2201,7 +2211,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   <select class="input" id="traffic-node"></select>
                 </div>
                 <div class="form-group">
-                  <label for="traffic-interface">WireGuard interface</label>
+                  <label for="traffic-interface">Tunnel interface (WG / AWG)</label>
                   <select class="input" id="traffic-interface"></select>
                 </div>
                 <div class="form-group">
@@ -2214,7 +2224,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   </select>
                 </div>
                 <div class="form-group" id="traffic-peer-wrap" hidden>
-                  <label for="traffic-peer">WireGuard peer</label>
+                  <label for="traffic-peer">Tunnel peer</label>
                   <select class="input" id="traffic-peer"></select>
                   <div class="small-text muted" id="traffic-peer-address"></div>
                 </div>
@@ -2241,7 +2251,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                       <span
                         ><i class="fa-solid fa-globe"></i
                         ><b>Domains / sites</b></span
-                      ><span class="traffic-mini-badge">DNS based</span>
+                      ><span class="traffic-mini-badge">Resolved IPs</span>
                     </div>
                     <div
                       class="traffic-token-list"
@@ -2270,9 +2280,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                     ></div>
                     <textarea id="traffic-domains" hidden></textarea>
                     <small
-                      >Suggestions use real domains already saved in Traffic
-                      Control. Start typing to filter, or focus the field to
-                      browse saved destinations.</small
+                      >Add exact hostnames as chips. Saved domains appear as suggestions. Subdomains and URL paths are not matched automatically; shared IPs can affect other sites.</small
                     >
                   </div>
                   <div
@@ -2404,8 +2412,10 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
       <div class="cards">
         <div class="card full" id="card-telegram">
           <div class="card-header">
-            <i class="fa-brands fa-telegram"></i><span>Telegram delivery</span>
-            <span class="card-value">
+            <i class="fa-brands fa-telegram"></i><span>Bot &amp; notification control</span>
+            {% from 'telegram-runtime-icons.html' import runtime_icon %}
+            <span class="card-value tg-header-actions">
+              <button type="button" class="btn secondary" data-tg-runtime="restart" title="Restart bot using saved token" hidden disabled>{{ runtime_icon('restart') }} <span>Restart</span></button><button type="button" class="btn secondary" data-tg-runtime="stop" title="Stop polling and delivery; keep saved token" hidden disabled>{{ runtime_icon('stop') }} <span>Stop</span></button><button type="button" class="btn secondary" data-tg-runtime="resume" title="Resume bot using saved token" hidden disabled>{{ runtime_icon('resume') }} <span>Resume</span></button>
               <button class="btn secondary" id="tg-test">
                 <i class="fa-solid fa-paper-plane"></i> Send test
               </button>
@@ -2413,7 +2423,6 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               <button
                 class="btn secondary"
                 id="open-logs-telegram"
-                style="margin-left: 8px"
               >
                 <i class="fa-brands fa-telegram"></i> Bot logs
               </button>
@@ -2421,7 +2430,6 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               <button
                 class="btn secondary"
                 id="open-logs-admin-top"
-                style="margin-left: 8px"
               >
                 <i class="fa-solid fa-user-shield"></i> Admin logs
               </button>
@@ -2429,22 +2437,13 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
           </div>
 
           <div class="card-body">
-            <div class="tg-chips tg-status-strip" aria-label="Telegram status"><span class="chip" id="tg-chip-enabled">Notifications: —</span><span class="chip" id="tg-chip-token">Token: —</span><span class="chip" id="tg-chip-admins">Recipients: —</span><span class="chip" id="tg-chip-bot">Bot: —</span><span class="chip" id="tg-chip-seen">Last seen: —</span></div>
+            <p id="tg-runtime-message" class="tg-runtime-message" role="status" aria-live="polite"></p>
+            <div class="tg-chips tg-status-strip" aria-label="Telegram status"><div class="nv-tg-stat"><span class="nv-tg-stat-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span><div><small>Delivery</small><span class="chip" id="tg-chip-enabled">—</span></div></div><div class="nv-tg-stat"><span class="nv-tg-stat-icon"><i class="fa-solid fa-key" aria-hidden="true"></i></span><div><small>Bot token</small><span class="chip" id="tg-chip-token">—</span></div></div><div class="nv-tg-stat"><span class="nv-tg-stat-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><div><small>Recipients</small><span class="chip" id="tg-chip-admins">—</span></div></div><div class="nv-tg-stat"><span class="nv-tg-stat-icon"><i class="fa-solid fa-robot" aria-hidden="true"></i></span><div><small>Bot health</small><span class="chip" id="tg-chip-bot">—</span></div></div><div class="nv-tg-stat"><span class="nv-tg-stat-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span><div><small>Last heartbeat</small><span class="chip" id="tg-chip-seen">—</span></div></div></div>
 
-            <div class="section-head inline tg-master-card">
-              <div class="head-text">
-                <div class="h5">
-                  <label class="switch sm">
-                    <input type="checkbox" id="tg-enabled" />
-                    <span class="slider"></span>
-                  </label>
-                  Telegram delivery
-                  <span id="tg-delivery-status" class="small-text" role="status" aria-live="polite"></span>
-                </div>
-                <div class="small-text">
-                  Choose which events reach your recipients.
-                </div>
-              </div>
+            <div class="section-head inline tg-master-card nv-tg-delivery">
+              <span class="nv-tg-delivery-icon"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span>
+              <div class="head-text"><strong id="nv-tg-delivery-label">Telegram delivery</strong><div class="small-text">Send selected panel events to registered recipients. Turning this off pauses notifications, not the bot itself.</div><span id="tg-delivery-status" class="small-text" role="status" aria-live="polite"></span></div>
+              <label class="switch sm nv-delivery-switch"><input type="checkbox" role="switch" id="tg-enabled" aria-labelledby="nv-tg-delivery-label"/><span class="slider ws-switch-track"></span></label>
             </div>
 
             <div class="tg-accordion" data-tg-view="connection">
@@ -2846,7 +2845,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
     </section>
 
     <section class="panel" data-panel="admin">
-      <header class="modern-only modern-section-intro">
+      <header class="modern-only modern-section-intro nv-admin-duplicate">
         <span class="modern-feature-icon"
           ><i class="fas fa-user-shield"></i
         ></span>
@@ -2860,7 +2859,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         <div class="card full">
           <div class="card-header">
             <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
-            <span>Admin</span>
+            <span>Administrator account</span>
             <span class="card-value">
               <span id="admin-2fa-badge" class="badge gray">2FA: OFF</span>
             </span>
@@ -2877,8 +2876,9 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   class="kicker"
                   style="font-weight: 700; font-size: 13px; margin: 4px 0 8px"
                 >
-                  Username
+                  <i class="fas fa-id-badge" aria-hidden="true"></i> Username
                 </div>
+                <p class="nv-setting-note">The name used to sign in to the administrator workspace.</p>
                 <div class="admin-username-row">
                   <input
                     id="admin-username"
@@ -2890,6 +2890,8 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                     <i class="fa-solid fa-save"></i> Save
                   </button>
                 </div>
+                <label for="admin-rename-password" class="small">Current password</label>
+                <input id="admin-rename-password" class="input" type="password" maxlength="1024" autocomplete="current-password" placeholder="Confirm current password" />
               </form>
 
               <form
@@ -2915,30 +2917,31 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   class="kicker"
                   style="font-weight: 700; font-size: 13px; margin: 4px 0 8px"
                 >
-                  Change password
+                  <i class="fas fa-key" aria-hidden="true"></i> Change password
                 </div>
+                <p class="nv-setting-note">Verify your current password before setting a new one.</p>
                 <div class="pw-row">
-                  <input
+                  <label class="nv-pw-field"><span>Current password</span><input
                     id="pw-current"
                     class="input"
                     type="password"
                     placeholder="Current password"
                     autocomplete="current-password"
-                  />
-                  <input
+                  /></label>
+                  <label class="nv-pw-field"><span>New password</span><input
                     id="pw-new"
                     class="input"
                     type="password"
                     placeholder="New password"
                     autocomplete="new-password"
-                  />
-                  <input
+                  /></label>
+                  <label class="nv-pw-field"><span>Confirm new password</span><input
                     id="pw-new2"
                     class="input"
                     type="password"
                     placeholder="Repeat new password"
                     autocomplete="new-password"
-                  />
+                  /></label>
                   <button id="pw-save" class="btn" type="submit">
                     <i class="fa-solid fa-key"></i> Update
                   </button>
@@ -2959,7 +2962,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
               "
             ></div>
 
-            <div id="twofa-section">
+            <div id="twofa-section"><p class="nv-setting-note">Protect sign-ins with an authenticator app. Recovery codes provide a fallback if you lose access.</p>
               <div
                 class="twofa-head"
                 style="
@@ -2974,7 +2977,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
                   class="kicker"
                   style="margin: 0; font-weight: 700; font-size: 13px"
                 >
-                  Two-Factor Authentication (TOTP)
+                  <i class="fas fa-shield-halved" aria-hidden="true"></i> Two-factor authentication
                 </h4>
                 <span
                   id="twofa-rcount"
@@ -3097,31 +3100,33 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
     <script>
       window.PANEL_TIMEZONE = {{ PANEL_TIMEZONE|default('UTC')|tojson }};
     </script>
+    <script defer src="{{ url_for('static', filename='js/workspace-dialog-access.js') }}"></script>
     <script
       defer
-      src="{{ url_for('static', filename='js/settings.js', ui='awgnode4') }}"
+      src="{{ url_for('static', filename='js/settings.js') }}"
     ></script>
+
     <script
       defer
       src="{{ url_for('static', filename='js/qrcode.min.js') }}"
     ></script>
   </div>
 </div>
-<div id="tg-add-modal" class="modal">
+<div id="tg-add-modal" class="modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="tg-add-title">
   <div class="modal-backdrop" data-close></div>
   <div class="modal-content" style="max-width: 560px">
-    <h3 style="margin: 0 0 10px 0">Add Telegram recipient</h3>
+    <h3 id="tg-add-title" style="margin: 0 0 10px 0">Add Telegram recipient</h3>
     <div class="form-group">
       <label for="tg-new-id">Telegram numeric ID</label
-      ><input class="input" id="tg-new-id" placeholder="Enter numeric Telegram ID" />
+      ><input class="input" id="tg-new-id" name="telegram_recipient_id" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Enter numeric Telegram ID" />
     </div>
     <div class="form-group">
       <label for="tg-new-username">@username (optional)</label
-      ><input class="input" id="tg-new-username" placeholder="@username" />
+      ><input class="input" id="tg-new-username" name="telegram_recipient_handle" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username" />
     </div>
     <div class="form-group">
       <label for="tg-new-note">Note (optional)</label
-      ><input class="input" id="tg-new-note" placeholder="Owner / SRE / etc." />
+      ><input class="input" id="tg-new-note" name="telegram_recipient_note" autocomplete="off" placeholder="Owner / SRE / etc." />
     </div>
     <div
       style="
@@ -3142,19 +3147,15 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 <div
   id="tg-logs-modal"
   class="modal"
+  aria-hidden="true"
   role="dialog"
   aria-modal="true"
   aria-labelledby="modern-bot-log-title"
 >
   <div class="modal-backdrop" data-close></div>
-  <div class="modal-content log-studio" style="max-width: 840px">
-    <h3 id="modern-bot-log-title" style="margin: 0 0 0.5rem 0">
-      Telegram Logs
-    </h3>
-    <p class="modern-only modern-description">
-      Bot runtime and delivery events. Filter by severity or time range.
-    </p>
-    <div
+  <div class="modal-content log-studio cp-log-dialog" style="max-width: 840px">
+    <header class="cp-log-head"><span class="cp-log-icon"><i class="fa-solid fa-robot" aria-hidden="true"></i></span><div><h3 id="modern-bot-log-title">Bot logs</h3><p>Telegram runtime, delivery and heartbeat events.</p></div></header>
+    <div class="cp-log-filters"
       style="
         display: flex;
         gap: 8px;
@@ -3199,8 +3200,8 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         <i class="fa-solid fa-filter"></i> Apply
       </button>
     </div>
-    <div id="tg-logs-list"></div>
-    <div
+    <div class="cp-log-count" id="tg-log-count" aria-live="polite">Awaiting events</div><div id="tg-logs-list" tabindex="0" aria-label="Bot log events"></div>
+    <div class="cp-log-footer"
       style="
         display: flex;
         justify-content: flex-end;
@@ -3224,18 +3225,16 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 <div
   id="admin-logs-modal"
   class="modal"
+  aria-hidden="true"
   role="dialog"
   aria-modal="true"
   aria-labelledby="modern-admin-log-title"
 >
   <div class="modal-backdrop" data-close></div>
-  <div class="modal-content log-studio" style="max-width: 1024px">
-    <h3 id="modern-admin-log-title" style="margin: 0 0 0.5rem 0">Admin Logs</h3>
-    <p class="modern-only modern-description">
-      Audit administrator actions across the panel.
-    </p>
+  <div class="modal-content log-studio cp-log-dialog" style="max-width: 1024px">
+    <header class="cp-log-head"><span class="cp-log-icon"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></span><div><h3 id="modern-admin-log-title">Admin logs</h3><p>Administrator actions from the web panel, Telegram and API.</p></div></header>
 
-    <div
+    <div class="cp-log-filters"
       style="
         display: flex;
         gap: 8px;
@@ -3257,13 +3256,13 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         style="width: 200px"
       >
         <option value="">All actions</option>
-        <option value="peer_create">peer_create</option>
-        <option value="peer_delete">peer_delete</option>
-        <option value="peer_enable">peer_enable</option>
-        <option value="peer_disable">peer_disable</option>
-        <option value="peer_reset_timer">peer_reset_timer</option>
-        <option value="peer_reset_data">peer_reset_data</option>
-        <option value="log">log</option>
+        <option value="peer_create">Create peer</option>
+        <option value="peer_delete">Delete peer</option>
+        <option value="peer_enable">Enable peer</option>
+        <option value="peer_disable">Disable peer</option>
+        <option value="peer_reset_timer">Reset timer</option>
+        <option value="peer_reset_data">Reset data</option>
+        <option value="log">Other log event</option>
       </select>
       <input
         id="al-from"
@@ -3288,7 +3287,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
       </label>
     </div>
 
-    <div
+    <div class="cp-log-count" id="al-log-count" aria-live="polite">Awaiting events</div><div class="cp-log-table" tabindex="0" aria-label="Administrator log table"
       style="
         overflow: auto;
         max-height: 56vh;
@@ -3300,7 +3299,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
         <thead>
           <tr>
             <th style="width: 190px">Time (Local)</th>
-            <th style="width: 180px">Telegram Admin ID</th>
+            <th style="width: 180px">Administrator</th>
             <th style="width: 140px">Action</th>
             <th>Details</th>
             <th style="width: 70px">Copy</th>
@@ -3310,7 +3309,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
       </table>
     </div>
 
-    <div
+    <div class="cp-log-footer"
       style="
         display: flex;
         justify-content: flex-end;
@@ -3335,6 +3334,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 <div
   id="iface-logs-modal"
   class="modal"
+  aria-hidden="true"
   role="dialog"
   aria-modal="true"
   aria-labelledby="iface-logs-title"
@@ -3347,7 +3347,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
       <div class="logsheet__titlewrap">
         <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
         <div class="logsheet__title">
-          <div class="h">Interface Logs</div>
+          <div class="h" id="iface-logs-title">Interface logs</div>
           <small id="iface-log-subtitle" class="muted">—</small>
         </div>
       </div>
@@ -3364,7 +3364,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
       <div class="label-stack">
         <span class="label-strong">Source</span>
         <small class="muted"
-          >Pick Local or a specific Node, then interface</small
+          >Choose the host and tunnel device</small
         >
       </div>
 
@@ -3378,7 +3378,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
           hidden
         />
         <label for="iflog-scope-local" role="tab"
-          ><i class="fa-regular fa-computer"></i> Local</label
+          ><i class="fa-solid fa-desktop"></i> Local</label
         >
 
         <input
@@ -3389,7 +3389,7 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
           hidden
         />
         <label for="iflog-scope-node" role="tab"
-          ><i class="fa-solid fa-server"></i> Node</label
+          ><i class="fa-solid fa-server"></i> Remote node</label
         >
       </div>
 
@@ -3474,4 +3474,8 @@ set use_fa_brands = true %} {% endblock %} {% block head_extras %}
 </div>
 
 {% endif %}
+{% endblock %}
+
+{% block body_extras %}
+
 {% endblock %}

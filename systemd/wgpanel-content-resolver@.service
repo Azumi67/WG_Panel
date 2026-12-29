@@ -1,0 +1,28 @@
+[Unit]
+Description=WG Panel managed AdGuard Home resolver (%i)
+After=network-online.target
+[Service]
+Type=simple
+User=wgpanel-dns-%i
+Group=wgpanel-dns-%i
+StateDirectory=wgpanel-dns-%i
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/python3 -I -S /usr/local/lib/wgpanel-content-protection/content_protection_adguard.py seed %i
+ExecStart=/usr/local/lib/wgpanel-content-protection/AdGuardHome --no-check-update --config /var/lib/wgpanel-dns-%i/AdGuardHome.yaml --work-dir /var/lib/wgpanel-dns-%i
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=20
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+WorkingDirectory=/var/lib/wgpanel-dns-%i

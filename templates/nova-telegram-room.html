@@ -1,0 +1,52 @@
+{% import 'nova-login-room-art.html' as loginroom %}
+{% import 'nova-room-elements.html' as room %}
+{% macro glyph(kind, cls='') -%}
+<svg class="nts-glyph {{cls}}" viewBox="0 0 64 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+ <rect x="5" y="4" width="54" height="40" rx="8" fill="currentColor" fill-opacity=".045" stroke-opacity=".25"/>
+ {% if kind=='recipient' %}<circle cx="30" cy="17" r="6"/><path d="M17 35v-3a13 13 0 0 1 26 0v3M44 13h8m-4-4v8"/><circle cx="51" cy="35" r="3" class="nts-glimmer"/>
+ {% elif kind=='key' %}<circle cx="24" cy="20" r="8"/><path d="m30 26 15 13 5-5-4-4-3 3-4-4 3-3-7-6M21 17l-2 2"/>
+ {% elif kind=='bell' %}<path d="M19 32h26l-4-6v-8a9 9 0 0 0-18 0v8zm9 4a4 4 0 0 0 8 0M16 17q0-5 4-9M48 17q0-5-4-9"/><circle cx="48" cy="33" r="3" class="nts-glimmer"/>
+ {% elif kind=='poll' %}<path d="M12 32h9l5-12 8 18 7-22 5 16h6M13 13h38"/><circle cx="52" cy="32" r="2.5"/>
+ {% elif kind=='shield' %}<path d="M32 9 48 15v11q0 10-16 15-16-5-16-15V15zM24 24l6 6 11-12"/>
+ {% elif kind=='calendar' %}<rect x="15" y="12" width="34" height="26" rx="4"/><path d="M15 20h34M24 8v8m16-8v8M24 27h5m5 0h5m-15 6h5"/>
+ {% elif kind=='traffic' %}<path d="M14 37h37M18 32V22h8v10m5 0V13h8v19m5 0V18h8v14"/><path class="nts-glimmer" d="M18 12l8-5 8 3"/>
+ {% elif kind=='code' %}<rect x="12" y="10" width="40" height="29" rx="4"/><path d="M12 17h40M24 23l-5 5 5 5m16-10 5 5-5 5m-5-12-6 14"/>
+ {% else %}<path d="M12 22 51 9 39 38 29 27 22 34l2-11ZM24 23 51 9 29 27"/><path d="M12 37h7m-5 4h13"/>{% endif %}
+</svg>
+{%- endmacro %}
+{% macro scene(kind) -%}
+<svg class="nova-login-room-art nova-room-header-art nts-room" data-nts-scene="{{kind}}" viewBox="0 0 640 160" width="640" height="160" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<g class="nlr-new">
+{{ loginroom.room(kind) }}
+</g>
+<g class="nlr-previous">
+ {{room.cozy_shell()}}{{room.tree(19,53)}}{{room.window(80,16)}}
+ <g stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4">
+ <ellipse cx="140" cy="106" rx="48" ry="34" fill="var(--nrh-warm)" opacity=".09"/>
+ <g stroke="var(--nrh-warm)" fill="none"><path d="M126 132V90q0-15 15-15h10m-35 57h22"/><path d="M140 79q12-25 24 0z" fill="var(--nrh-wood)"/></g>
+ <g stroke="var(--nrh-wood-line)" fill="var(--nrh-wood)"><rect x="88" y="132" width="514" height="7" rx="2"/><path d="M100 139v10m490-10v10"/></g>
+ <g fill="var(--nrh-raised)" stroke="var(--nrh-violet)"><rect x="184" y="17" width="272" height="106" rx="7"/><rect x="191" y="24" width="258" height="92" rx="4" fill="var(--nrh-screen)" stroke="var(--nrh-line)"/><path d="M320 123v9m-19 0h38" fill="none"/></g>
+ {% if kind=='connection' %}
+ <circle cx="246" cy="69" r="37" stroke="var(--nrh-violet)" fill="none" opacity=".22"/><circle class="nts-orbit" cx="246" cy="69" r="32" stroke="var(--nrh-violet)" fill="none" stroke-dasharray="3 5" opacity=".6"/><path d="M294 36h131M294 104h131" stroke="var(--nrh-line)" opacity=".4"/><path d="M216 64l62-22-17 55-16-20-10 11 3-17zm22 7 40-29-33 35" fill="none" stroke="var(--nrh-violet)" stroke-width="2"/>
+ {% for y in [49,69,89] %}<path d="M300 {{y}}H430" stroke="var(--nrh-line)"/><path d="M300 {{y}}h{{[72,98,54][loop.index0]}}" stroke="var(--nrh-mint)" opacity=".6"/>{% endfor %}
+ <path class="nts-connection-flow" d="M456 73H493" pathLength="100" stroke="var(--nrh-mint)" fill="none" stroke-dasharray="18 82" stroke-width="2"/>
+ <rect x="493" y="50" width="71" height="76" rx="7" fill="var(--nrh-screen)" stroke="var(--nrh-violet)"/><path d="M503 65h40v13h-35l-5 5zm12 23h39v13h-34l-5 5z" stroke="var(--nrh-violet)" fill="var(--nrh-raised)"/><circle cx="546" cy="114" r="3" fill="var(--nrh-mint)" class="nts-connected-led"/>
+ {% elif kind=='notifications' %}
+ {% for x,y in [(209,41),(284,54),(359,38)] %}<g class="nts-envelope" style="--nts-delay:{{loop.index * -1}}s" stroke="var(--nrh-warm)" fill="var(--nrh-raised)"><rect x="{{x}}" y="{{y}}" width="62" height="43" rx="5"/><path d="m{{x}} {{y+4}} 31 22 31-22" fill="none"/><circle cx="{{x+57}}" cy="{{y+5}}" r="5" fill="var(--nrh-violet)"/></g>{% endfor %}
+ <g transform="translate(525 80)" stroke="var(--nrh-warm)" fill="none"><g class="nts-bell"><path d="M-23 23H23l-7-9V-7a16 16 0 0 0-32 0v21zm-6 5a6 6 0 0 0 12 0"/><path d="M-28-9q0-10 8-18M28-9q0-10-8-18" opacity=".6"/></g></g>
+ {% elif kind=='access' %}
+ {% for x,y in [(208,38),(285,38),(362,38),(208,78),(285,78),(362,78)] %}<g stroke="var(--nrh-mint)" fill="var(--nrh-raised)"><rect x="{{x}}" y="{{y}}" width="65" height="29" rx="4"/><path class="nts-check-highlight" style="--nts-delay:{{loop.index * -0.7}}s" d="m{{x+11}} {{y+15}} 5 5 8-10" fill="none"/><path d="M{{x+30}} {{y+15}}h24" stroke="var(--nrh-line)"/></g>{% endfor %}
+ <path d="M527 43l30 12v31q0 21-30 37-30-16-30-37V55z" stroke="var(--nrh-mint)" fill="var(--nrh-raised)"/><path d="m513 82 10 10 20-25" stroke="var(--nrh-mint)" fill="none" stroke-width="2"/>
+ {% elif kind=='logs' %}
+ {% for y in [40,57,74,91,108] %}<path d="M205 {{y}}H436" stroke="var(--nrh-line)" opacity=".4"/>{% endfor %}<path d="M207 60H243m-36 17h90m-90 17h60M310 60h105m-105 17h75m-75 17h95" stroke="var(--nrh-violet)" opacity=".75"/><path class="nts-scan" d="M202 40H438" stroke="var(--nrh-mint)" opacity=".6"/>
+ <g stroke="var(--nrh-line)" fill="var(--nrh-raised)"><rect x="491" y="49" width="75" height="77" rx="5"/>{% for y in [65,85,105] %}<circle cx="505" cy="{{y}}" r="3" stroke="var(--nrh-mint)"/><path d="M515 {{y}}h38"/>{% endfor %}</g>
+ {% else %}
+ <path d="M209 38h223M214 54l8 7-8 7m17 0h14" stroke="var(--nrh-violet)" fill="none"/>{% for y,w in [(57,106),(72,155),(87,82),(102,133)] %}<path d="M260 {{y}}h{{w}}" stroke="{{'var(--nrh-mint)' if loop.index is odd else 'var(--nrh-violet)'}}" opacity=".75"/>{% endfor %}
+ <g stroke="var(--nrh-violet)" fill="var(--nrh-raised)"><rect x="489" y="49" width="76" height="77" rx="5"/><path d="M501 70h52m-52 16h52m-52 16h52"/><circle cx="548" cy="70" r="3" fill="var(--nrh-mint)"/><circle cx="548" cy="86" r="3" fill="var(--nrh-mint)"/></g><path d="M456 82h33" stroke="var(--nrh-line)" stroke-dasharray="3 4"/><path class="nts-code-cursor" d="M249 59v9" stroke="var(--nrh-violet)" stroke-width="2"/>
+ {% endif %}
+ <g stroke="var(--nrh-wood-line)" fill="var(--nrh-raised)"><rect x="166" y="119" width="11" height="13" rx="2"/><path d="M177 121q9 0 6 6h-6" fill="none"/></g><path class="nrh-steam" d="M169 115q-3-4 0-8m5 8q-3-4 0-8" stroke="var(--nrh-violet)" fill="none"/>
+ {{room.plant(572,87)}}
+ </g><g class="nrh-art-label" fill="var(--nrh-label)" font-family="system-ui,sans-serif" font-size="8" letter-spacing="1" text-anchor="middle"><text x="320" y="155">{{{'connection':'TELEGRAM TERMINAL','notifications':'NOTIFICATION DESK','access':'AUTHORIZATION CONSOLE','logs':'EVENT MONITOR','applications':'DEVELOPER WORKSTATION'}[kind]}}</text><text x="527" y="155">{{{'connection':'BOT INBOX','notifications':'ALERTS','access':'ACCESS POLICY','logs':'EVENT QUEUE','applications':'API GATEWAY'}[kind]}}</text></g>
+</g>
+</svg>
+{%- endmacro %}

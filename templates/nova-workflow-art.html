@@ -1,0 +1,8 @@
+{% macro workflow(kind) %}
+<svg class="ncw-art" viewBox="0 0 148 58" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+ <rect class="ncw-art-bg" x="1" y="1" width="146" height="56" rx="9" stroke="none"/>
+ <path class="ncw-art-flow" d="M42 29h17m30 0h17" stroke-dasharray="3 4"/>
+ <g transform="translate(9 13)"><rect width="33" height="32" rx="6"/><circle cx="11" cy="11" r="4"/><path d="M5 24q6-9 12 0m4-13h7m-7 6h7"/></g>
+ {% if kind in ['interface','awg'] %}<g transform="translate(59 13)"><rect width="30" height="32" rx="5"/><path d="M5 7h20M5 15h20M5 23h20"/><circle class="ncw-art-signal" cx="8" cy="7" r="1.4" stroke="none"/></g>{% else %}<path d="m74 12 14 6v11q0 10-14 17-14-7-14-17V18z"/><path class="ncw-art-flow" d="m68 28 5 5 8-10"/>{% endif %}
+ <g transform="translate(106 13)"><rect width="33" height="32" rx="6"/><path d="M6 10h21M6 17h16M6 24h19"/><circle class="ncw-art-signal" cx="27" cy="17" r="1.6" stroke="none"/></g>
+</svg>{% endmacro %}

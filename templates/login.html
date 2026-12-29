@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"{% if reseller_mode|default(false) %} data-design="modern" data-design-lock="modern"{% endif %}>
+<html lang="en" data-auth-page="login" {% if reseller_mode|default(false) %}data-reseller-auth="true"{% endif %}>
   <head>
-    <script src="{{ url_for('static', filename='js/auth-appearance.js') }}"></script>
+{% include 'nova-room-bootstrap.html' %}
+    <script nonce="{{ web_csp_nonce() }}" src="{{ url_for('static', filename='js/auth-appearance.js') }}"></script>
     <meta charset="utf-8" />
     <title>WG Panel — Login</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -15,6 +16,10 @@
       rel="preload"
       href="{{ url_for('static', filename='img/wireguard-badge.svg') }}"
       as="image"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='vendor/fa/css/all.min.css') }}"
     />
 
     <style>
@@ -317,8 +322,18 @@
       rel="stylesheet"
       href="{{ url_for('static', filename='css/auth-workspace.css') }}"
     />
-  {% if reseller_mode|default(false) %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-auth.css')}}"><script defer src="{{url_for('reseller.static',filename='js/reseller-password.js')}}"></script>{% endif %}<link rel="stylesheet" href="{{url_for('static',filename='css/auth-compact.css')}}">
-<link rel="stylesheet" href="{{url_for('static',filename='css/auth-mobile.css')}}"></head>
+  {% if reseller_mode|default(false) %}<link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-auth.css')}}"><script nonce="{{ web_csp_nonce() }}" defer src="{{url_for('reseller.static',filename='js/reseller-password.js')}}"></script>{% endif %}<link rel="stylesheet" href="{{url_for('static',filename='css/auth-compact.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/auth-mobile.css')}}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth-nova.css') }}">
+    <link rel="icon" id="auth-favicon" type="image/svg+xml" href="{{ url_for('static', filename='img/workspace-mark.svg') }}" data-nova="{{ url_for('static', filename='img/nova-panel-mark.svg') }}" data-legacy="{{ url_for('static', filename='img/wireguard-badge.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-brand.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-core.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nova-auth-refine.css') }}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-parity.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-finance-refine.css')}}"><script nonce="{{ web_csp_nonce() }}" defer src="{{url_for('static',filename='js/nova-panoramic.js')}}"></script><link rel="stylesheet" href="{{ url_for('static', filename='css/nova-accessibility.css') }}">
+<script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/nova-adaptive.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-interaction-refinements.css') }}">
+</head>
 
   <body{% if reseller_mode|default(false) %} class="rp-auth"{% endif %}>
     <div class="auth-wrap">
@@ -326,7 +341,9 @@
       <div class="bg-glow" aria-hidden="true"></div>
 
       {% include 'auth-intro.html' %}
+      {% include 'auth-nova-scene.html' %}
       <main class="auth-card" role="main">
+        {% include 'auth-nova-heading.html' %}
         <div class="brand-badge">
           <img
             class="auth-legacy-mark"
@@ -346,7 +363,7 @@
 
         {% with msgs = get_flashed_messages(with_categories=true) %} {% if msgs
         %} {% for category, message in msgs %}
-        <div class="flash {{ category|lower }}">{% if reseller_mode|default(false) %}{{message}}{% else %}{{message|safe}}{% endif %}</div>
+        <div class="flash {{ category|lower }}">{% if reseller_mode|default(false) %}{{message}}{% else %}{{message}}{% endif %}</div>
         {% endfor %} {% endif %} {% endwith %}
 
         {% if error %}<div class="flash error" role="alert">{{error}}</div>{% endif %}
@@ -368,7 +385,7 @@
                 id="username"
                 name="username"
                 type="text"
-                placeholder="{{'Your username' if reseller_mode|default(false) else 'Your admin username'}}" {% if setup_mode|default(false) %}value="{{username}}" readonly{% endif %}
+                placeholder="{{'Your username' if reseller_mode|default(false) else 'Your username'}}" {% if setup_mode|default(false) %}value="{{username}}" readonly{% endif %}
                 autocomplete="username"
                 required
               />
@@ -444,19 +461,18 @@
             </div>
 {% endif %}
 {% if not reseller_mode|default(false) %}            <div class="form-group">
-              <label for="twofa_code">Two-factor code (optional)</label>
+              <label for="twofa_code">Authenticator or recovery code (if enabled)</label>
               <input
                 class="input"
                 id="twofa_code"
                 name="twofa_code"
                 type="text"
-                inputmode="numeric"
-                pattern="[0-9]*"
-                maxlength="8"
-                placeholder="Enter your 6-digit code"
+                maxlength="64"
+                autocomplete="one-time-code"
+                placeholder="6-digit code or recovery code"
               />
               <div class="hint">
-                If 2FA is enabled on your account, enter your current code.
+                If 2FA is enabled, enter your current authenticator code or an unused recovery code.
               </div>
             </div>
 
@@ -471,6 +487,7 @@
         </form>
 
 
+        {% if reseller_mode|default(false) %}<div class="rp-login-layout" role="group" aria-label="Login layout">{% for design in ['modern','nova'] %}<button type="button" data-auth-layout="{{design}}" aria-pressed="false">{{design|title}}</button>{% endfor %}</div>{% endif %}
         {% if config and config.get('SUPPORT_TELEGRAM') %}
         <div class="auth-footer">
           <p class="hint">
@@ -488,12 +505,12 @@
       </main>
     </div>
 
-    <script>
+    <script nonce="{{ web_csp_nonce() }}">
       (() => {
         const cv = document.getElementById("bg-canvas");
         if (
           !cv ||
-          document.documentElement.dataset.design === "modern" ||
+          ["modern", "nova"].includes(document.documentElement.dataset.design) ||
           document.documentElement.dataset.workspaceMotion === "off" ||
           matchMedia("(prefers-reduced-motion: reduce)").matches
         )

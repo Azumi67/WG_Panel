@@ -5,28 +5,46 @@
     <select class="input" id="awg-server" data-protocol-server><option value="local">Local server</option>{% for node in protocol_nodes|default([]) %}<option value="{{ node.id }}">{{ node.name }}</option>{% endfor %}</select>
     <span class="awg-pill" data-protocol-state>Checking</span>
     <button class="btn" type="button" data-protocol-refresh aria-label="Refresh server status" title="Refresh server status"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span class="awg-desktop">Refresh</span></button>
+    <div class="nova-infra-only nova-awg-toolbar-tools"><button type="button" class="btn" data-nova-runtime><i class="fas fa-sliders"></i> Runtime</button><button type="button" class="btn" data-nova-diagnostics><i class="fas fa-terminal"></i> Diagnostics</button></div>
   </div>
-  <div class="awg-summary">
-    <div><span>WireGuard</span><strong data-wg-state>{{ 'Tools detected' if protocol_inventory.wireguard.tools_present else 'Tools not detected' }}</strong></div>
-    <div><span>Runtime</span><strong data-awg-state>{{ protocol_inventory.amneziawg.prepared_generation or 'Not prepared' }}</strong><small class="awg-muted" data-awg-version></small></div>
-    <div><span>Verification</span><strong data-test-readiness>Checking</strong></div>
-    <div><span>Customer management</span><strong data-customer-management>Local peers &amp; subscriptions</strong></div>
+  <h2 class="nova-infra-only nova-awg-rail-heading"><i class="fas fa-layer-group"></i> Runtime inventory</h2>
+  <div class="awg-summary nco-runtime-technical" aria-label="Selected server runtime status">
+    <div class="nova-awg-metric" data-awg-metric="wireguard"><i class="fa-solid fa-network-wired nova-awg-metric-icon" aria-hidden="true"></i><span>WireGuard</span><strong data-wg-state>{{ 'Tools detected' if protocol_inventory.wireguard.tools_present else 'Tools not detected' }}</strong><small class="nova-awg-metric-note">Base protocol tools</small></div>
+    <div class="nova-awg-metric" data-awg-metric="runtime"><i class="fa-solid fa-microchip nova-awg-metric-icon" aria-hidden="true"></i><span>Runtime</span><strong data-awg-state>{{ protocol_inventory.amneziawg.prepared_generation or 'Not prepared' }}</strong><small class="awg-muted" data-awg-version></small></div>
+    <div class="nova-awg-metric" data-awg-metric="verification"><i class="fa-solid fa-shield-halved nova-awg-metric-icon" aria-hidden="true"></i><span>Verification</span><strong data-test-readiness>Checking</strong><small class="nova-awg-metric-note">Last isolated runtime test</small></div>
+    <div class="nova-awg-metric" data-awg-metric="customers"><i class="fa-solid fa-users nova-awg-metric-icon" aria-hidden="true"></i><span>Customer management</span><strong data-customer-management>Checking</strong><small class="nova-awg-metric-note">Provisioning scope</small></div>
   </div>
-  <div class="awg-runtime-line">
-    <div class="protocol-job" data-protocol-job aria-live="polite"><strong data-job-stage>Checking server</strong><span data-job-message>Reading runtime inventory.</span><div class="protocol-progress" data-job-progress hidden><span></span></div></div>
-    <div class="awg-runtime-actions"><button class="btn" type="button" data-open-runtime><i class="fa-solid fa-sliders" aria-hidden="true"></i> Runtime</button><button class="btn" type="button" data-open-diagnostics><i class="fa-solid fa-terminal" aria-hidden="true"></i> Diagnostics</button></div>
-    <dialog class="awg-dialog awg-runtime-dialog" data-protocol-auth><header class="awg-section-head"><div><strong>Runtime management</strong><p data-runtime-target></p></div><button type="button" class="btn awg-close" data-close-runtime aria-label="Close">×</button></header><div class="awg-dialog-body">
+  {% import 'nova-room-elements.html' as room %}
+  <div class="nco-awg-summary" aria-label="AWG interface overview">
+    {% for key,label,desc,kind in [('total','AWG interfaces','On selected server','all'),('peers','Attached peers','Across reported interfaces','peers'),('links','Subscription links','Across reported interfaces','links'),('runtime','Protocol runtime','Selected server','runtime')] %}
+    <div class="nco-awg-card" data-nco-awg-metric="{{key}}">
+      <span class="nco-awg-copy"><small>{{label}}</small><strong data-nco-awg-count="{{key}}">—</strong><span data-nco-awg-note="{{key}}">{{desc}}</span></span>
+      <span class="nco-awg-icon">{{ room.awg_metric(kind) }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <aside class="nova-awg-side-stack"><div class="awg-runtime-line">
+    <div class="nova-awg-ops-head"><i class="fa-solid fa-sliders" aria-hidden="true"></i><div><h2>Runtime control</h2><p>Maintenance &amp; verification</p></div></div>
+    <div class="protocol-job" data-protocol-job aria-live="polite"><i class="nova-infra-only nova-job-icon fas fa-circle-info" aria-hidden="true"></i><strong data-job-stage>Checking server</strong><span data-job-message>Reading runtime inventory.</span><div class="protocol-progress" data-job-progress hidden><span></span></div></div>
+    <div class="awg-runtime-actions"><button class="btn" type="button" data-open-runtime><i class="fa-solid fa-sliders" aria-hidden="true"></i> Runtime center</button><button class="btn" type="button" data-open-diagnostics><i class="fa-solid fa-terminal" aria-hidden="true"></i> Diagnostics</button></div>
+
+    <p class="nova-awg-ops-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Runtime operations target only the selected server. Interface controls are in the tunnel inventory.</p>
+    <dialog class="awg-dialog awg-runtime-dialog nova-awg-modal" data-protocol-auth><header class="awg-section-head"><div><strong>Runtime management</strong><p data-runtime-target></p></div><button type="button" class="btn awg-close" data-close-runtime aria-label="Close">×</button></header><div class="awg-dialog-body">
+      <div class="nova-runtime-context nova-infra-only"><div><small>Installed runtime</small><strong data-nova-runtime-installed>Checking</strong></div><div><small>Verification</small><strong data-nova-runtime-verified>Checking</strong></div><div><small>Interfaces</small><strong data-nova-runtime-count>—</strong></div></div>
+      <section class="nova-runtime-job nova-infra-only" data-nova-runtime-job aria-live="polite" hidden><strong data-nova-runtime-stage></strong><p data-nova-runtime-message></p><div class="nova-runtime-progress" data-nova-runtime-progress hidden><i></i></div><button class="btn" type="button" data-nova-runtime-refresh>Refresh status</button></section>
       <form data-protocol-form hidden>
         <p class="awg-muted" data-protocol-description>Install and verify one runtime per server. WireGuard remains unchanged.</p>
-        <p class="awg-inline-warning" data-protocol-error role="alert" hidden></p><p class="awg-inline-warning" data-protocol-constraint hidden></p><fieldset data-protocol-operation hidden><legend>Action</legend><div class="protocol-choices"><label><input type="radio" name="operation" value="verify" checked> Verify</label><label><input type="radio" name="operation" value="remove"> Uninstall</label><label data-rollback-option hidden><input type="radio" name="operation" value="rollback"> Roll back runtime</label></div></fieldset>
+        <p class="awg-inline-warning" data-protocol-error role="alert" hidden></p><p class="awg-inline-warning" data-protocol-constraint hidden></p><fieldset data-protocol-operation hidden><legend>Action</legend><div class="protocol-choices"><label><input type="radio" name="operation" value="verify" checked><span>Verify<small class="nova-infra-only">Isolated compatibility test</small></span></label><label><input type="radio" name="operation" value="remove"><span>Uninstall<small class="nova-infra-only">Take runtime offline</small></span></label><label data-rollback-option hidden><input type="radio" name="operation" value="rollback"><span>Roll back runtime<small class="nova-infra-only">Restore previous runtime</small></span></label></div></fieldset>
         <fieldset data-protocol-generations><legend>Generation</legend><div class="protocol-choices"><label><input type="radio" name="generation" value="2.0" required> AWG 2.0</label><label><input type="radio" name="generation" value="3.1" required> AWG 3.1</label></div></fieldset>
         <details class="awg-release-details"><summary>Release information</summary><div class="awg-version-grid" data-awg-release-list></div></details><label class="awg-field" data-protocol-password>Administrator password<input class="input" type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
         <label class="awg-check awg-confirm-switch"><input type="checkbox" role="switch" name="confirmed" required><span class="awg-switch-track" aria-hidden="true"></span><span data-protocol-confirm>I authorize runtime preparation on the selected server.</span></label>
-        <button class="btn primary" type="submit"><span data-protocol-submit>Install &amp; verify</span></button>
-      </form><p class="awg-muted" data-protocol-unavailable hidden>Runtime management is unavailable for this server.</p>
+        <button class="btn primary" type="submit"><i class="fas fa-play nova-infra-only" aria-hidden="true"></i> <span data-protocol-submit>Install &amp; verify</span></button>
+      </form><p class="awg-muted" data-protocol-unavailable hidden>Runtime management is unavailable for this server. Refresh status before retrying.</p>
     </div></dialog>
-    <dialog class="awg-dialog awg-runtime-dialog" data-protocol-diagnostics><header class="awg-section-head"><div><strong>Runtime diagnostics</strong><p data-diagnostics-target></p></div><button class="btn" type="button" data-close-diagnostics aria-label="Close">×</button></header><div class="awg-dialog-body"><div class="awg-diagnostic-result"><strong data-diagnostic-stage></strong><p class="awg-muted" data-diagnostic-message></p></div><label class="awg-field">Server journal <small>Run on the selected server over SSH.</small></label><pre data-protocol-journal></pre><button class="btn" type="button" data-copy-journal>Copy command</button></div></dialog>
+    <dialog class="awg-dialog awg-runtime-dialog nova-awg-modal" data-protocol-diagnostics><header class="awg-section-head"><div><strong>Runtime diagnostics</strong><p data-diagnostics-target></p></div><button class="btn" type="button" data-close-diagnostics aria-label="Close">×</button></header><div class="awg-dialog-body"><div class="nova-awg-dialog-note"><i class="fas fa-heart-pulse" aria-hidden="true"></i><span>Use this panel to inspect the latest runtime state, then copy the journal command when deeper SSH inspection is needed.</span></div><div class="nova-diagnostic-toolbar nova-infra-only"><span data-nova-diagnostic-updated role="status">Not checked</span><button type="button" class="btn" data-nova-diagnostic-refresh><i class="fas fa-rotate"></i> Refresh status</button></div><div class="awg-diagnostic-result"><strong data-diagnostic-stage></strong><p class="awg-muted" data-diagnostic-message></p></div><div class="nova-runtime-context nova-infra-only"><div><small>WireGuard tools</small><strong data-nova-diag-wg>—</strong></div><div><small>Runtime</small><strong data-nova-diag-runtime>—</strong></div><div><small>Verification</small><strong data-nova-diag-verified>—</strong></div></div><label class="awg-field">Server journal command <small>Run on the selected server over SSH. This is a command, not fetched log output.</small></label><pre data-protocol-journal></pre><button class="btn" type="button" data-copy-journal>Copy command</button></div></dialog>
   </div>
+
+  </aside>
   <span data-runtime-readiness hidden></span>
 </section>
 {% endif %}

@@ -8,22 +8,22 @@
   href="{{ url_for('static', filename='css/logs-dark.css') }}"
 />
 {% endblock %} {% block responsive_extras %}{% endblock %} {% block content %}
-<div class="logs-page">
-  <header class="logs-header">
-    <div class="logs-header__identity">
+<div class="logs-page nova-activity">
+  <header class="nova-pan-header logs-header nv-stable-hero">{% with pan_kind='activity' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
+    <div class="logs-header__identity nv-hero-copy">
       <span class="logs-header__icon" aria-hidden="true"
         ><i class="fas fa-wave-square"></i
       ></span>
       <div>
-        <span class="logs-kicker">Observability</span>
-        <h1>Logs</h1>
+        <span class="logs-kicker"><span class="nova-only-ui">NOVA / </span>Observability</span>
+        <h1><span class="logs-standard-title">Logs</span><span class="nova-only-ui">Activity logs</span></h1>
         <p>
-          Inspect panel, Telegram, administrator, WireGuard and AmneziaWG events without
-          digging through raw files.
+          Monitor panel services, bot activity and interface events.
         </p>
       </div>
     </div>
-    <div class="logs-header__right">
+    <div class="nova-log-art nova-only-ui nv-hero-art" aria-hidden="true">{% include 'nova-activity-room.html' %}</div>
+    <div class="logs-header__right nv-hero-actions">
       <div class="logs-current-source">
         <i class="fas fa-circle"></i><span>Source</span
         ><strong id="source-chip">Application</strong>
@@ -54,27 +54,29 @@
         </div>
       </article>
       <article>
-        <small>Visible</small><strong id="log-stat-total">0</strong
-        ><span>events</span>
+        <span class="nova-only-ui na-stat-icon"><i class="fas fa-wave-square" aria-hidden="true"></i></span><small>Visible events</small><strong id="log-stat-total">0</strong
+        ><span>matching query</span>
       </article>
       <article class="is-error">
-        <small>Errors</small><strong id="log-stat-errors">0</strong
-        ><span>critical events</span>
+        <span class="nova-only-ui na-stat-icon"><i class="fas fa-circle-xmark" aria-hidden="true"></i></span><small>Errors</small><strong id="log-stat-errors">0</strong
+        ><span>in current results</span>
       </article>
       <article class="is-warning">
-        <small>Warnings</small><strong id="log-stat-warnings">0</strong
-        ><span>review suggested</span>
+        <span class="nova-only-ui na-stat-icon"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></span><small>Warnings</small><strong id="log-stat-warnings">0</strong
+        ><span>in current results</span>
       </article>
       <article class="is-heartbeat">
-        <small>Heartbeat</small><strong id="log-stat-heartbeats">0</strong
+        <span class="nova-only-ui na-stat-icon"><i class="fas fa-heart-pulse" aria-hidden="true"></i></span><small>Heartbeat</small><strong id="log-stat-heartbeats">0</strong
         ><span>service checks</span>
       </article>
     </section>
 
+    <div class="nova-log-overview nova-only-ui"><div><span class="na-eyebrow">EVENT COMPOSITION</span><strong>Visible results only</strong></div><div class="nova-log-distribution" role="img" aria-label="No visible events"><span data-log-band="other"></span><span data-log-band="heartbeat"></span><span data-log-band="warning"></span><span data-log-band="error"></span></div><div class="nova-log-legend"><span>Other</span><span>Heartbeat</span><span>Warning</span><span>Error</span></div></div>
+    <div class="nova-log-workbench">
     <section class="logs-control-card">
       <div class="logs-control-card__top">
         <div>
-          <span class="logs-section-label">Streams</span>
+          <span class="logs-section-label">Event sources</span>
           <p>
             Filter application logs by service, or inspect Telegram and interface events.
           </p>
@@ -148,7 +150,7 @@
           ><input
             id="q"
             class="input sm"
-            placeholder="Search message, action, source, or keyword…"
+            placeholder="Search events…"
           /><kbd>/</kbd></label
         >
         <div class="logs-actions">
@@ -199,7 +201,7 @@
         <label class="logs-preference"
           ><span
             ><b>Humanize</b
-            ><small>Turn raw messages into concise descriptions.</small></span
+            ><small>Readable messages</small></span
           ><span class="switch sw-black"
             ><input id="friendly-mode" type="checkbox" /><span class="track"
               ><span class="thumb"></span></span></span
@@ -219,7 +221,7 @@
         </div>
         <label class="logs-preference"
           ><span
-            ><b>Auto refresh</b><small>Refresh every four seconds.</small></span
+            ><b>Auto refresh</b><small>Every 4 seconds</small></span
           ><span class="switch sw-black"
             ><input id="auto-refresh" type="checkbox" /><span class="track"
               ><span class="thumb"></span></span></span
@@ -270,11 +272,12 @@
             ><b id="logs-timezone-label"
               >{{ PANEL_TIMEZONE|default('UTC', true) }}</b
             ></span
-          ><span class="logs-live-state"><i></i>Live viewer</span>
+          ><span class="logs-live-state"><i></i><svg class="layout-log-wave" viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d="M1 9h4l3-6 4 12 3-6h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="logs-refresh-state">Manual refresh</span></span>
         </div>
       </div>
       <div id="logs-body" class="logs-event-list" aria-live="polite"></div>
     </section>
+    </div>
   </section>
 
   <section id="pane-settings" class="pane" hidden>

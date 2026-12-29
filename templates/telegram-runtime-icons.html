@@ -1,0 +1,8 @@
+{% macro runtime_icon(action) -%}
+<svg class="tg-control-glyph" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{% if action == 'restart' %}<path d="M20 5v5h-5M4 19v-5h5"/><path d="M4.6 9a8 8 0 0 1 13.2-3.1L20 10M4 14l2.2 4.1A8 8 0 0 0 19.4 15"/>
+{% elif action == 'stop' %}<rect x="5" y="5" width="14" height="14" rx="2.5"/>
+{% elif action == 'resume' %}<path d="M8 5.5v13L19 12 8 5.5Z"/>
+{% elif action == 'disconnect' %}<path d="M9 3v4m6-4v4M7 7h10v3a5 5 0 0 1-1 3M8 13a5 5 0 0 0 4 2v6M3 3l18 18"/>
+{% endif %}</svg>
+{%- endmacro %}

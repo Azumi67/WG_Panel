@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily encrypted DNS library candidate refresh
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+Unit=wgpanel-doh-library.service
+[Install]
+WantedBy=timers.target

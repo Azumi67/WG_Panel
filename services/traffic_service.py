@@ -1,4 +1,6 @@
-from panel_core.awg_runtime import tool as awg_tool
+from panel_core.awg_runtime import tool as awg_tool, is_awg_iface
+from panel_core.remote_awg import is_remote
+from panel_core.traffic_values import _traffic_runtime_iface
 def bind_services(*,
     InterfaceConfig,
     Peer,
@@ -36,15 +38,27 @@ def bind_services(*,
         policies = data.get("policies")
         if not isinstance(policies, list):
             policies = []
+        
+        normalized = []
+        for policy in policies:
+            if isinstance(policy, dict) and policy.get("location") == "node":
+                try:
+                    policy = dict(policy, interface=_traffic_runtime_iface(policy.get("interface"), "node", policy.get("node_id")))
+                except (ValueError, TypeError):
+                    
+                    pass
+            normalized.append(policy)
         return {
             "enabled": bool(data.get("enabled", True)),
-            "policies": policies,
+            "policies": normalized,
+            "pending_cleanup": data.get("pending_cleanup", []),
         }
 
     def _traffic_save_config(data):
         payload = {
             "enabled": bool((data or {}).get("enabled", True)),
             "policies": list((data or {}).get("policies") or []),
+            "pending_cleanup": sorted(set(data.get("pending_cleanup", []))),
         }
         _json_save(TRAFFIC_POLICY_FILE, payload)
         return payload
@@ -585,7 +599,8 @@ def bind_services(*,
             peers = peers_by_iface.get(iface.id, [])
             interfaces.append({
                 "id": iface.id,
-                "name": iface.name,
+                "name": _traffic_runtime_iface(iface.name, "node" if iface.node_id else "local", iface.node_id),
+                "protocol": "amneziawg" if is_awg_iface(iface) or is_remote(iface) else "wireguard",
                 "address": iface.address,
                 "node_id": iface.node_id,
                 "node_name": iface.node.name if iface.node else "Local panel",
@@ -606,7 +621,11 @@ def bind_services(*,
         if location not in {"local", "node"}:
             raise ValueError("location must be local or node")
         node_id = int(data.get("node_id") or 0) or None
-        iface = _traffic_clean_iface(data.get("interface"))
+        if location == "node" and (not node_id or node_id < 1):
+            raise ValueError("Choose a node for this policy.")
+        if "enabled" in data and not isinstance(data["enabled"], bool):
+            raise ValueError("Policy enabled must be true or false.")
+        iface = _traffic_runtime_iface(data.get("interface"), location, node_id)
         source_mode = str(data.get("source_mode") or "interface").strip().lower()
         if source_mode not in {"interface", "peer"}:
             raise ValueError("source_mode must be interface or peer")
@@ -706,9 +725,9 @@ def bind_services(*,
         )
         add(
             "interface",
-            "WireGuard interface",
+            "Tunnel interface",
             "pass" if iface_proc.returncode == 0 else "fail",
-            f"{iface} is active." if iface_proc.returncode == 0 else f"{iface} is not active in the WireGuard runtime.",
+            f"{iface} is active." if iface_proc.returncode == 0 else f"{iface} is not active in the tunnel runtime.",
         )
 
         versions = {4, 6}
@@ -749,7 +768,7 @@ def bind_services(*,
         for version in (4, 6):
             if version not in versions:
                 if direct_needed:
-                    add(f"direct_v{version}", f"IPv{version} direct rule", "info", f"Skipped because this peer has no IPv{version} WireGuard source address.")
+                    add(f"direct_v{version}", f"IPv{version} direct rule", "info", f"Skipped because this peer has no IPv{version} tunnel source address.")
                 continue
             if not direct_needed:
                 continue
@@ -1091,7 +1110,7 @@ def bind_services(*,
                 'matches': matches,
                 'note': (
                     '' if applicable
-                    else f'This peer has no IPv{version} WireGuard source address.'
+                    else f'This peer has no IPv{version} tunnel source address.'
                 ),
             })
 
@@ -1125,7 +1144,7 @@ def bind_services(*,
             'results': results,
             'note': (
                 'This evaluates the live nftables sets and exact scoped DROP rules. '
-                'It does not generate traffic as the WireGuard peer.'
+                'It does not generate traffic as the tunnel peer.'
             ),
         }
 
