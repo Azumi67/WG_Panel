@@ -1,5 +1,8 @@
 x-reseller-worker-env: &reseller-worker-env
   WG_CONTAINER_ROLE: reseller-worker
+  WG_FIELD_ENCRYPTION_KEY: "${WG_FIELD_ENCRYPTION_KEY:-}"
+  WG_DB_REQUIRE_VERIFIED_TLS: "${WG_DB_REQUIRE_VERIFIED_TLS:-auto}"
+  WG_DB_REQUIRE_RESTRICTED_ROLE: "${WG_DB_REQUIRE_RESTRICTED_ROLE:-auto}"
   DOCKER_MODE: "1"
   DATABASE_URL: "${DATABASE_URL:?Set PostgreSQL DATABASE_URL and migrate your existing data first}"
   LOG_LEVEL: "${LOG_LEVEL:-INFO}"
@@ -13,6 +16,7 @@ x-reseller-worker-env: &reseller-worker-env
   WG_ONLINE_HANDSHAKE_WINDOW: "${WG_ONLINE_HANDSHAKE_WINDOW:-45}"
   WG_TRUSTED_PROXY_NETWORKS: "${WG_TRUSTED_PROXY_NETWORKS:-127.0.0.1/32,::1/128}"
   WG_TRUSTED_HOSTS: "${WG_TRUSTED_HOSTS:-}"
+  WG_REQUIRE_NODE_HTTPS: "${WG_REQUIRE_NODE_HTTPS:-auto}"
   WG_RESELLER_ENCRYPTION_KEY: "${WG_RESELLER_ENCRYPTION_KEY:-}"
   WG_RESELLER_PREVIOUS_KEYS: "${WG_RESELLER_PREVIOUS_KEYS:-}"
   WG_RESELLER_LEGACY_SECRET: "${WG_RESELLER_LEGACY_SECRET:-}"
@@ -23,6 +27,9 @@ x-reseller-worker-env: &reseller-worker-env
 x-reseller-worker: &reseller-worker
   image: wg-panel:local
   restart: unless-stopped
+  user: "0:0"
+  security_opt:
+    - no-new-privileges:true
   network_mode: host
   profiles: ["reseller"]
   depends_on:
@@ -47,6 +54,9 @@ services:
     image: wg-panel:local
     container_name: wg-panel
     restart: unless-stopped
+    user: "0:0"
+    security_opt:
+      - no-new-privileges:true
     network_mode: host
     cap_add:
       - NET_ADMIN
@@ -54,6 +64,10 @@ services:
       - SYS_MODULE
     environment:
       WG_CONTAINER_ROLE: panel
+      WG_ENCRYPT_ADMIN_TELEGRAM_TOKEN: "${WG_ENCRYPT_ADMIN_TELEGRAM_TOKEN:-0}"
+      WG_FIELD_ENCRYPTION_KEY: "${WG_FIELD_ENCRYPTION_KEY:-}"
+      WG_DB_REQUIRE_VERIFIED_TLS: "${WG_DB_REQUIRE_VERIFIED_TLS:-auto}"
+      WG_DB_REQUIRE_RESTRICTED_ROLE: "${WG_DB_REQUIRE_RESTRICTED_ROLE:-auto}"
       DOCKER_MODE: "1"
       BIND: "${WG_PANEL_BIND:-0.0.0.0:8000}"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
@@ -71,7 +85,12 @@ services:
       WG_BACKUP_ENCRYPTION_KEY: "${WG_BACKUP_ENCRYPTION_KEY:-}"
       WG_BACKUP_PREVIOUS_KEYS: "${WG_BACKUP_PREVIOUS_KEYS:-}"
       API_KEY: "${API_KEY:-}"
+      WG_CONTROLLER_API_CREDENTIALS: "${WG_CONTROLLER_API_CREDENTIALS:-}"
+      WG_LEGACY_API_EXTRA_SCOPES: "${WG_LEGACY_API_EXTRA_SCOPES:-}"
+      WG_LEGACY_API_ENABLED: "${WG_LEGACY_API_ENABLED:-1}"
       SETUP_TOKEN: "${SETUP_TOKEN:-}"
+      WG_REQUIRE_HTTPS: "${WG_REQUIRE_HTTPS:-auto}"
+      WG_REQUIRE_NODE_HTTPS: "${WG_REQUIRE_NODE_HTTPS:-auto}"
       WG_TRUSTED_PROXY_NETWORKS: "${WG_TRUSTED_PROXY_NETWORKS:-127.0.0.1/32,::1/128}"
       WG_TRUSTED_HOSTS: "${WG_TRUSTED_HOSTS:-}"
       WG_DOCKER_HEALTH_URL: "${WG_PANEL_HEALTH_URL:-}"
@@ -101,12 +120,14 @@ services:
     network_mode: host
     command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "password_encryption=scram-sha-256"]
     environment:
-      POSTGRES_DB: wgpanel
-      POSTGRES_USER: wgpanel
-      POSTGRES_PASSWORD: "${PG_PASSWORD:-}"
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${PG_ADMIN_PASSWORD:-}"
+      WG_DB_APP_PASSWORD: "${PG_PASSWORD:-}"
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - wg_panel_postgres:/var/lib/postgresql/data
+      - ./docker/postgres-init.sh:/docker-entrypoint-initdb.d/20-wgpanel-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wgpanel -d wgpanel"]
       interval: 10s
@@ -118,6 +139,14 @@ services:
     command: ["python", "telegram_bot.py"]
     container_name: wg-panel-bot
     restart: unless-stopped
+    user: "0:0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777
     network_mode: host
     profiles: ["telegram"]
     depends_on:
@@ -132,6 +161,7 @@ services:
       FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
       FERNET_KEY: "${FERNET_KEY:-}"
       API_KEY: "${API_KEY:-}"
+      WG_ADMIN_BOT_API_KEY: "${WG_ADMIN_BOT_API_KEY:-}"
       TG_BOT_TOKEN: "${TG_BOT_TOKEN:-}"
       TG_HEARTBEAT_SEC: "${TG_HEARTBEAT_SEC:-60}"
     volumes:
@@ -205,6 +235,9 @@ services:
     image: wg-panel:local
     container_name: wg-node-agent
     restart: unless-stopped
+    user: "0:0"
+    security_opt:
+      - no-new-privileges:true
     network_mode: host
     profiles: ["node"]
     cap_add:

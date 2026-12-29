@@ -2,9 +2,15 @@
 set -euo pipefail
 umask 077
 role=panel
-if [[ ! -x /usr/bin/python3 || ! -x /usr/bin/openssl ]]; then
-  printf '%s\n' 'Install python3, openssl and ca-certificates from your trusted OS repository first.' >&2
+if [[ ${EUID} -ne 0 ]]; then
+  printf '%s\n' 'Run the independently reviewed WGPanel script as root.' >&2
   exit 1
+fi
+if [[ ! -x /usr/bin/python3 || ! -x /usr/bin/openssl ]]; then
+  command -v apt-get >/dev/null || { echo 'Debian/Ubuntu apt is required.' >&2; exit 1; }
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -o Acquire::Retries=3
+  apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold python3 openssl ca-certificates
 fi
 exec /usr/bin/python3 -I - "$role" "$@" <<'WG_BOOTSTRAP_PY'
 import hashlib
@@ -38,7 +44,7 @@ def read_trusted(path, limit, missing=False, owner=0):
         raise RuntimeError('Install the independently verified release public key first.') from None
     with os.fdopen(fd, 'rb') as stream:
         info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1 or info.st_mode & 0o022:
             raise RuntimeError('Unsafe ownership or permissions on release trust state.')
         data = stream.read(limit + 1)
     if len(data) > limit:
@@ -265,12 +271,18 @@ def extract_zip(archive, destination):
             seen.add(rel.as_posix());total+=item.file_size
             if total>800*1024*1024:raise ValueError('ZIP exceeds extraction limits.')
         for item in members:
+            rel=Path(item.filename)
+            if any(part.lower() in {"docs", "tests", "__pycache__", ".pytest_cache", ".mypy_cache"} or part.lower().endswith(".md") or part.lower().startswith("readme") for part in rel.parts):
+                continue
             path=destination/item.filename
             if item.is_dir():path.mkdir(parents=True,exist_ok=True)
             else:
                 path.parent.mkdir(parents=True,exist_ok=True)
                 with z.open(item) as src,path.open('xb') as dst:shutil.copyfileobj(src,dst,1024*1024)
-                path.chmod(0o755 if (item.external_attr>>16)&0o111 else 0o644)
+                path.chmod(0o755 if path.suffix == '.sh' or (item.external_attr>>16)&0o111 else 0o644)
+    for directory, _, _ in os.walk(destination):
+        if Path(directory) != destination:
+            Path(directory).chmod(0o755)
     return destination
 
 
@@ -291,12 +303,26 @@ def main():
     parser.add_argument('--target', default='latest', help='Signed release tag or latest')
     parser.add_argument('--sha256', help='Explicit independently obtained SHA-256 for a reviewed local archive only')
     parser.add_argument('--source-only', action='store_true', help='Install verified source without starting the setup menu')
+    parser.add_argument('--upgrade', action='store_true', help='Upgrade an intact existing installation; preserve runtime data')
     args = parser.parse_args(sys.argv[2:])
     if os.geteuid() != 0:
         parser.error('Run the independently reviewed bootstrap as root.')
     if args.sha256 and (not args.archive or not re.fullmatch(r'[a-fA-F0-9]{64}',args.sha256) or args.target != 'latest'):
         parser.error('--sha256 requires a local archive and cannot be combined with a release tag.')
-    destination = Path(os.path.abspath(str(args.destination or ('/usr/local/bin/WG_Panel' if args.role == 'panel' else '/usr/local/bin/wg_panel'))))
+    default = '/usr/local/bin/WG_Panel' if args.role == 'panel' else '/usr/local/bin/wg_panel'
+    if args.upgrade and not args.destination:
+        names = ('wg-panel.service','WG_Panel.service','wg_panel.service','wgpanel.service') if args.role=='panel' else ('wg-node-agent.service','wg-panel-agent.service','wg-node.service','wg_panel_agent.service','wgpanel-agent.service')
+        roots=set()
+        for name in names:
+            if subprocess.run(['systemctl','is-active','--quiet',name],timeout=15).returncode: continue
+            info=subprocess.run(['systemctl','show',name,'--property=WorkingDirectory','--value'],capture_output=True,text=True,check=True,timeout=15).stdout.strip()
+            if info.startswith('/'):
+                value=Path(info)
+                roots.add(str(value.parent if args.role=='node' and value.name=='agent' else value))
+        if len(roots)!=1: parser.error('Cannot identify one active installation; use --destination with the reviewed installed path.')
+        default=roots.pop()
+    destination = Path(os.path.abspath(str(args.destination or default)))
+    if args.upgrade and args.source_only: parser.error('--upgrade and --source-only are mutually exclusive.')
     if not re.fullmatch(r'/[A-Za-z0-9_./-]+',str(destination)):
         parser.error('Use an absolute installation path without spaces or special characters.')
     require_trusted_parent(destination.parent)
@@ -304,11 +330,16 @@ def main():
     fd = os.open(lock, os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd,'r+') as handle:
         info = os.fstat(handle.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or info.st_mode & 0o077:
             raise RuntimeError('Unsafe installer lock.')
         fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if destination.exists() or destination.is_symlink():
-            raise FileExistsError('Destination already exists. Resume setup from the installed source; never overwrite runtime state.')
+        if args.upgrade:
+            if destination.is_symlink() or not destination.is_dir() or not (destination/'VERSION').is_file() or (destination/'VERSION').is_symlink():
+                raise RuntimeError('Intact existing WGPanel installation required.')
+            info=destination.lstat()
+            if info.st_uid!=0 or info.st_gid!=0 or info.st_mode&0o022: raise RuntimeError('Unsafe installation root requires review before executing legacy code.')
+        elif destination.exists() or destination.is_symlink():
+            raise FileExistsError('Destination already exists. Use --upgrade, never copy source over runtime state.')
         with tempfile.TemporaryDirectory(prefix='.wg-install-',dir=destination.parent) as directory:
             work = Path(directory)
             (work/'VERSION').write_text('0.0.0')
@@ -323,23 +354,58 @@ def main():
                 verify_archive(archive,{'size':size,'sha256':args.sha256.lower()})
                 data=None
             else:
-                data=stage_archive(work,REPO,args.target,archive,args.archive)
+                try:
+                    data=stage_archive(destination if args.upgrade else work,REPO,args.target,archive,args.archive)
+                except RuntimeError:
+                    # Latest may temporarily point at the older bridge during rollout.
+                    if not (args.upgrade and not args.archive and args.target=='latest' and (destination/'VERSION').read_text().strip()=='4.0.2'):
+                        raise
+                    archive.unlink(missing_ok=True)
+                    data=stage_archive(destination,REPO,'v4.0.2',archive)
             source=extract_zip(archive,work/'source')
             if not (source/'VERSION').is_file():
                 roots=list(source.iterdir())
                 if len(roots)!=1 or not roots[0].is_dir(): raise RuntimeError('Invalid release layout.')
                 source=roots[0]
-            required=('VERSION','wg.py','app.py','requirements.txt','scripts/install_node_source.py','scripts/signed_release.py','scripts/deployment.py','agent/node.py','agent/node_agent.py','agent/protocols.py','agent/requirements.txt')
+            # Old v4 Update Center needs a code-compatible bridge. New bootstrap
+            # scripts can follow the bridge's authenticated target directly.
+            if data and (source/'UPGRADE-BRIDGE.json').is_file() and args.target=='latest' and not args.archive:
+                bridge=json.loads((source/'UPGRADE-BRIDGE.json').read_text())
+                next_tag=bridge.get('target','')
+                if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',next_tag) or version_tuple(next_tag[1:])<=version_tuple(data['version']):
+                    raise RuntimeError('Invalid signed bridge target.')
+                archive=work/'target.zip'
+                data=stage_archive(destination if args.upgrade else work,REPO,next_tag,archive)
+                source=extract_zip(archive,work/'target')
+                if not (source/'VERSION').is_file():
+                    roots=list(source.iterdir())
+                    if len(roots)!=1 or not roots[0].is_dir(): raise RuntimeError('Invalid target release layout.')
+                    source=roots[0]
+            required=('VERSION','wg.py','app.py','requirements.txt','scripts/install_node_source.py','scripts/signed_release.py','scripts/deployment.py','agent/node.py','agent/node_agent.py','agent/protocols.py','agent/requirements.txt','scripts/install_native.py')
             if any(not (source/name).is_file() for name in required): raise RuntimeError('Incomplete release archive.')
             if any(protected(path.name) for path in source.rglob('*')): raise RuntimeError('Release contains protected runtime state.')
             version=(source/'VERSION').read_text().strip().lstrip('vV')
             version_tuple(version)
             if data:
                 if version != data['version']: raise RuntimeError('Release version mismatch.')
-                record_floor(source,data)
+                if not args.upgrade: record_floor(source,data)
             for path in source.rglob('*.py'):
                 compile(path.read_bytes(),str(path),'exec')
             source.chmod(0o700)
+            if args.upgrade:
+                if not (source/'scripts/automatic_upgrade.py').is_file():
+                    raise RuntimeError('This target lacks the automatic upgrade coordinator. Select the signed final release tag.')
+                installed=version_tuple((destination/'VERSION').read_text().strip().lstrip('vV'))
+                if not data and version_tuple(version)<=installed:
+                    raise RuntimeError('Local candidate must be newer than the intact installed code. Do not copy it over the live installation first.')
+                metadata=dict(data,source='signed-release',target=data['tag'],revision_short=data['revision'][:8]) if data else {'source':'reviewed-local','repo':REPO,'version':version,'target':'local-development','sha256':args.sha256.lower()}
+                path=work/'upgrade-metadata.json'
+                path.write_text(json.dumps(metadata),encoding='utf-8');path.chmod(0o600)
+                status=destination/'instance'/('update_status.json' if args.role=='panel' else 'node_update_status.json')
+                result=subprocess.run(['/usr/bin/python3','-I','-B',str(source/'scripts/automatic_upgrade.py'),'--root',str(destination),'--scope',args.role,'--status',str(status),'--metadata',str(path)],check=False)
+                if result.returncode: raise RuntimeError('Upgrade did not complete. Inspect the private update status and migration journal before retrying.')
+                print('Coordinated upgrade completed; existing data retained. Verify live functionality.',flush=True)
+                return
             if destination.exists() or destination.is_symlink(): raise FileExistsError('Destination appeared during installation.')
             source.rename(destination)
             parent_fd=os.open(destination.parent,os.O_RDONLY|os.O_DIRECTORY)
@@ -347,6 +413,7 @@ def main():
             finally: os.close(parent_fd)
     print('Verified source installed at '+str(destination),flush=True)
     if not args.source_only:
+        subprocess.run(['/usr/bin/python3','-I','-B',str(destination/'scripts/install_native.py'),'os',args.role],check=True)
         script=destination/('wg.py' if args.role=='panel' else 'agent/node.py')
         print('If setup is interrupted, resume with: sudo python3 '+str(script),flush=True)
         os.chdir(destination)

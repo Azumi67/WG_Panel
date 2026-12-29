@@ -43,6 +43,11 @@ except Exception:
     def tg_escape(s):
         return py_html.escape('' if s is None else str(s), quote=False)
 
+from panel_core.bot_isolation import isolated_config, bound_session
+from panel_core.telegram_security import actor as telegram_actor, panel_session, valid_id
+ISOLATED_BOT = os.getenv("WG_ADMIN_BOT_ISOLATED") == "1"
+if ISOLATED_BOT:
+    isolated_config()
 try:
     from dotenv import load_dotenv
     for candidate in (
@@ -50,7 +55,7 @@ try:
         Path(__file__).with_name(".env"),
         Path(__file__).parent / "instance" / ".env",
     ):
-        if candidate.exists():
+        if not ISOLATED_BOT and candidate.exists():
             load_dotenv(candidate, override=False)
 except Exception:
     pass
@@ -187,6 +192,10 @@ BOT_VERSION = (
 ).strip() or "wg-bot-1.1.0"
 INSTANCE_DIR = Path(os.getenv("PANEL_INSTANCE_PATH", HERE / "instance")).resolve()
 INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+PRIVATE_BOT_STATE = os.getenv("WG_ADMIN_BOT_PRIVATE_STATE") == "1"
+if PRIVATE_BOT_STATE:
+    from panel_core.admin_bot_state import state_directory
+    state_directory(INSTANCE_DIR)
 TELEGRAM_SETTINGS_FILE = INSTANCE_DIR / "telegram_settings.json"
 PANEL_SETTINGS_FILE = INSTANCE_DIR / "panel_settings.json"
 RUNTIME_FILE        = INSTANCE_DIR / "runtime.json"
@@ -264,7 +273,7 @@ def _api_url(url):
         return API_PANEL + url[len(PANEL):]
     return url
 
-API_KEY = (os.getenv("PANEL_API_KEY") or os.getenv("API_KEY") or "").strip()
+API_KEY = (os.getenv("WG_ADMIN_BOT_API_KEY") or os.getenv("PANEL_API_KEY") or os.getenv("API_KEY") or "").strip()
 
 BOT_TOKEN = (
     os.getenv("TG_BOT_TOKEN")
@@ -273,14 +282,8 @@ BOT_TOKEN = (
 ).strip()
 
 def load_bot_token() -> str:
-    if BOT_TOKEN:
-        return BOT_TOKEN
-    try:
-        with open(TELEGRAM_SETTINGS_FILE, "r", encoding="utf-8") as f:
-            j = json.load(f)
-        return (j.get("bot_token") or "").strip()
-    except Exception:
-        return ""
+    from panel_core.telegram_token_storage import runtime_config
+    return runtime_config(TELEGRAM_SETTINGS_FILE)[2] if not ISOLATED_BOT else BOT_TOKEN
 
 class _ThreadAPI:
     def __init__(self):
@@ -289,22 +292,34 @@ class _ThreadAPI:
     def __getattr__(self, name):
         client = getattr(self.local, 'client', None)
         if client is None:
-            client = requests.Session()
-            client.trust_env = False
-            if API_KEY:
-                client.headers.update({'Authorization': f'Bearer {API_KEY}', 'X-API-KEY': API_KEY})
+            client = panel_session(API_PANEL, API_KEY)
             self.local.client = client
         return getattr(client, name)
 
 api = _ThreadAPI()
 
 
-USE_PANEL_SESSION = os.getenv("USE_PANEL_SESSION", "0") == "1"
+USE_PANEL_SESSION = not API_KEY and os.getenv("USE_PANEL_SESSION", "0") == "1"
 PANEL_ADMIN_USER = os.getenv("PANEL_ADMIN_USER", "").strip()
 PANEL_ADMIN_PASS = os.getenv("PANEL_ADMIN_PASS", "").strip()
 
+
 sess = requests.Session()
 sess.trust_env = False
+_original_session_request = sess.request
+def _session_request(method, url, **kwargs):
+    from panel_core.bot_isolation import isolated_origin
+    from urllib.parse import urlsplit
+    if not USE_PANEL_SESSION:
+        raise RuntimeError('Browser-session automation is not enabled.')
+    parsed = urlsplit(url)
+    if isolated_origin(parsed.scheme+'://'+parsed.netloc) != isolated_origin(PANEL):
+        raise RuntimeError('Unexpected browser-session destination.')
+    if kwargs.get('verify') is False or kwargs.get('proxies'):
+        raise RuntimeError('Unsafe browser-session transport.')
+    kwargs['allow_redirects'] = False
+    return _original_session_request(method,url,**kwargs)
+sess.request = _session_request
 
 def _login_session() -> None:
     if not (PANEL_ADMIN_USER and PANEL_ADMIN_PASS):
@@ -318,8 +333,7 @@ def _login_session() -> None:
     headers = {"Referer": f"{PANEL}/login"}
     p = sess.post(f"{PANEL}/login", data=data, headers=headers, timeout=10, allow_redirects=False)
     if p.status_code in (302, 303):
-        loc = p.headers.get("Location") or "/"
-        sess.get(f"{PANEL}{loc}", timeout=10, allow_redirects=True)
+        
         return
     raise RuntimeError(f"Panel login failed: {p.status_code}")
 
@@ -347,7 +361,16 @@ _admin_refresh_lock = threading.Lock()
 
 def _fetch_admins():
     try:
-        r = api.get(f"{API_PANEL}/api/telegram/admins", timeout=(3,5), allow_redirects=False)
+        if API_KEY:
+            r = api.get(f"{API_PANEL}/api/telegram/admins", timeout=(3,5), allow_redirects=False)
+        elif USE_PANEL_SESSION:
+            r = sess.get(f"{PANEL}/api/telegram/admins", timeout=(3,5))
+            if r.status_code in (302,303,401,403):
+                r.close()
+                _login_session()
+                r = sess.get(f"{PANEL}/api/telegram/admins", timeout=(3,5))
+        else:
+            return None
         r.raise_for_status()
         rows=r.json().get('admins')
         return rows if isinstance(rows,list) and all(isinstance(row,dict) for row in rows) else None
@@ -363,12 +386,12 @@ def _refresh_admin(force: bool = False) -> None:
             return
         full = _fetch_admins()
         
-        ids = {str(a.get('id')) for a in (full or []) if a.get('id')}
+        ids = {str(a.get('id')) for a in (full or []) if valid_id(a.get('id'))}
         _admin_cache.update(ids=ids, full=full or [], ts=time.monotonic(), failed=full is None)
 
 
-def current_admin_ids() -> set[str]:
-    _refresh_admin()
+def current_admin_ids(force=False) -> set[str]:
+    _refresh_admin(force=force)
     return set(_admin_cache["ids"])
 
 def current_admins_full() -> list[dict]:
@@ -433,8 +456,8 @@ def log_tg(uid: str, uname: str, action: str, details: str = ""):
         pass
 
 def _redact_log_secrets(value):
-    value = re.sub(r"(?i)(https?://api\.telegram\.org/(?:file/)?bot)[^/\s]+", r"\1[REDACTED]", str(value))
-    return re.sub(r"\b[0-9]{6,}:[A-Za-z0-9_-]{20,}\b", "[REDACTED]", value)
+    from panel_core.log_redaction import redact
+    return redact(value)
 
 
 class SafeBotFormatter(logging.Formatter):
@@ -461,9 +484,7 @@ class PanelLogHandler(logging.Handler):
             pass
 
     def _forward(self):
-        with requests.Session() as transport:
-            transport.trust_env = False
-            transport.headers.update({"Authorization": f"Bearer {API_KEY}", "X-API-KEY": API_KEY})
+        with panel_session(API_PANEL, API_KEY, attach_actor=False) as transport:
             while not self.stopping.is_set():
                 try:
                     message = self.pending.get(timeout=0.5)
@@ -513,26 +534,11 @@ async def _create_single_peer(panel_base, iface_id, payload, session="api"):
     return None
 
 def _post_soft(url: str, session="auto", **kw):
-    timeout = kw.pop("timeout", 12)
-
-    if session == "api":
-        return api.post(_api_url(url), timeout=timeout, **kw)
-    if session == "sess":
-        return sess.post(url, timeout=timeout, **kw)
-
+    timeout = kw.pop('timeout', 12)
     if API_KEY:
-        try:
-            r = api.post(_api_url(url), timeout=timeout, **kw)
-            r.raise_for_status()
-            return r
-        except HTTPError as e:
-            sc = getattr(getattr(e, "response", None), "status_code", None)
-            if sc not in (401, 403):
-                return e.response
-        except RequestException:
-            raise
-
-    return sess.post(url, timeout=timeout, **kw)
+        return api.post(_api_url(url), timeout=timeout, **kw)
+    headers = {**csrf_headers(), **kw.pop('headers', {})}
+    return sess.post(url, timeout=timeout, headers=headers, **kw)
 
 
 def _put_soft(url, **kw):
@@ -677,6 +683,15 @@ def _cap_render(cfg_text: str, short: str | None) -> str:
     body = f"<pre><code>{tg_escape(cfg_text)}</code></pre>\n{shortline}"
     return body if len(body) <= MAX_CAPTION else ""
 
+async def _verify_delivery(update):
+    from panel_core.authorization_checks import private_actor
+    chat, user = update.effective_chat, update.effective_user
+    if getattr(user,'is_bot',False) or not private_actor(getattr(chat,'type',None),getattr(chat,'id',None),getattr(user,'id',None)):
+        raise RuntimeError('Private administrator delivery required.')
+    if str(user.id) not in await asyncio.to_thread(current_admin_ids, True):
+        raise RuntimeError('Telegram administrator access changed. Request the file again.')
+
+
 async def send_peers(update: Update, pid: int):
     p = (await asyncio.to_thread(peer_by_id, pid)) if 'peer_by_id' in globals() else (await asyncio.to_thread(get_peer, pid))
     if not p:
@@ -699,7 +714,7 @@ async def send_peers(update: Update, pid: int):
             update,
             (
                 "⊘ <b>The peer exists, but its configuration could not be exported.</b>\n\n"
-                f"<code>{html(str(exc))}</code>"
+                f"<code>{html(_redact_log_secrets(exc))}</code>"
             ),
             KB.back(f"peer:open:{pid}"),
         )
@@ -724,6 +739,7 @@ async def send_peers(update: Update, pid: int):
         )
 
     message = update.effective_message
+    await _verify_delivery(update)
     await message.reply_document(
         document=InputFile(io.BytesIO(cfg.encode("utf-8")), filename=f"{safe_name}.conf"),
         caption=full_caption,
@@ -751,6 +767,7 @@ async def send_peers(update: Update, pid: int):
                 f"⌁ <b>Short link</b>\n{short_text}"
             )
         try:
+            await _verify_delivery(update)
             await message.reply_photo(
                 photo=InputFile(io.BytesIO(png), filename=f"{safe_name}.png"),
                 caption=qr_caption,
@@ -762,6 +779,7 @@ async def send_peers(update: Update, pid: int):
                 "Telegram photo processing failed for peer %s; sending QR as document: %s",
                 pid, exc,
             )
+            await _verify_delivery(update)
             await message.reply_document(
                 document=InputFile(io.BytesIO(png), filename=f"{safe_name}-QR.png"),
                 caption=qr_caption,
@@ -799,6 +817,142 @@ def _nonempty_bytes(b: bytes) -> bool:
 def _looks_like_html_doc(text: str) -> bool:
     sample = str(text or '').lstrip().lower()
     return sample.startswith('<!doctype html') or sample.startswith('<html')
+
+async def _ack_admin_callback(query):
+    """Neutral acknowledgement only; authorization still gates every action."""
+    try:
+        await query.answer(connect_timeout=2, read_timeout=3, write_timeout=3, pool_timeout=2)
+    except BadRequest as exc:
+        logging.warning('Callback rejected (%s).',type(exc).__name__)
+        return False
+    except (NetworkError, RetryAfter) as exc:
+        logging.warning('Callback acknowledgement unavailable (%s).',type(exc).__name__)
+    return True
+
+
+async def team_command(update, context, uid):
+    """Separate, closed command surface. Never dispatch into privileged admin handlers."""
+    if not API_KEY:
+        return False
+    marker=telegram_actor.set(uid)
+    try:
+        try:
+            access=await asyncio.to_thread(_get, f"{PANEL}/api/telegram/team/access", timeout=8)
+            access=access.json()
+        except Exception:
+            return False
+        grants=set(access.get('grants') or [])
+        if not grants:
+            return False
+        keyboard=lambda label, action: InlineKeyboardButton(label, callback_data=action)
+        def menu():
+            options=[(g,label) for g,label in (('dashboard','Dashboard'),('nodes','Nodes'),('peers','Peers'),('subscriptions','Subscriptions')) if g in grants]
+            return [[keyboard(label,'team:list:'+g+':1')] for g,label in options]
+        back=[keyboard('‹ Team menu','team:home')]
+        async def show(text,rows):
+            # The first auth check was successful; every data/action request is separately
+            # validated by the panel with current team grants and resource ownership.
+            await send_text(update,text,kb=InlineKeyboardMarkup(rows))
+        async def request_data(method,path):
+            fn={'GET':_get,'POST':_post,'DELETE':_delete}[method]
+            result=await asyncio.to_thread(fn,f"{PANEL}{path}",timeout=25,**({'json':{}} if method!='GET' else {}))
+            data=result.json()
+            if isinstance(data,dict) and (data.get('ok') is False or data.get('success') is False or data.get('error')):
+                raise RuntimeError('Action not confirmed.')
+            return data
+        cb=update.callback_query
+        raw=str(cb.data or '') if cb else str(getattr(update.effective_message,'text','') or '')
+        cmd=raw.strip().split()[0].split('@')[0].lower() if raw.strip() else ''
+        alias={'/status':'dashboard','/dashboard':'dashboard','/nodes':'nodes','/peers':'peers','/peer':'peers','/subscriptions':'subscriptions','/subscription':'subscriptions','/subs':'subscriptions'}
+        if not cb and cmd in alias:raw='team:list:'+alias[cmd]+':1'
+        elif not cb and cmd=='/id':
+            await show('Your Telegram ID: <code>'+html(uid)+'</code>',menu())
+            return True
+        elif not cb:raw='team:home'
+        try:
+            if raw=='team:home':
+                await show('◇ <b>Team workspace</b>\n'+html(str(access.get('username','')))+'\nChoose a permitted section. Only administrator-owned customers are available here.',menu())
+                try:
+                    from telegram import BotCommand, BotCommandScopeChat
+                    items=[BotCommand('start','Team menu'),BotCommand('id','Your Telegram ID')]
+                    for grant,command,label in [('dashboard','status','Dashboard'),('nodes','nodes','Nodes'),('peers','peers','Peers'),('subscriptions','subscriptions','Subscriptions')]:
+                        if grant in grants:items.append(BotCommand(command,label))
+                    await context.bot.set_my_commands(items,scope=BotCommandScopeChat(int(uid)),connect_timeout=3,read_timeout=5)
+                except Exception:
+                    pass
+                return True
+            parts=raw.split(':')
+            if len(parts)==4 and parts[:2]==['team','list'] and parts[2] in grants:
+                section=parts[2];page=max(1,min(100000,int(parts[3])))
+                if section=='dashboard':
+                    d=await request_data('GET','/api/stats/mini')
+                    await show('◇ <b>Dashboard</b>\nCPU: '+html(str(d.get('cpu','—')))+'%\nMemory: '+html(str(d.get('mem','—')))+'%\nDisk: '+html(str(d.get('disk','—')))+'%',[back])
+                elif section=='nodes':
+                    d=await request_data('GET','/api/nodes')
+                    rows=d.get('nodes',[]) if isinstance(d,dict) else d
+                    lines=[html(str(x.get('name') or x.get('id') or 'Node')) for x in rows[:25] if isinstance(x,dict)]
+                    await show('◇ <b>Nodes</b>\n'+('\n'.join(lines) or 'No nodes.'),[back])
+                elif section in ('peers','subscriptions'):
+                    d=await request_data('GET',f'/api/{section}?page={page}&page_size=8')
+                    entries=d.get(section,[])
+                    rows=[]
+                    for x in entries:
+                        if not isinstance(x,dict) or not str(x.get('id','')).isdigit():continue
+                        rid=int(x['id'])
+                        rows.append([keyboard(str(x.get('name') or f'#{rid}')[:35],f'team:item:{section}:{rid}')])
+                    nav=[]
+                    if page>1:nav.append(keyboard('‹ Previous',f'team:list:{section}:{page-1}'))
+                    if d.get('pagination',{}).get('has_next'):nav.append(keyboard('Next ›',f'team:list:{section}:{page+1}'))
+                    if nav:rows.append(nav)
+                    await show('◇ <b>'+section.title()+'</b> · page '+str(page)+('' if entries else '\nNo customers on this page.'),rows+[back])
+                return True
+            if len(parts)==4 and parts[:2]==['team','item'] and parts[2] in ('peers','subscriptions') and parts[2] in grants:
+                family,rid=parts[2],int(parts[3])
+                if not 0<rid<=2147483647:raise ValueError()
+                prefix='peer' if family=='peers' else 'sub'
+                rows=[]
+                if prefix+'_manage' in grants:
+                    for label,action in [('Enable','enable'),('Disable','disable'),('Reset data','reset_data'),('Reset timer','reset_timer')]:
+                        rows.append([keyboard(label,f'team:ask:{family}:{rid}:{action}')])
+                if prefix+'_export' in grants:rows.append([keyboard('Public link',f'team:ask:{family}:{rid}:shortlink')])
+                if prefix+'_delete' in grants:rows.append([keyboard('Delete',f'team:ask:{family}:{rid}:delete')])
+                rows.append([keyboard('‹ List',f'team:list:{family}:1')])
+                await show(f'◇ <b>{family.title()} · #{rid}</b>\nChoose an authorized operation.',rows)
+                return True
+            if len(parts)==5 and parts[:2]==['team','ask'] and parts[2] in ('peers','subscriptions'):
+                import secrets
+                family,rid,action=parts[2],int(parts[3]),parts[4]
+                prefix='peer' if family=='peers' else 'sub'
+                permission=prefix+('_export' if action=='shortlink' else '_delete' if action=='delete' else '_manage')
+                if permission not in grants or family not in grants or action not in ('enable','disable','reset_data','reset_timer','shortlink','delete') or not 0<rid<=2147483647:raise ValueError()
+                nonce=secrets.token_urlsafe(12)
+                context.user_data['team_confirmation']=(nonce,time.monotonic()+90,uid,family,rid,action)
+                await show(f'Confirm <b>{html(action.replace("_"," "))}</b> for {family} #{rid}?',[[keyboard('Confirm','team:confirm:'+nonce),keyboard('Cancel',f'team:item:{family}:{rid}')]])
+                return True
+            if len(parts)==3 and parts[:2]==['team','confirm']:
+                pending=context.user_data.pop('team_confirmation',None)
+                if not pending or pending[0]!=parts[2] or pending[1]<time.monotonic() or pending[2]!=uid:raise ValueError()
+                _,_,_,family,rid,action=pending
+                prefix='peer' if family=='peers' else 'sub'
+                permission=prefix+('_export' if action=='shortlink' else '_delete' if action=='delete' else '_manage')
+                if permission not in grants or family not in grants:raise ValueError()
+                path=('/api/peer/' if family=='peers' else '/api/subscriptions/')+str(rid)
+                method='GET' if action=='shortlink' else 'DELETE' if action=='delete' else 'POST'
+                d=await request_data(method,path+(('?delete_peers=false' if family=='subscriptions' else '') if action=='delete' else '/'+action))
+                if action=='shortlink':
+                    link=d.get('url') or d.get('shortlink') or d.get('short_url')
+                    if not link:raise RuntimeError('Link not confirmed.')
+                    await show('Private customer link:\n<code>'+html(str(link))+'</code>',[back])
+                else:
+                    await show('Operation reported by panel. Refresh the list to inspect the current state.',[[keyboard('Refresh',f'team:list:{family}:1')],back])
+                return True
+            await show('This command is not available for your team account.',menu())
+        except Exception:
+            await show('The panel did not confirm this request. Your access or the customer state may have changed. Refresh before retrying.',[back])
+        return True
+    finally:
+        telegram_actor.reset(marker)
+
 
 def admin_only(func):
     @wraps(func)
@@ -849,7 +1003,17 @@ def admin_only(func):
             or ""
         )
 
-        ids = await asyncio.to_thread(current_admin_ids)
+        from panel_core.authorization_checks import private_actor
+        if getattr(user, "is_bot", False) or not private_actor(getattr(chat, "type", None), getattr(chat, "id", None), getattr(user, "id", None)):
+            return
+        began = time.monotonic()
+        callback = getattr(update, 'callback_query', None) if func.__name__ == 'on_cb' else None
+        if callback is not None:
+            ids, callback_valid = await asyncio.gather(
+                asyncio.to_thread(current_admin_ids, True), _ack_admin_callback(callback))
+        else:
+            ids = await asyncio.to_thread(current_admin_ids, True)
+            callback_valid = True
 
         if _admin_cache['failed']:
             if update.effective_message:
@@ -859,10 +1023,23 @@ def admin_only(func):
                     pass
             return
 
+        if not ISOLATED_BOT:
+            from panel_core.telegram_token_storage import runtime_config
+            try:
+                running, revision, token = await asyncio.to_thread(runtime_config, TELEGRAM_SETTINGS_FILE)
+                if not running or not token or revision != os.getenv("WG_BOT_RUNTIME_REVISION",""):
+                    return
+            except Exception:
+                return
         if (
             not uid
             or uid not in ids
         ):
+            if func.__name__ == 'cmd_id' and update.effective_message:
+                await update.effective_message.reply_text('Your Telegram ID: '+uid)
+                return
+            if callback_valid and await team_command(update,context,uid):
+                return
             try:
                 effective_chat = getattr(
                     update,
@@ -900,10 +1077,21 @@ def admin_only(func):
 
             return
 
-        return await func(
-            update,
-            context,
-        )
+        if not callback_valid:
+            await send_text(update, _bot_reliability_text('expired'))
+            return
+        if callback is not None and str(getattr(callback,'data','') or '').startswith('team:'):
+            await send_text(update,'Team access has changed. Send /start to open your current workspace.')
+            return
+        marker = telegram_actor.set(uid)
+        try:
+            return await func(update, context)
+        finally:
+            telegram_actor.reset(marker)
+            duration = int((time.monotonic()-began)*1000)
+            if duration >= 1000:
+                logging.info('Slow Telegram command handler=%s update=%s duration_ms=%s',
+                             func.__name__, getattr(update,'update_id',None), duration)
 
     return wrapper
 
@@ -930,6 +1118,14 @@ async def cmd_admins(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_reload_admins(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await asyncio.to_thread(_refresh_admin, True)
     await update.message.reply_text("Admin list reloaded from panel.")
+
+@admin_only
+async def cmd_finance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await send_text(update, 'Financial reports are available in the authenticated web panel.', kb=InlineKeyboardMarkup([[InlineKeyboardButton('Open finance', url=PANEL+'/resellers/finance')]]))
+
+@admin_only
+async def cmd_staff(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await send_text(update, 'Staff administration requires an authenticated web session and recent sign-in.', kb=InlineKeyboardMarkup([[InlineKeyboardButton('Open staff accounts', url=PANEL+'/resellers/staff')]]))
 
 @admin_only
 async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1062,14 +1258,23 @@ def render_home(update) -> str:
 def file_zip(b: bytes) -> bool:
     return isinstance(b, (bytes, bytearray)) and b[:4] == b'PK\x03\x04'
 
+MAX_TELEGRAM_BACKUP = 50 * 1024 * 1024
+
 def _safe_zip(r, label="backup"):
-    ct = (r.headers.get("content-type") or "").lower()
-    body = r.content
-    if not file_zip(body):
-        text = r.text[:400] if hasattr(r, "text") else ""
-        raise RuntimeError(f"{label} did not return a valid ZIP (content-type={ct}). "
-                           f"Server said: {text or 'no text'}")
+    from panel_core.backup_encryption import encrypted_bytes
+    from panel_core.telegram_security import bounded_body
+    if r.headers.get("X-Backup-Encryption") != "aes-256-gcm":
+        raise RuntimeError(f"{label} did not return an encrypted ZIP response.")
+    body = bounded_body(r, MAX_TELEGRAM_BACKUP)
+    if not encrypted_bytes(body):
+        raise RuntimeError(f"{label} did not return a valid encrypted envelope.")
     return body
+
+
+def _fetch_encrypted_backup(path, label):
+    with _get(f"{PANEL}{path}", session="api", timeout=(5,120), stream=True,
+              headers={"X-Backup-Require-Encryption":"1"}) as response:
+        return _safe_zip(response,label), _headers_filename(response)
 
 
 def human_ttl(ttl: Optional[int]) -> str:
@@ -1083,7 +1288,7 @@ def human_ttl(ttl: Optional[int]) -> str:
 
 def _bot_reliability_text(kind):
     try:
-        fa=_read_json(TELEGRAM_SETTINGS_FILE,{}).get('language')=='fa'
+        fa=_configured_bot_language()=='fa'
     except Exception:
         fa=False
     messages={
@@ -1147,6 +1352,10 @@ def _payload_api(d: Dict[str, Any]) -> Dict[str, Any]:
         if v in ("", None):
             continue
         key = FIELD_MAP.get(k, k)
+        if key == 'speed_limits':
+            from panel_core.qos_values import parse_pair
+            out.update(parse_pair(v))
+            continue
         if key in ("data_limit_value", "persistent_keepalive", "time_limit_days", "time_limit_hours", "mtu"):
             try:
                 out[key] = int(v)
@@ -1228,8 +1437,7 @@ def _raise_if_login_html(response, requested_url: str) -> None:
     ) or "/login" in final_url
 
     ctype = str(getattr(response, "headers", {}).get("content-type", "") or "").lower()
-    body = str(getattr(response, "text", "") or "")
-    if redirected_to_login or ("text/html" in ctype and _looks_like_html_doc(body)):
+    if redirected_to_login or ("text/html" in ctype and _looks_like_html_doc(response.text[:4096])):
         raise RuntimeError(
             "Panel returned the login HTML instead of API data for "
             f"{requested_url}. Check the route decorator/order in app.py and ensure "
@@ -1238,102 +1446,40 @@ def _raise_if_login_html(response, requested_url: str) -> None:
 
 
 def _get(url: str, session="auto", **kw):
-    timeout = kw.pop("timeout", 12)
-
-    if session == "api":
-        r = api.get(_api_url(url), timeout=timeout, **kw)
-        r.raise_for_status()
-        _raise_if_login_html(r, url)
-        return r
-
-    if session == "sess":
-        r = sess.get(url, timeout=timeout, **kw)
-        r.raise_for_status()
-        return r
-
+    timeout = kw.pop('timeout', 12)
     if API_KEY:
-        try:
-            r = api.get(_api_url(url), timeout=timeout, **kw)
-            r.raise_for_status()
-            _raise_if_login_html(r, url)
-            return r
-        except HTTPError as e:
-            sc = getattr(getattr(e, "response", None), "status_code", None)
-            if sc not in (401, 403):
-                raise
-        except RequestException:
-            raise
+        response = api.get(_api_url(url), timeout=timeout, **kw)
+    else:
+        headers = {**csrf_headers(), **kw.pop('headers', {})}
+        response = sess.get(url, timeout=timeout, headers=headers, **kw)
+    response.raise_for_status()
+    _raise_if_login_html(response, url)
+    return response
 
-    r = sess.get(url, timeout=timeout, **kw)
-    r.raise_for_status()
-    _raise_if_login_html(r, url)
-    return r
 
 def _post(url: str, session="auto", **kw):
-    timeout = kw.pop("timeout", 20)
-
-    if session == "api":
-        r = api.post(_api_url(url), timeout=timeout, **kw)
-        r.raise_for_status()
-        return r
-
-    if session == "sess":
-        h = kw.pop("headers", {})
-        h = {**csrf_headers(), **h}
-        r = sess.post(url, timeout=timeout, headers=h, **kw)
-        r.raise_for_status()
-        return r
-
+    timeout = kw.pop('timeout', 20)
     if API_KEY:
-        try:
-            r = api.post(_api_url(url), timeout=timeout, **kw)
-            r.raise_for_status()
-            return r
-        except HTTPError as e:
-            sc = getattr(getattr(e, "response", None), "status_code", None)
-            if sc not in (401, 403):
-                raise
-        except RequestException:
-            raise
+        response = api.post(_api_url(url), timeout=timeout, **kw)
+    else:
+        headers = {**csrf_headers(), **kw.pop('headers', {})}
+        response = sess.post(url, timeout=timeout, headers=headers, **kw)
+    response.raise_for_status()
+    _raise_if_login_html(response, url)
+    return response
 
-    h = kw.pop("headers", {})
-    h = {**csrf_headers(), **h}
-    r = sess.post(url, timeout=timeout, headers=h, **kw)
-    r.raise_for_status()
-    return r
 
 def _put(url: str, session="auto", **kw):
-    timeout = kw.pop("timeout", 20)
-
-    if session == "api":
-        r = api.put(_api_url(url), timeout=timeout, **kw)
-        r.raise_for_status()
-        return r
-
-    if session == "sess":
-        h = kw.pop("headers", {})
-        h = {**csrf_headers(), **h}
-        r = sess.put(url, timeout=timeout, headers=h, **kw)
-        r.raise_for_status()
-        return r
-
+    timeout = kw.pop('timeout', 20)
     if API_KEY:
-        try:
-            r = api.put(_api_url(url), timeout=timeout, **kw)
-            r.raise_for_status()
-            return r
-        except HTTPError as e:
-            sc = getattr(getattr(e, "response", None), "status_code", None)
-            if sc not in (401, 403):
-                raise
-        except RequestException:
-            raise
+        response = api.put(_api_url(url), timeout=timeout, **kw)
+    else:
+        headers = {**csrf_headers(), **kw.pop('headers', {})}
+        response = sess.put(url, timeout=timeout, headers=headers, **kw)
+    response.raise_for_status()
+    _raise_if_login_html(response, url)
+    return response
 
-    h = kw.pop("headers", {})
-    h = {**csrf_headers(), **h}
-    r = sess.put(url, timeout=timeout, headers=h, **kw)
-    r.raise_for_status()
-    return r
 
 def _backup_schedule() -> dict:
     try:
@@ -1372,37 +1518,15 @@ def kb_backup_schedule(s: dict) -> InlineKeyboardMarkup:
 
 
 def _delete(url: str, session="auto", **kw):
-    timeout = kw.pop("timeout", 12)
-
-    if session == "api":
-        r = api.delete(_api_url(url), timeout=timeout, **kw)
-        r.raise_for_status()
-        return r
-
-    if session == "sess":
-        h = kw.pop("headers", {})
-        h = {**csrf_headers(), **h}
-        r = sess.delete(url, timeout=timeout, headers=h, **kw)
-        r.raise_for_status()
-        return r
-
+    timeout = kw.pop('timeout', 12)
     if API_KEY:
-        try:
-            r = api.delete(_api_url(url), timeout=timeout, **kw)
-            r.raise_for_status()
-            return r
-        except HTTPError as e:
-            sc = getattr(getattr(e, "response", None), "status_code", None)
-            if sc not in (401, 403):
-                raise
-        except RequestException:
-            raise
-
-    h = kw.pop("headers", {})
-    h = {**csrf_headers(), **h}
-    r = sess.delete(url, timeout=timeout, headers=h, **kw)
-    r.raise_for_status()
-    return r
+        response = api.delete(_api_url(url), timeout=timeout, **kw)
+    else:
+        headers = {**csrf_headers(), **kw.pop('headers', {})}
+        response = sess.delete(url, timeout=timeout, headers=headers, **kw)
+    response.raise_for_status()
+    _raise_if_login_html(response, url)
+    return response
 
 
 def list_nodes() -> list[dict]:
@@ -1460,10 +1584,6 @@ def peer_reset_usage(pid: int):
     if r.status_code in (404, 405):
         r = _post_soft(f"{PANEL}/api/peer/{pid}/reset_data")
 
-    if r.status_code in (401, 403):
-        r = _post_soft(f"{PANEL}/api/peer/{pid}/reset_usage", session="sess")
-        if r.status_code in (404, 405):
-            r = _post_soft(f"{PANEL}/api/peer/{pid}/reset_data", session="sess")
 
     r.raise_for_status()
     return _json_txt(r)
@@ -1472,8 +1592,6 @@ def peer_reset_usage(pid: int):
 def peer_reset_timer(pid: int):
 
     r = _post_soft(f"{PANEL}/api/peer/{pid}/reset_timer")
-    if r.status_code in (401, 403):
-        r = _post_soft(f"{PANEL}/api/peer/{pid}/reset_timer", session="sess")
     r.raise_for_status()
     return _json_txt(r)
 
@@ -1484,7 +1602,31 @@ def peer_stats():
 
 def _awg_wizard_fields(st, base):
     from panel_core.awg_telegram import wizard_fields
-    return wizard_fields(st, base, peer_ifaces, list_node_ifaces)
+    from panel_core.qos_values import PAIR_PROMPT
+    local_rows = []
+    def catalog():
+        local_rows.extend(peer_ifaces())
+        return local_rows
+    fields = wizard_fields(st, [f for f in base if f[0]!='speed_limits'], catalog, list_node_ifaces)
+    if st.get('scope','local') == 'local' and any(
+            str(i.get('id'))==str(st.get('iface_id')) and i.get('qos_available') is True for i in local_rows):
+        fields.append(('speed_limits', PAIR_PROMPT, ''))
+    return fields
+
+
+def _peer_speed_available(peer):
+    if not peer or peer.get('node_id') or ':' in str(peer.get('iface') or ''):
+        return False
+    return any(i.get('name') == peer.get('iface') and i.get('qos_available') is True for i in peer_ifaces())
+
+
+def _subscription_speed_available(row):
+    locations = row.get('locations') or []
+    if not locations or any(i.get('scope')!='local' or i.get('node_id') for i in locations):
+        return False
+    names = {i.get('name') for i in peer_ifaces() if i.get('qos_available') is True}
+    return all(i.get('iface') in names for i in locations)
+
 
 
 def _awg_peer_catalog_item(peer):
@@ -1906,7 +2048,7 @@ def _api_data(method: str, path: str, *, payload: dict | None = None, timeout: i
         data = _json_txt(response)
         return data if isinstance(data, dict) else {"ok": bool(response.ok), "result": data}
     except Exception as exc:
-        return {"ok": False, "error": type(exc).__name__, "detail": str(exc)}
+        return {"ok": False, "error": type(exc).__name__, "detail": _redact_log_secrets(exc)}
 
 GITHUB_REPO = "Azumi67/WG_Panel"
 GITHUB_MAIN_ARCHIVE = (
@@ -2841,6 +2983,7 @@ def render_subscriptions(page: int = 1):
         rows.append(nav)
 
     rows.extend([
+        [InlineKeyboardButton("＋ Create subscription", callback_data="subs:new:start")],
         [InlineKeyboardButton("↻ Refresh", callback_data=f"subs:list:{page}")],
         [InlineKeyboardButton("← Home", callback_data="home:main")],
     ])
@@ -2914,6 +3057,14 @@ def render_subscription(subscription_id: int):
         InlineKeyboardButton("↺ Reset data", callback_data=f"subs:reset_data:confirm:{sid}"),
         InlineKeyboardButton("◷ Reset timer", callback_data=f"subs:reset_timer:confirm:{sid}"),
     ])
+
+    try:
+        if _subscription_speed_available(row):
+            from panel_core.qos_values import pair_label
+            lines.append("Configured speed · "+html(pair_label(row.get('qos_down'),row.get('qos_up'))))
+            rows.append([InlineKeyboardButton("Edit speed limits",callback_data=f"subs:speed:{sid}")])
+    except Exception:
+        pass
 
     links = subscription_links(sid)
     public_url = str(links.get("url") or "").strip()
@@ -3947,6 +4098,7 @@ class KB:
             [item("◇ Users", "◇ کاربران", "peers:menu"), item("⌘ Subscriptions", "⌘ اشتراک‌ها", "client:list:1")],
             [item("✦ Profiles", "✦ الگوها", "profiles:menu"), item("▣ Backups", "▣ پشتیبان‌گیری", "backup:menu")],
             [item("⌘ Traffic control", "⌘ کنترل ترافیک", "traffic:menu"), item("◆ Security", "◆ امنیت", "security:menu")],
+            [item("◇ AdGuard", "◇ محافظت DNS", "adguard:status")],
             [item("↥ Update Center", "↥ مرکز به‌روزرسانی", "home:system"), item("⚙ Settings", "⚙ تنظیمات", "home:settings")],
             [item("♙ Administrators", "♙ مدیران", "home:admins"), item("↻ Refresh", "↻ تازه‌سازی", "home:refresh")],
         ])
@@ -4077,6 +4229,7 @@ async def _send_zipfile(
         "⌁ <i>Encrypted backup. Keep the password separately and do not send it through Telegram.</i>",
     ])
 
+    await _verify_delivery(update)
     await update.effective_chat.send_document(
         document=InputFile(
             bio,
@@ -4093,6 +4246,9 @@ AUTO_BACKUP_DIR   = (INSTANCE_DIR / "backups")
 
 def _load_backup_state() -> dict:
     try:
+        if PRIVATE_BOT_STATE:
+            from panel_core.admin_bot_state import read_state
+            return read_state(INSTANCE_DIR)
         with open(BACKUP_STATE_FILE, "r") as f:
             return json.load(f) or {}
     except Exception:
@@ -4100,7 +4256,11 @@ def _load_backup_state() -> dict:
 
 def _save_backup_state(st: dict) -> None:
     try:
-        save_private_json(BACKUP_STATE_FILE, st)
+        if PRIVATE_BOT_STATE:
+            from panel_core.admin_bot_state import write_state
+            write_state(INSTANCE_DIR, st)
+        else:
+            save_private_json(BACKUP_STATE_FILE, st)
     except Exception as exc:
         logging.getLogger(__name__).warning('Could not persist backup state (%s)', type(exc).__name__)
 
@@ -4144,7 +4304,9 @@ def _store_backuppanel(url: str, dest_path: Path, session: str = "api", timeout:
 
     r = None
     try:
-        r = _get(url, session=session, timeout=timeout, stream=True, allow_redirects=True)
+        r = _get(url, session=session, timeout=timeout, stream=True, headers={"X-Backup-Require-Encryption":"1"})
+        if r.headers.get("X-Backup-Encryption") != "aes-256-gcm":
+            raise RuntimeError("Encrypted backup was not confirmed.")
 
         with open(tmp_path, "wb") as f:
             for chunk in r.iter_content(chunk_size=256 * 1024):
@@ -4234,6 +4396,8 @@ STATE = {
 STATE["EDIT_ONE"] = "wizard:edit_one"
 STATE["P_EDIT_ONE"] = "wizard:profile_edit_one"
 STATE["BACKUP_RESTORE_WAIT"] = "backup_restore_wait"
+STATE["SUB_NEW"] = "wizard:subscription_new"
+STATE["SUB_SPEED"] = "wizard:subscription_speed"
 
 BASIC_CREATE_FIELDS = [
     ("name", "Friendly name", ""),
@@ -4293,16 +4457,16 @@ async def start(update, context):
 @admin_only
 async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
-    try:
-        await q.answer()
-    except BadRequest as exc:
-        logging.warning('Callback rejected (%s).',type(exc).__name__)
-        
-        await send_text(update,_bot_reliability_text('expired'))
-        return
-    except (NetworkError, RetryAfter) as exc:
-        logging.warning('Callback acknowledgement unavailable (%s).',type(exc).__name__)
     data = q.data
+    if not isinstance(data, str):
+        await send_text(update, _bot_reliability_text('expired'))
+        return
+    if not data.startswith('subs:new:'):
+        context.user_data.pop(STATE['SUB_NEW'],None)
+    if not data.startswith('subs:speed:'):
+        context.user_data.pop(STATE['SUB_SPEED'],None)
+    if not data.startswith('edit:field:'):
+        context.user_data.pop(STATE['EDIT_ONE'],None)
     if data != "status:search":
         context.user_data.pop("STATUS_SEARCH", None)
         context.user_data.pop(STATE["SEARCH"], None)
@@ -4323,6 +4487,25 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             log_tg(uid, uname, action, details)
         except Exception:
             pass
+
+    if data == "adguard:status":
+        info = await asyncio.to_thread(_api_data,"GET","/api/content-protection/bot-status",timeout=20)
+        fa=_configured_bot_language()=='fa'
+        if not info.get('ok') and not info.get('engine_update_required'):
+            body='وضعیت محافظت در دسترس نیست.' if fa else 'AdGuard status unavailable.'
+        elif info.get('engine_update_required'):
+            body='به‌روزرسانی موتور AdGuard لازم است.' if fa else 'AdGuard engine update required. Review Setup in the administrator panel.'
+        else:
+            state=('Awaiting verification' if info.get('pending') else 'Active' if info.get('active') else 'On · no active policies' if info.get('master_enabled') is True else 'Off · assignments retained' if info.get('master_control') else 'Ready / off' if info.get('ready') else 'Unavailable')
+            if fa: state={'Awaiting verification':'در انتظار تأیید','Active':'فعال','On · no active policies':'روشن · بدون سیاست فعال','Off · assignments retained':'خاموش · تنظیمات محفوظ','Ready / off':'آماده / خاموش','Unavailable':'در دسترس نیست'}.get(state,state)
+            body=('AdGuard · '+('سرور محلی' if fa else 'Local server')+'\n'+state+'\n'+('سیاست‌های فعال: ' if fa else 'Running policies: ')+str(info.get('policies',0))+'\n'+('سیاست‌های متوقف: ' if fa else 'Paused policies: ')+str(info.get('paused_policies',0)))
+        if info.get('worker_ready') is not None:
+            body+='\n'+(('پردازشگر: آماده' if fa else 'Provisioning: Ready') if info['worker_ready'] else ('پردازشگر: نیاز به بررسی' if fa else 'Provisioning: Maintenance required'))
+        buttons=[[InlineKeyboardButton('Refresh' if not fa else 'تازه‌سازی',callback_data='adguard:status')]]
+        if str(PANEL or '').startswith('https://'): buttons.append([InlineKeyboardButton('Manage protection' if not fa else 'مدیریت محافظت',url=str(PANEL).rstrip('/')+'/adguard')])
+        buttons.append([InlineKeyboardButton('Back' if not fa else 'بازگشت',callback_data='home:main')])
+        await send_text(update,body,kb=InlineKeyboardMarkup(buttons))
+        return
 
     if await admin_telegram.handle_callback(globals(), update, context):
         return
@@ -4348,7 +4531,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     update,
                     (
                         "⊘ <b>Security action failed</b>\n\n"
-                        f"<code>{html(str(exc))}</code>\n\n"
+                        f"<code>{html(_redact_log_secrets(exc))}</code>\n\n"
                         "The action was not completed."
                     ),
                     KB.back("security:menu"),
@@ -4378,7 +4561,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     update,
                     (
                         "⊘ <b>Traffic Control action failed</b>\n\n"
-                        f"<code>{html(str(exc))}</code>\n\n"
+                        f"<code>{html(_redact_log_secrets(exc))}</code>\n\n"
                         "The action was not completed."
                     ),
                     KB.back("traffic:list:1"),
@@ -4386,6 +4569,46 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 pass
             return
+
+    if data == 'subs:new:start':
+        for k in STATE.values(): context.user_data.pop(k,None)
+        try:
+            rows=await asyncio.to_thread(peer_ifaces)
+        except Exception:
+            await edit_send(update,'Local interfaces unavailable.',KB.back('subs:list:1')); return
+        local={int(i['id']):i for i in rows if not i.get('node_id') and ':' not in str(i.get('name',''))}
+        if not local:
+            await edit_send(update,'No local interfaces available.',KB.back('subs:list:1')); return
+        # Show a bounded catalog, and accept a comma-separated selection.
+        context.user_data[STATE['SUB_NEW']]={'stage':'interfaces','allowed':list(local),'until':time.time()+900}
+        listing='\n'.join(f"{i} · {html(v.get('name',''))}" for i,v in list(local.items())[:40])
+        await edit_send(update,'<b>Create subscription</b>\nChoose local interface IDs, separated by commas.\n'+listing,KB.back('subs:list:1'))
+        return
+
+    if data.startswith('subs:new:confirm:'):
+        draft=context.user_data.get(STATE['SUB_NEW']) or {}
+        if draft.get('stage')!='review' or draft.get('nonce')!=data.rsplit(':',1)[-1] or draft.get('until',0)<time.time():
+            await edit_send(update,'Creation confirmation expired.',KB.back('subs:list:1')); return
+        context.user_data.pop(STATE['SUB_NEW'],None)
+        body=dict(draft['body'])
+        result=await asyncio.to_thread(_api_data,'POST','/api/subscriptions',payload=body,timeout=60)
+        row=result.get('subscription') or {}
+        if result.get('ok') is True and row.get('id'):
+            await edit_send(update,'Subscription created. Speed settings, if entered, are saved. Check QoS application status.',KB.back(f"subs:open:{int(row['id'])}"))
+        else:
+            await edit_send(update,'Creation not confirmed. Check the subscription list before trying again.\n'+html(str(result.get('detail') or result.get('error') or '')[:250]),KB.back('subs:list:1'))
+        return
+
+    if data.startswith('subs:speed:'):
+        sid=int(data.rsplit(':',1)[-1])
+        row=await asyncio.to_thread(get_subscription,sid)
+        if not row or not await asyncio.to_thread(_subscription_speed_available,row):
+            await edit_send(update,'Speed controls are unavailable for this subscription.',KB.back(f'subs:open:{sid}')); return
+        for k in STATE.values(): context.user_data.pop(k,None)
+        from panel_core.qos_values import PAIR_PROMPT,pair_label
+        context.user_data[STATE['SUB_SPEED']]={'id':sid,'until':time.time()+900}
+        await edit_send(update,'<b>Subscription speed limits</b>\n'+html(pair_label(row.get('qos_down'),row.get('qos_up')))+'\n'+PAIR_PROMPT+'\nThe limits are shared across its local connections.',KB.back(f'subs:open:{sid}'))
+        return
 
     if data.startswith("subs:list:"):
         try:
@@ -5602,7 +5825,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 (await asyncio.to_thread(peer_disable, pid))
                 action = "peer_disable"
         except Exception as e:
-            await edit_send(update, f"⊘ {html(str(e))}", KB.back(f"peer:open:{pid}")); return
+            await edit_send(update, f"⊘ {html(_redact_log_secrets(e))}", KB.back(f"peer:open:{pid}")); return
 
         (await asyncio.to_thread(_log_admin, action, f"pid={pid}; scope=local"))
         await _peer_detail_view(update, context, pid)
@@ -5615,7 +5838,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             (await asyncio.to_thread(_log_admin, "peer_reset_data", f"pid={pid}; scope=local"))
             await edit_send(update, "● Data usage reset.", KB.back(f"peer:open:{pid}"))
         except Exception as e:
-            await edit_send(update, f"⊘ Reset data failed: <code>{html(str(e))}</code>", KB.back(f"peer:open:{pid}"))
+            await edit_send(update, f"⊘ Reset data failed: <code>{html(_redact_log_secrets(e))}</code>", KB.back(f"peer:open:{pid}"))
         return
 
     if data.startswith("peer:resettimer:"):
@@ -5625,7 +5848,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             (await asyncio.to_thread(_log_admin, "peer_reset_timer", f"pid={pid}; scope=local"))
             await edit_send(update, "● Timer reset.", KB.back(f"peer:open:{pid}"))
         except Exception as e:
-            await edit_send(update, f"⊘ Reset timer failed: <code>{html(str(e))}</code>", KB.back(f"peer:open:{pid}"))
+            await edit_send(update, f"⊘ Reset timer failed: <code>{html(_redact_log_secrets(e))}</code>", KB.back(f"peer:open:{pid}"))
         return
 
     if data.startswith("peer:more:"):
@@ -5679,6 +5902,15 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             p = (await asyncio.to_thread(peer_by_id, pid)) if 'peer_by_id' in globals() else (await asyncio.to_thread(get_peer, pid))
         except Exception:
             p = None
+        if key == 'speed_limits':
+            from panel_core.qos_values import PAIR_PROMPT, pair_label
+            if not await asyncio.to_thread(_peer_speed_available,p):
+                await send_text(update,'Speed controls are unavailable.'); return
+            context.user_data[STATE['EDIT_ONE']] = {'pid':pid,'key':key}
+            await edit_send(update, 'Configured speed: '+html(pair_label(p.get('qos_down'),p.get('qos_up')))+'\n\n'+PAIR_PROMPT, KB.back(f'peer:edit:{pid}'))
+            return
+        if key not in {f[0] for f in EDIT_FIELDS} and key!='awg_client_options':
+            return
         if key == 'awg_client_options':
             try:
                 item = await asyncio.to_thread(_awg_peer_catalog_item, p)
@@ -5730,14 +5962,15 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         enabled = bool(sched.get("enabled"))
         when = str(sched.get("time") or "03:00")
         freq = str(sched.get("freq") or "daily")
-        tz = str(_tg_system_timezone())
-        next_run = _fmt_backup_datetime(sched.get("next_run"))
+        tz = str(await asyncio.to_thread(_tg_system_timezone))
+        next_run = await asyncio.to_thread(_fmt_backup_datetime,sched.get("next_run"))
+        last_label = await asyncio.to_thread(_fmt_when,last_ts)
         header = "\n".join([
             "▣ <b>Backup center</b>",
             "<i>Create, restore, and schedule protected archives</i>",
             "",
             "<b>Overview</b>",
-            f"◇ Last backup   {html(_fmt_when(last_ts))}",
+            f"◇ Last backup   {html(last_label)}",
             f"{'●' if enabled else '○'} Schedule      {'Enabled' if enabled else 'Disabled'}",
             f"◷ Frequency     <code>{html(freq)}</code> · <code>{html(when)}</code> {html(tz)}",
             f"↥ Next run      <code>{html(next_run)}</code>",
@@ -5764,9 +5997,9 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
            or "03:00"
         )
 
-        timezone_name = str(_tg_system_timezone())
+        timezone_name = str(await asyncio.to_thread(_tg_system_timezone))
 
-        next_run = tg_time(
+        next_run = await asyncio.to_thread(tg_time,
             s.get("next_run"),
             relative=False,
         )
@@ -5832,6 +6065,9 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if data == "backup:schedule:test_2m":
+        if ISOLATED_BOT:
+            await send_text(update, "The panel manages the backup schedule in isolated mode. Use Backup & restore to test it.")
+            return
         st = _load_backup_state()
         fire_at = int(time.time()) + 120
         st["test_fire_at"] = fire_at
@@ -5851,6 +6087,10 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "backup:schedule:run_now":
         s = (await asyncio.to_thread(_backup_schedule))
+        if ISOLATED_BOT or PRIVATE_BOT_STATE:
+            ok, info = await _run_storebackup(s, reason="manual")
+            await edit_send(update, ("● Server backup completed" if ok else "⊘ Server backup not confirmed"), InlineKeyboardMarkup([[InlineKeyboardButton("← Back", callback_data="backup:schedule")]]))
+            return
         wg = "1" if s.get("include_wg") else "0"
         tg = "1" if s.get("send_to_telegram") else "0"
         try:
@@ -5862,7 +6102,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"{PANEL}/api/backup/full?auto=1&wg={wg}&tg={tg}"
                 f"&chat_id={chat_id}"
             )
-            dest = (AUTO_BACKUP_DIR / _auto_backupname("full"))
+            dest = (AUTO_BACKUP_DIR / (await asyncio.to_thread(_auto_backupname,"full")))
             ok, info = await asyncio.to_thread(_store_backuppanel, url, dest, "api", 900)
             if ok:
                 (await asyncio.to_thread(_p_autobackups, "full", s.get("keep", 7)))
@@ -5891,7 +6131,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 update,
                 (
                     "⊘ <b>Automatic backup failed</b>\n\n"
-                    f"◇ Error  <code>{html(str(e))}</code>"
+                    f"◇ Error  <code>{html(_redact_log_secrets(e))}</code>"
                 ),
                 InlineKeyboardMarkup([[
                     InlineKeyboardButton(
@@ -5903,6 +6143,9 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if data == "backup:restore":
+        if ISOLATED_BOT:
+            await send_text(update, "Restore uploads are handled in Backup & restore in the authenticated web panel in isolated mode.")
+            return
         context.user_data[STATE["BACKUP_RESTORE_WAIT"]] = {"kind": "auto"}
 
         msg = (
@@ -5948,7 +6191,8 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             cur = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/prefs", session="sess")).json()
         except Exception:
-            cur = {"include_wg": True, "send_to_telegram": False}
+            await edit_send(update, "⊘ Could not read backup preferences. No change was made.", KB.back("backup:menu"))
+            return
         if which == "wg":
             cur["include_wg"] = not bool(cur.get("include_wg"))
         elif which == "tg":
@@ -5956,7 +6200,8 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             (await asyncio.to_thread(_post, f"{PANEL}/api/backup/prefs", session="sess", json=cur))
         except Exception:
-            pass
+            await edit_send(update, "⊘ Backup preferences were not confirmed. Check the panel before retrying.", KB.back("backup:menu"))
+            return
         await edit_send(
             update,
             ("● Saved.\n\n"
@@ -5966,66 +6211,23 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    if data == "backup:run:db":
-        try:
-            r = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/db", session="api", headers={"X-Backup-Require-Encryption": "1"}))
-            if r.status_code == 404:
-               r2 = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/settings", session="api", headers={"X-Backup-Require-Encryption": "1"}))
-               content = _safe_zip(r2, "Settings backup")
-               await _send_zipfile(update, content, _backup_filename("settings"), kind="settings")
-               await edit_send(update, "ℹ️ DB-only backup isn’t available on this setup; sent settings-only instead.", KB.back("backup:menu"))
-               return
-            content = _safe_zip(r, "DB backup")
-            await _send_zipfile(update, content, _backup_filename("db"), kind="database")
-            uid, uname = _admin_ident()
-            fname = _headers_filename(r)
-            (await asyncio.to_thread(_log_admin, "backup_db", f"file={fname} size={len(content)}B"))
-
-        except Exception as e:
-            await edit_send(update, f"⊘ DB backup failed: <code>{html(str(e))}</code>", KB.back("backup:menu"))
-        return
-
-    if data == "backup:run:settings":
-        try:
-            r = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/settings", session="api", headers={"X-Backup-Require-Encryption": "1"}))
-            content = _safe_zip(r, "Settings backup")
-            await _send_zipfile(update, content, _backup_filename("settings"), kind="settings")
-            uid, uname = _admin_ident()
-            fname = _headers_filename(r)
-            (await asyncio.to_thread(_log_admin, "backup_settings", f"file={fname} size={len(content)}B"))
-        except Exception as e:
-            await edit_send(update, f"⊘ Settings backup failed: <code>{html(str(e))}</code>", KB.back("backup:menu"))
-        return
-
-    if data == "backup:run:full":
-        try:
-            prefs = {}
+    if data in ("backup:run:db", "backup:run:settings", "backup:run:full"):
+        kind = data.rsplit(":",1)[1]
+        label = {"db":"Database", "settings":"Settings", "full":"Full"}[kind]
+        path = "/api/backup/" + kind
+        if kind == "full":
             try:
                 prefs = (await asyncio.to_thread(_get, f"{PANEL}/api/backup/prefs", session="api")).json()
             except Exception:
-                prefs = {"include_wg": True, "send_to_telegram": False}
-
-            wg = "1" if prefs.get("include_wg") else "0"
-
-            r = (await asyncio.to_thread(_get, 
-                f"{PANEL}/api/backup/full?wg={wg}&tg=0",
-                session="api", headers={"X-Backup-Require-Encryption": "1"},
-            ))
-            content = _safe_zip(r, "Full backup")
-            fname = _headers_filename(r) or _backup_filename("full")
-            await _send_zipfile(
-                update,
-                content,
-                fname,
-                kind="full",
-            )
-            (await asyncio.to_thread(_log_admin, 
-                "backup_full",
-                f"file={fname} size={len(content)}B wg={int(wg=='1')} tg=0",
-            ))
-
+                prefs = {"include_wg": True}
+            path += "?wg=" + ("1" if prefs.get("include_wg") else "0") + "&tg=0"
+        try:
+            content, fname = await asyncio.to_thread(_fetch_encrypted_backup, path, label)
+            fname = fname or (await asyncio.to_thread(_backup_filename,kind))
+            await _send_zipfile(update, content, fname, kind=kind)
+            await asyncio.to_thread(_log_admin, "backup_"+kind, f"file={fname} size={len(content)}B")
         except Exception as e:
-            await edit_send(update, f"⊘ Full backup failed: <code>{html(str(e))}</code>", KB.back("backup:menu"))
+            await edit_send(update, f"⊘ {label} backup failed: <code>{html(_redact_log_secrets(e))}</code>", KB.back("backup:menu"))
         return
 
 
@@ -6041,7 +6243,7 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if st:
             step = int(st.get("step", 0))
             seq = (st.get("fields") or ADVANCED_CREATE_FIELDS) if flowkey == "CREATE" else (st.get("fields") or BULK_FIELDS)
-            if 0 <= step < len(seq) and seq[step][0] == key:
+            if 0 <= step < len(seq) and seq[step][0] == key and key != "speed_limits":
                 st.setdefault("data", {})[key] = val
                 st["step"] = step + 1
                 context.user_data[STATE[flowkey]] = st
@@ -6264,6 +6466,12 @@ async def _edit_menu(update: Update, pid: int):
             rows.append([InlineKeyboardButton('AWG · Client settings', callback_data=f'edit:field:{pid}:awg_client_options')])
     except Exception:
         pass
+    try:
+        if await asyncio.to_thread(_peer_speed_available,p):
+            from panel_core.qos_values import pair_label
+            rows.append([InlineKeyboardButton('Speed limits · '+pair_label(p.get('qos_down'),p.get('qos_up')),callback_data=f'edit:field:{pid}:speed_limits')])
+    except Exception:
+        pass
     rows.append([InlineKeyboardButton("← Back", callback_data=f"peer:open:{pid}")])
     await edit_send(
         update,
@@ -6364,7 +6572,7 @@ async def create_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
         key, _, def_base = fields[step]
         prefill = _prefill_for(key, def_base)
 
-        if key != "awg_client_options" and st.get("skip_filled") and _for_skip(key, prefill, profile_mode=ask_missing_profile):
+        if key not in ('awg_client_options','speed_limits') and st.get("skip_filled") and _for_skip(key, prefill, profile_mode=ask_missing_profile):
             answers.setdefault(key, str(prefill))
             step += 1
             st["step"] = step
@@ -6468,7 +6676,7 @@ async def create_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     f"⌁ <b>Short link</b>: "
                     f"{html(short) if short else 'Unavailable'}\n\n"
                     f"⊘ Telegram could not send the complete bundle: "
-                    f"<code>{html(str(exc))}</code>"
+                    f"<code>{html(_redact_log_secrets(exc))}</code>"
                 ),
                 KB.back(f"peer:open:{int(pid)}"),
             )
@@ -6542,7 +6750,7 @@ async def bulk_step(update: Update, context: ContextTypes.DEFAULT_TYPE):
         key, _, def_base = fields[step]
         default_val = defaults.get(key, def_base)
 
-        if key not in ("count", "awg_client_options") and st.get("skip_filled") and _for_skip(key, default_val, profile_mode=ask_missing_profile):
+        if key not in ("count", "awg_client_options","speed_limits") and st.get("skip_filled") and _for_skip(key, default_val, profile_mode=ask_missing_profile):
             st.setdefault("data", {}).setdefault(key, str(default_val))
             step += 1
             st["step"] = step
@@ -6930,6 +7138,72 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (update.message.text or "").strip()
 
 
+    speed_draft=context.user_data.get(STATE['SUB_SPEED'])
+    if speed_draft:
+        sid=speed_draft['id']
+        back=KB.back(f'subs:open:{sid}')
+        if text=='-' or speed_draft['until']<time.time():
+            context.user_data.pop(STATE['SUB_SPEED'],None)
+            await send_text(update,'Edit cancelled or expired.',back); return
+        from panel_core.qos_values import parse_pair
+        try: body=parse_pair(text)
+        except ValueError as exc:
+            await send_text(update,str(exc),back); return
+        context.user_data.pop(STATE['SUB_SPEED'],None)
+        result=await asyncio.to_thread(_api_data,'PUT',f'/api/subscriptions/{sid}',payload=body)
+        message='Speed settings saved. Check Settings → QoS for application status.' if result.get('ok') is True else 'Update not confirmed. '+html(str(result.get('detail') or result.get('error') or '')[:250])
+        await send_text(update,message,back); return
+
+    sub_draft=context.user_data.get(STATE['SUB_NEW'])
+    if sub_draft:
+        back=KB.back('subs:list:1')
+        if text=='-' or sub_draft['until']<time.time():
+            context.user_data.pop(STATE['SUB_NEW'],None)
+            await send_text(update,'Creation cancelled or expired.',back); return
+        body=sub_draft.setdefault('body',{})
+        stage=sub_draft['stage']
+        try:
+            if stage=='interfaces':
+                ids=[int(x.strip()) for x in text.split(',')]
+                if not 1<=len(ids)<=20 or len(set(ids))!=len(ids) or not set(ids)<=set(sub_draft['allowed']):
+                    raise ValueError('Enter up to 20 unique listed interface IDs.')
+                catalog={int(i['id']):i for i in await asyncio.to_thread(peer_ifaces)}
+                if not set(ids)<=catalog.keys() or any(catalog[i].get('node_id') or ':' in str(catalog[i].get('name','')) for i in ids): raise ValueError('Interface list changed. Start again.')
+                body['targets']=[{'scope':'local','iface_id':i} for i in ids]
+                sub_draft['speed']=all(catalog[i].get('qos_available') is True for i in ids)
+                sub_draft['stage']='name'
+                await send_text(update,'Enter subscription name.',back);return
+            if stage=='name':
+                if not 1<=len(text)<=48 or not text.isprintable():raise ValueError('Enter a name of 1–48 characters.')
+                body['name']=text;sub_draft['stage']='traffic'
+                await send_text(update,'Traffic allowance in GiB (0 = no data cap).',back);return
+            if stage=='traffic':
+                if not text.isdecimal() or len(text)>9:raise ValueError('Enter a whole number of GiB.')
+                body.update(data_limit_value=int(text),data_limit_unit='Gi');sub_draft['stage']='days'
+                await send_text(update,'Validity in days (0 = no timer).',back);return
+            if stage=='days':
+                if not text.isdecimal() or len(text)>4 or int(text)>3650:raise ValueError('Enter 0–3650 days.')
+                body['time_limit_days']=int(text)
+                if sub_draft['speed']:
+                    from panel_core.qos_values import PAIR_PROMPT
+                    sub_draft['stage']='speed'
+                    await send_text(update,PAIR_PROMPT+'\nSend 0 0 for no subscription speed cap.',back);return
+            elif stage=='speed':
+                from panel_core.qos_values import parse_pair
+                body.update(parse_pair(text))
+            else:
+                await send_text(update,'Use Confirm or Cancel on the review message.',back);return
+        except ValueError as exc:
+            await send_text(update,html(str(exc)),back);return
+        except Exception:
+            await send_text(update,'Interface lookup failed. Check the server and try again.',back);return
+        from panel_core.qos_values import pair_label
+        import secrets
+        sub_draft['stage']='review';sub_draft['nonce']=secrets.token_urlsafe(8)
+        review=f"<b>Review subscription</b>\n{html(body['name'])}\n{len(body['targets'])} local connection(s)\n{body['data_limit_value']} GiB · {body['time_limit_days']} days"
+        if 'qos_down' in body:review+='\n'+html(pair_label(body['qos_down'],body['qos_up']))
+        await send_text(update,review,InlineKeyboardMarkup([[InlineKeyboardButton('Confirm creation',callback_data='subs:new:confirm:'+sub_draft['nonce'])],[InlineKeyboardButton('Cancel',callback_data='subs:list:1')]]));return
+
     sec_state = context.user_data.get(TG_SECURITY_STATE)
     if sec_state:
         if text == "-":
@@ -7033,7 +7307,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 domains, cidrs, countries = _classify_traffic_destinations(text)
             except Exception as exc:
-                await send_text(update, f"⊘ {html(str(exc))}", KB.back(f"traffic:edit:{pid_for_edit}"))
+                await send_text(update, f"⊘ {html(_redact_log_secrets(exc))}", KB.back(f"traffic:edit:{pid_for_edit}"))
                 return
             current = await asyncio.to_thread(traffic_control_data)
             _, original = _traffic_policy_index(current, pid_for_edit)
@@ -7071,7 +7345,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 domains, cidrs, countries = _classify_traffic_destinations(text)
             except Exception as exc:
-                await send_text(update, f"⊘ {html(str(exc))}", KB.back("traffic:list:1"))
+                await send_text(update, f"⊘ {html(_redact_log_secrets(exc))}", KB.back("traffic:list:1"))
                 return
             target = tr_state.get("target") or {}
             policy = {
@@ -7152,15 +7426,20 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if key == 'awg_client_options':
                 from panel_core.awg_telegram import junk_options
                 payload = {key:junk_options(text,st1.get('awg_defaults'))}
+            elif key=='speed_limits':
+                from panel_core.qos_values import parse_pair
+                payload=parse_pair(text)
             else:
                 payload = _payload_api({key:text})
         except ValueError as exc:
             await send_text(update,str(exc)); return
         try:
-            (await asyncio.to_thread(update_peer, pid, payload))
-            await send_text(update, "● Saved.")
+            result = await asyncio.to_thread(update_peer, pid, payload)
+            if result.get("ok") is False or result.get("success") is False:
+                raise ValueError(result.get("detail") or result.get("error") or "Update failed.")
+            await send_text(update, "● Speed limits saved; check Settings → QoS for application status." if key=="speed_limits" else "● Saved.")
         except Exception as e:
-            await send_text(update, f"⊘ {html(str(e))}")
+            await send_text(update, f"⊘ {html(_redact_log_secrets(e))}")
         context.user_data.pop(STATE["EDIT_ONE"], None)
         await _edit_menu(update, pid)
         return
@@ -7189,6 +7468,11 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try: text = junk_options(text, stc.get('awg_defaults'))
                 except ValueError as exc:
                     await send_text(update, str(exc)); return
+            if key=='speed_limits':
+                from panel_core.qos_values import parse_pair
+                try: parse_pair(text)
+                except ValueError as exc:
+                    await send_text(update,str(exc)); return
             stc["data"][key] = text
             stc["step"] = step + 1
             context.user_data[STATE["CREATE"]] = stc
@@ -7206,6 +7490,11 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try: text = junk_options(text, stb.get('awg_defaults'))
                 except ValueError as exc:
                     await send_text(update, str(exc)); return
+            if key=='speed_limits':
+                from panel_core.qos_values import parse_pair
+                try: parse_pair(text)
+                except ValueError as exc:
+                    await send_text(update,str(exc)); return
             stb["data"][key] = text
             stb["step"] = step + 1
             context.user_data[STATE["BULK"]] = stb
@@ -7254,6 +7543,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @admin_only
 async def on_doc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if ISOLATED_BOT: return
     if not context.user_data.get(STATE.get("BACKUP_RESTORE_WAIT")):
         return
     doc = getattr(getattr(update, "message", None), "document", None)
@@ -7269,6 +7559,7 @@ async def on_doc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         tg_file = await context.bot.get_file(doc.file_id)
         data = bytes(await tg_file.download_as_bytearray())
+        await _verify_delivery(update)
         reference = await asyncio.to_thread(telegram_restore.stage, INSTANCE_DIR, data)
         from urllib.parse import urlsplit
         parsed = urlsplit(PANEL)
@@ -7285,7 +7576,7 @@ async def on_doc(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await asyncio.to_thread(_log_admin_update, update, 'restore_prepared', 'Backup prepared for administrator review')
         context.user_data.pop(STATE["BACKUP_RESTORE_WAIT"], None)
     except ValueError as exc:
-        await update.message.reply_html("⊘ " + html(str(exc)))
+        await update.message.reply_html("⊘ " + html(_redact_log_secrets(exc)))
     except Exception as exc:
         await asyncio.to_thread(_log_admin_update, update, 'restore_prepare_failed', type(exc).__name__)
         await update.message.reply_html("⊘ Could not prepare the backup. Upload it directly in the panel or check the Telegram service logs.")
@@ -7364,7 +7655,7 @@ def _admin_unmuted() -> list[str]:
     out = []
     for a in admins:
         tg_id = str(a.get("id") or a.get("tg_id") or "").strip()
-        if tg_id.isdigit() and not bool(a.get("muted", False)):
+        if valid_id(tg_id) and not bool(a.get("muted", False)):
             out.append(tg_id)
     return out
 
@@ -7373,13 +7664,8 @@ _panel_health_lock = threading.Lock()
 
 
 def _new_panel_health_session():
-    session = requests.Session()
-    session.trust_env = False
-    session.headers.update({
-        "Authorization": f"Bearer {API_KEY}",
-        "X-API-KEY": API_KEY,
-        "User-Agent": f"WG-Panel-Watchdog/{BOT_VERSION}",
-    })
+    session = panel_session(PANEL, API_KEY, attach_actor=False)
+    session.headers["User-Agent"] = f"WG-Panel-Watchdog/{BOT_VERSION}"
     return session
 
 
@@ -7420,7 +7706,7 @@ def _probe_origin_health():
 
     if API_PANEL == PANEL:
         return False
-    with _new_panel_health_session() as session:
+    with panel_session(API_PANEL, API_KEY, attach_actor=False) as session:
         response = session.get(f"{API_PANEL}/api/healthz", timeout=(2, 3),
                                allow_redirects=False)
         if response.status_code != 200:
@@ -7641,9 +7927,9 @@ async def _panel_watchdog(
                     from panel_core.telegram_notices import card
                     fa=language_fa()
                     if fa:
-                        recovery=card('دسترسی عمومی پنل برقرار شد' if origin_up_when_down else 'اتصال پنل برقرار شد',[('پنل',PANEL),('زمان بازیابی',utc_now_text()),('مدت قطعی',f'{int(outage)} ثانیه')], 'بررسی سلامت پنل با موفقیت انجام شد.', '●')
+                        recovery=card('دسترسی عمومی پنل برقرار شد' if origin_up_when_down else 'اتصال پنل برقرار شد',[('پنل',PANEL),('زمان بازیابی',(await asyncio.to_thread(utc_now_text))),('مدت قطعی',f'{int(outage)} ثانیه')], 'بررسی سلامت پنل با موفقیت انجام شد.', '●')
                     else:
-                        recovery=card('Public panel access restored' if origin_up_when_down else 'Panel is back online', [('Panel', PANEL), ('Recovered', utc_now_text()),
+                        recovery=card('Public panel access restored' if origin_up_when_down else 'Panel is back online', [('Panel', PANEL), ('Recovered', (await asyncio.to_thread(utc_now_text))),
                               ('Outage', duration_text(outage))], 'The authenticated health check is responding again.', '●')
                     await broadcast(recovery['text'])
 
@@ -7697,10 +7983,10 @@ async def _panel_watchdog(
                     from panel_core.telegram_notices import card
                     fa=language_fa()
                     if fa:
-                        alert=card('دسترسی عمومی پنل قطع است' if origin_healthy else 'پنل در دسترس نیست',[('پنل',PANEL),('زمان تشخیص',utc_now_text()),('بررسی ناموفق',fails),('جزئیات فنی',(localized_error or last_error)[:500])],
+                        alert=card('دسترسی عمومی پنل قطع است' if origin_healthy else 'پنل در دسترس نیست',[('پنل',PANEL),('زمان تشخیص',(await asyncio.to_thread(utc_now_text))),('بررسی ناموفق',fails),('جزئیات فنی',(localized_error or last_error)[:500])],
                                    f'وضعیت پنل هر {interval_sec} ثانیه بررسی می‌شود. بازیابی اتصال اطلاع‌رسانی خواهد شد.', '⊘')
                     else:
-                        alert=card('Public panel access interrupted' if origin_healthy else 'Panel availability alert', [('Panel', PANEL), ('Detected', utc_now_text()),
+                        alert=card('Public panel access interrupted' if origin_healthy else 'Panel availability alert', [('Panel', PANEL), ('Detected', (await asyncio.to_thread(utc_now_text))),
                               ('Checks failed', fails), ('Last error', last_error[:500])],
                              f'The bot will retry every {interval_sec} seconds and report recovery automatically.', '⊘')
                     await broadcast(alert['text'])
@@ -7760,6 +8046,7 @@ async def _heartbeat_loop(stop_event: asyncio.Event):
                         "version": BOT_VERSION,
                         "panel": PANEL,
                         "service": "wg-panel-telegram",
+                        "revision": os.getenv("WG_BOT_RUNTIME_REVISION",""),
                     },
                     timeout=12,
                 )
@@ -7773,6 +8060,7 @@ async def _heartbeat_loop(stop_event: asyncio.Event):
                         "version": BOT_VERSION,
                         "panel": PANEL,
                         "service": "wg-panel-telegram",
+                        "revision": os.getenv("WG_BOT_RUNTIME_REVISION",""),
                     },
                     headers=csrf_headers(),
                     timeout=12,
@@ -7882,19 +8170,11 @@ def _days_month(y: int, m: int) -> int:
     return calendar.monthrange(y, m)[1]
 
 def _load_tg_backup_state() -> dict:
-    f = INSTANCE_DIR / "tg_backup_state.json"
-    try:
-        return json.loads(f.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    return _load_backup_state()
 
 
 def _save_tg_backup_state(st: dict) -> None:
-    f = INSTANCE_DIR / "tg_backup_state.json"
-    try:
-        f.write_text(json.dumps(st, indent=2, ensure_ascii=False), encoding="utf-8")
-    except Exception:
-        pass
+    _save_backup_state(st)
 
 
 def _fetch_schedule_from_panel() -> dict:
@@ -7917,7 +8197,7 @@ async def _run_storebackup(sched: dict, *, reason: str | None = None) -> tuple[b
     reason_str = reason or "unspecified"
 
     try:
-        r = (await asyncio.to_thread(_get, url, session="api", timeout=900, stream=True))
+        r = (await asyncio.to_thread(_get, url, session="api", timeout=900, stream=True, headers={"X-Backup-Require-Encryption":"1"}))
         try:
             info = "ok"
 
@@ -7947,6 +8227,8 @@ async def _run_storebackup(sched: dict, *, reason: str | None = None) -> tuple[b
             if getattr(r, "ok", True) is False:
                 return False, f"http {getattr(r, 'status_code', '??')}"
 
+            if r.headers.get("X-Backup-Encryption") != "aes-256-gcm":
+                return False, "Encrypted backup was not confirmed."
             if not r.headers.get("X-Backup-Saved-Name"):
                 return False, "Server did not confirm local backup storage."
             if send_to_telegram and r.headers.get("X-Backup-Telegram-Sent") != "1":
@@ -8070,7 +8352,7 @@ async def _backup_scheduler(stop_event: asyncio.Event, reason: str = "tick") -> 
     if not bool((sched or {}).get("enabled", False)):
         return
 
-    slot_id, due_local_iso = _schedule_due(sched, now_ts)
+    slot_id, due_local_iso = await asyncio.to_thread(_schedule_due,sched,now_ts)
     if not slot_id:
         return
 
@@ -8107,14 +8389,16 @@ async def _backup_scheduler_loop(stop_event: asyncio.Event):
 
 async def _admin_refresh_loop(stop_event: asyncio.Event):
     while not stop_event.is_set():
-        try: await asyncio.to_thread(telegram_restore.cleanup, INSTANCE_DIR)
-        except Exception as exc: logging.warning("Telegram restore cleanup unavailable: %s", type(exc).__name__)
-        try: await asyncio.to_thread(_refresh_admin, True)
+        if not ISOLATED_BOT:
+            try: await asyncio.to_thread(telegram_restore.cleanup, INSTANCE_DIR)
+            except Exception as exc: logging.warning("Telegram restore cleanup unavailable: %s", type(exc).__name__)
+        try: await asyncio.to_thread(_refresh_admin, False)
         except Exception as exc: logging.warning("Admin refresh failed: %s", exc)
         try: await asyncio.wait_for(stop_event.wait(), timeout=90)
         except asyncio.TimeoutError: pass
 
 def _configured_bot_language():
+    if ISOLATED_BOT: return "fa" if os.getenv("WG_ADMIN_BOT_LANGUAGE")=="fa" else "en"
     values=_read_json(TELEGRAM_SETTINGS_FILE,{})
     return 'fa' if isinstance(values,dict) and values.get('language')=='fa' else 'en'
 
@@ -8150,8 +8434,9 @@ async def _admin_menu_loop(stop_event,bot):
 
 async def _on_startup(application):
     stop_event=application.bot_data.get("stop_event") or asyncio.Event(); application.bot_data["stop_event"]=stop_event
-    tasks=[_spawn("admin_refresh",_admin_refresh_loop(stop_event)),_spawn("heartbeat",_heartbeat_loop(stop_event)),_spawn("panel_watchdog",_panel_watchdog(stop_event,application.bot))]
-    if TG_BACKUP_SCHEDULER_ENABLED: tasks.append(_spawn("backup_scheduler",_backup_scheduler_loop(stop_event)))
+    tasks=[_spawn("admin_refresh",_admin_refresh_loop(stop_event)),_spawn("heartbeat",_heartbeat_loop(stop_event))]
+    if not ISOLATED_BOT: tasks.append(_spawn("panel_watchdog",_panel_watchdog(stop_event,application.bot)))
+    if TG_BACKUP_SCHEDULER_ENABLED and not ISOLATED_BOT: tasks.append(_spawn("backup_scheduler",_backup_scheduler_loop(stop_event)))
     else: logging.info("Telegram backup scheduler disabled; the panel app scheduler is authoritative.")
     tasks.append(_spawn("command_menu",_admin_menu_loop(stop_event,application.bot)))
     application.bot_data["background_tasks"]=tasks
@@ -8295,7 +8580,12 @@ async def cmd_traffic(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_text(update, text, kb=kb)
 
 
-def main():
+@admin_only
+async def cmd_team_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await send_text(update,'Administrator access is active. Send /start for the administrator menu.')
+
+
+def poll_main():
     logging.basicConfig(
         level=logging.INFO,
         format="%(levelname)s %(message)s",
@@ -8308,9 +8598,10 @@ def main():
 
     token = load_bot_token()
 
-    if not token:
+    from panel_core.telegram_security import TOKEN
+    if not token or not TOKEN.fullmatch(token):
         raise SystemExit(
-            "Missing bot token. "
+            "Missing or invalid bot token. "
             "Save it in Panel → Settings → Telegram."
         )
 
@@ -8331,6 +8622,11 @@ def main():
         PANEL,
     )
 
+    
+    from panel_core.bot_isolation import isolated_origin
+    isolated_origin(PANEL)
+    isolated_origin(API_PANEL)
+
     application = (
         Application.builder()
         .token(token)
@@ -8342,6 +8638,9 @@ def main():
     application.add_error_handler(
         on_error
     )
+    application.add_handler(CommandHandler("finance", cmd_finance))
+    application.add_handler(CommandHandler("staff", cmd_staff))
+    application.add_handler(CommandHandler(["team","nodes"], cmd_team_entry))
 
     application.add_handler(
         CommandHandler(
@@ -8526,10 +8825,59 @@ def main():
         )
 
     application.run_polling(
-        allowed_updates=Update.ALL_TYPES,
+        allowed_updates=["message", "callback_query"],
         drop_pending_updates=False,
         close_loop=True,
     )
+
+def main():
+    """Keep the service alive when stopped/disconnected and reload only its poller."""
+    import signal
+    import subprocess
+    import sys
+    from panel_core.telegram_token_storage import runtime_config
+    if ISOLATED_BOT or '--poll-child' in sys.argv:
+        return poll_main()
+    stopping = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stopping.set())
+    child = None
+    previous = None
+    next_start = 0.0
+    def retire():
+        nonlocal child
+        if child is None:
+            return
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=25)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+        child = None
+    try:
+        while not stopping.is_set():
+            try:
+                running, revision, token = runtime_config(TELEGRAM_SETTINGS_FILE)
+                desired = (running, revision, token)
+            except Exception:
+                # A corrupt/unreadable config must not keep an old credential active.
+                desired = (False, '', '')
+            if desired != previous:
+                retire()
+                previous = desired
+                next_start = 0
+            if child is not None and child.poll() is not None:
+                child = None
+                next_start = time.monotonic() + 5
+            if desired[0] and desired[2] and child is None and time.monotonic() >= next_start:
+                env = dict(os.environ, WG_BOT_RUNTIME_REVISION=desired[1])
+                child = subprocess.Popen([sys.executable, os.path.abspath(__file__), '--poll-child'], env=env)
+            stopping.wait(1)
+    finally:
+        retire()
+
 
 if __name__ == "__main__":
     main()

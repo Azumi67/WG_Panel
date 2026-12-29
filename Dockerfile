@@ -29,9 +29,11 @@ RUN python -m pip install --no-cache-dir /wheels/* \
     && rm -rf /wheels
 
 WORKDIR /app
-COPY . /app
+COPY --chown=0:0 . /app
 RUN chmod 0755 /app/docker/entrypoint.sh \
-    && mkdir -p /app/instance /etc/wireguard
+    && mkdir -p /app/instance /etc/wireguard \
+    && chmod 0700 /app/instance
+USER 0:0
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 CMD ["python", "app.py"]

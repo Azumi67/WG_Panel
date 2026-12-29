@@ -4,7 +4,13 @@ from scripts.postgres_restore import startup_guard
 startup_guard()
 
 if __name__ == "__main__":
-    from scripts.startup_upgrade import startup_gate
+    import os as _startup_os
+    from scripts.startup_upgrade import startup_gate, managed_entrypoint
+    if _startup_os.geteuid() == 0 and managed_entrypoint() and not _startup_os.getenv('WG_CONTAINER_ROLE'):
+        from pathlib import Path as _StartupPath
+        from scripts.permission_policy import repair_private
+        _startup_os.umask(0o077)
+        repair_private(_StartupPath(__file__).absolute().parent, deep=False)
     startup_gate()
 
 from services.subscription_service import (
@@ -647,6 +653,7 @@ _shortlink_url = _bound['_shortlink_url']
 _peer_from_shortlink_token = _bound['_peer_from_shortlink_token']
 _delete_shortlinks_for_peer_ids = _bound['_delete_shortlinks_for_peer_ids']
 _shortlink_from_peer_id = _bound['_shortlink_from_peer_id']
+_shortlinks_for_peer_ids = _bound['_shortlinks_for_peer_ids']
 _shortlink_for_peer = _bound['_shortlink_for_peer']
 _shortlink_response_for_peer = _bound['_shortlink_response_for_peer']
 del _bound
@@ -1860,6 +1867,7 @@ _route_views.update(_peers_routes.build_routes(
     _rollback_node_created_peer=_rollback_node_created_peer,
     _shortlink_for_peer=_shortlink_for_peer,
     _shortlink_from_peer_id=_shortlink_from_peer_id,
+    _shortlinks_for_peer_ids=_shortlinks_for_peer_ids,
     _shortlink_response_for_peer=_shortlink_response_for_peer,
     _start_timer_cycle=_start_timer_cycle,
     _sub_limit_bytes=_sub_limit_bytes,
@@ -2114,6 +2122,8 @@ _route_views.update(_subscriptions_routes.build_routes(
     send_file=send_file,
     time=time,
     zipfile=zipfile,
+    _effective_client_endpoint=_effective_client_endpoint,
+    _effective_dns=_effective_dns,
 ))
 _route_views.update(_traffic_routes.build_routes(
     Node=Node,
@@ -2321,6 +2331,9 @@ traffic_control_status = _route_views['traffic_control_status']
 traffic_control_test = _route_views['traffic_control_test']
 traffic_control_test_destination = _route_views['traffic_control_test_destination']
 _route_registry.register_routes(app, _route_views)
+from routes.content_protection import bp as content_protection_bp
+app.extensions['content_protection_nodes'] = {'model': Node, 'get': node_get, 'post': node_post}
+app.register_blueprint(content_protection_bp)
 del _route_views
 
 
@@ -2330,15 +2343,19 @@ register_operations(app, globals())
 from panel_operations.profile import profile_bp
 app.register_blueprint(profile_bp)
 
+from panel_core.inventory_sync import install_inventory_sync
+install_inventory_sync(app)
+
 _bound = _bootstrap_backend.bind_reconcile_web_startup(_backend_context)
 _reconcile_web_startup = _bound['_reconcile_web_startup']
 del _bound
 
 
 from panel_core.runtime import BackgroundLeader
+from reseller_portal.qos import start as start_speed_worker
 _WEB_BACKGROUND = BackgroundLeader(
     os.path.join(app.instance_path, 'panel-background-leader.lock'),
-    [_reconcile_web_startup, _start_http_security_cleanup, _start_retention,
+    [_reconcile_web_startup, lambda: start_speed_worker(app), _start_http_security_cleanup, _start_retention,
      _start_expiry_enforcer, _start_backup_scheduler, _node_notify_monitor],
     app.logger,
 )

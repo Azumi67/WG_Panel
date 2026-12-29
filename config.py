@@ -4,33 +4,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 os.makedirs(INSTANCE_DIR, exist_ok=True)
 
-def _norm_sqlite(uri: str) -> str:
-    if not uri or not uri.startswith("sqlite:///"):
-        return uri
-    path = uri[len("sqlite:///"):]
-    if not os.path.isabs(path):
-        if path.startswith("instance/"):
-            path = os.path.join(INSTANCE_DIR, path.split("instance/", 1)[1])
-        else:
-            path = os.path.join(BASE_DIR, path)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    return "sqlite:///" + path
+from panel_core.postgres_security import normalize_database_url, connection_options
+
 
 def _database_uri():
-    supplied = os.environ.get('DATABASE_URL', '').strip()
-    if not supplied:
-        raise RuntimeError('DATABASE_URL is required. Configure PostgreSQL for a new installation, or run sudo bash migrate.sh from the upgraded project to migrate existing SQLite data.')
-    if supplied.startswith('postgres://'):
-        supplied = 'postgresql://' + supplied[len('postgres://'):]
-    if supplied.startswith('postgresql://'):
-        supplied = 'postgresql+psycopg://' + supplied[len('postgresql://'):]
-    if supplied.startswith('sqlite:///'):
-        if os.environ.get('WG_ALLOW_SQLITE_LEGACY') != '1':
-            raise RuntimeError('SQLite is a legacy backend. Set WG_ALLOW_SQLITE_LEGACY=1 for tests or rollback, or run sudo bash migrate.sh before starting the upgraded panel.')
-        return _norm_sqlite(supplied)
-    if not supplied.startswith('postgresql+psycopg://'):
-        raise RuntimeError('DATABASE_URL must use postgresql+psycopg:// (or postgresql://).')
-    return supplied
+    return normalize_database_url(os.environ.get('DATABASE_URL', ''))[0]
 
 
 def _pg_role():
@@ -43,7 +21,7 @@ def _pg_pool_value(key, default):
 
 
 class Config:
-    SECRET_KEY = os.environ.get("FLASK_SECRET_KEY", "change-me")
+    SECRET_KEY = os.environ.get("FLASK_SECRET_KEY", "")
     SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
@@ -53,11 +31,14 @@ class Config:
         "max_overflow": _pg_pool_value("PG_MAX_OVERFLOW", 5),
         "pool_timeout": _pg_pool_value("PG_POOL_TIMEOUT", 10),
         "pool_recycle": 1800,
-        "connect_args": {"application_name": "wgpanel-"+_pg_role(), "options": "-c statement_timeout=30000 -c idle_in_transaction_session_timeout=60000"},
-    } if SQLALCHEMY_DATABASE_URI.startswith("postgresql+") else {"hide_parameters": True}
+        "connect_args": connection_options(SQLALCHEMY_DATABASE_URI, _pg_role()),
+    }
 
     WG_CONF_PATH = os.environ.get("WIREGUARD_CONF_PATH", "/etc/wireguard/")
     API_KEY = os.environ.get("API_KEY", "")
+    WG_CONTROLLER_API_CREDENTIALS = os.environ.get("WG_CONTROLLER_API_CREDENTIALS", "{}")
+    WG_LEGACY_API_EXTRA_SCOPES = os.environ.get("WG_LEGACY_API_EXTRA_SCOPES", "")
+    WG_LEGACY_API_ENABLED = os.environ.get("WG_LEGACY_API_ENABLED", "1")
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
     SECURE_COOKIES = bool(int(os.environ.get("SECURE_COOKIES", "0")))
     SETUP_TOKEN = os.environ.get("SETUP_TOKEN", "")

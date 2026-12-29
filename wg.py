@@ -25,6 +25,8 @@ import tempfile
 import urllib.request
 import zipfile
 
+from scripts.root_service_policy import directives as root_service_directives, verify_venv, safe_path, write_unit, verify_effective
+
 
 def _exit(code: int = 130):
     print()
@@ -371,7 +373,8 @@ def _env_preview(content: str) -> str:
                'WG_ONLINE_PROBE_FIRST', 'WG_ONLINE_HANDSHAKE_FALLBACK',
                'WG_ONLINE_HANDSHAKE_WINDOW', 'TG_HEARTBEAT_SEC',
                'PG_POOL_SIZE', 'PG_MAX_OVERFLOW', 'PG_POOL_TIMEOUT',
-               'WG_TRUSTED_PROXY_NETWORKS', 'WG_TRUSTED_HOSTS'}
+               'WG_TRUSTED_PROXY_NETWORKS', 'WG_TRUSTED_HOSTS',
+               'WG_REQUIRE_HTTPS', 'WG_REQUIRE_NODE_HTTPS', 'WG_BACKUP_ENCRYPTION_REQUIRED'}
     output = []
     for line in content.splitlines():
         if '=' in line and not line.startswith('#'):
@@ -388,7 +391,23 @@ def _ask_secret(label, default):
 
 
 def _writejson(path: Path, obj):
-    _write(path, json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
+    from panel_core.private_json import save_private_json
+    if path.name == 'telegram_settings.json':
+        root = path.parent.parent
+        settings = parse_env(readtext(root / '.env'))
+        from panel_core.telegram_token_storage import read_raw
+        prior = read_raw(path)
+        if (str(settings.get('WG_ENCRYPT_ADMIN_TELEGRAM_TOKEN', '')).strip("\"'") == '1' or
+                str(prior.get('bot_token') or '').startswith('wgp:tg:v1:') or
+                str(obj.get('bot_token') or '').startswith('wgp:tg:v1:')):
+            verify_venv(root / 'venv')
+            result = subprocess.run([str(root / 'venv/bin/python'), '-I',
+                str(root / 'panel_core/telegram_token_storage.py'), 'encode'],
+                input=json.dumps(obj), text=True, capture_output=True, timeout=20)
+            if result.returncode:
+                raise RuntimeError('Could not protect Telegram settings; existing file was not changed.')
+            obj = json.loads(result.stdout)
+    save_private_json(path, obj)
 
 
 PANEL_SETTINGS_DEFAULT = {
@@ -539,6 +558,7 @@ APT_PACKAGES = [
     "wireguard-tools",
     "iptables",
     "nftables",
+    "postgresql-client",
 ]
 
 def _debian() -> bool:
@@ -550,14 +570,14 @@ def _debian() -> bool:
         return False
     return True
 
-def install_requirements():
+def install_requirements(*, automatic=False):
     if not isitroot():
         err("Run with sudo for apt install.")
         pause()
-        return
+        return False
     if not _debian():
         pause()
-        return
+        return False
 
     clear()
     header("System Requirements", "apt")
@@ -565,10 +585,10 @@ def install_requirements():
         c("This installs system packages required by WG_Panel.", BR_WHT),
     ], border_color=BR_YEL))
 
-    if not confirm("Install system requirements now?", default_yes=True):
+    if not automatic and not confirm("Install system requirements now?", default_yes=True):
         warn("Canceled.")
         pause()
-        return
+        return False
 
     apt_env = os.environ.copy()
     apt_env["DEBIAN_FRONTEND"] = "noninteractive"
@@ -582,7 +602,7 @@ def install_requirements():
         env=apt_env
     ) != 0:
         pause()
-        return
+        return False
 
     rc = _live(
         ["apt-get", "install", "-y",
@@ -597,6 +617,7 @@ def install_requirements():
     else:
         err("System requirements failed.")
     pause()
+    return rc == 0
 
 
 def _cache_only_instance(path: Path) -> bool:
@@ -641,6 +662,17 @@ def _only_empty_instance(target: Path) -> bool:
         return False
 
 
+def repair_reviewed_source(root: Path) -> bool:
+    try:
+        from scripts.deployment import repair_source_permissions
+        files, directories = repair_source_permissions(root)
+        ok(f"Source permissions verified ({files} files, {directories} directories). Runtime data unchanged.")
+        return True
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(f"Source permission check failed: {exc}")
+        return False
+
+
 def clone_repo() -> bool:
     default = get_project()
     target = Path(os.path.abspath(os.path.expanduser(ask("Installation directory", str(default), True).strip())))
@@ -650,6 +682,8 @@ def clone_repo() -> bool:
             pause()
             return False
         if not confirm("Use this independently reviewed existing installation?", False):
+            return False
+        if not repair_reviewed_source(target):
             return False
         set_project(target)
         _wgpanel_command(target)
@@ -674,7 +708,7 @@ def clone_repo() -> bool:
     return True
 
 
-def _venv_requirements(root: Path):
+def _venv_requirements(root: Path, *, automatic=False):
     req = root / "requirements.txt"
     if not req.exists():
         err("requirements.txt not found. Install verified source first.")
@@ -689,13 +723,22 @@ def _venv_requirements(root: Path):
         c("This creates venv and installs requirements.txt.", BR_WHT),
     ], border_color=BR_YEL))
 
-    if not confirm("Create venv + install requirements?", default_yes=True):
+    if not automatic and not confirm("Create venv + install requirements?", default_yes=True):
         warn("Canceled.")
         pause()
         return False
 
+    try:
+        safe_path(root)
+        from scripts.permission_policy import trusted_root
+        with trusted_root(root): pass
+        if venv_dir.exists() or venv_dir.is_symlink(): verify_venv(venv_dir)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(f"Unsafe runtime: {exc}. Rebuild the venv from reviewed dependencies offline.")
+        return False
+
     if not venv_dir.exists():
-        if _live(["python3", "-m", "venv", str(venv_dir)], "Create virtual environment") != 0:
+        if _live(["/usr/bin/python3", "-I", "-m", "venv", str(venv_dir)], "Create virtual environment") != 0:
             pause()
             return False
     else:
@@ -707,11 +750,19 @@ def _venv_requirements(root: Path):
         pause()
         return False
 
-    primary_ok = _live([str(vpy), "-m", "pip", "install", "--require-hashes", "-r", str(req)], "pip install -r requirements.txt") == 0
+    try:
+        verify_venv(venv_dir)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
+    primary_ok = _live([str(vpy), "-I", "-m", "pip", "install", "--require-hashes", "-r", str(req)], "pip install -r requirements.txt") == 0
     postgres_req = root / 'requirements-postgres.txt'
-    driver_ok = (not postgres_req.exists() or _live([str(vpy), '-m', 'pip', 'install', '-r', str(postgres_req)],
+    driver_ok = (not postgres_req.exists() or _live([str(vpy), '-I', '-m', 'pip', 'install', '-r', str(postgres_req)],
               'Install PostgreSQL driver') == 0)
-    verified = primary_ok and driver_ok and _live([str(vpy), "-m", "pip", "check"], "Verify dependencies") == 0
+    try:
+        verify_venv(venv_dir)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
+    verified = primary_ok and driver_ok and _live([str(vpy), "-I", "-m", "pip", "check"], "Verify dependencies") == 0
     if verified:
         ok("Python dependencies finished.")
     else:
@@ -1279,15 +1330,43 @@ def _env_text(values: Dict[str, str]) -> str:
                  and '\n' not in str(value) and '\r' not in str(value))
     return "\n".join(lines) + "\n"
 
+def _transport_choice(label, value):
+    default = str(value or 'auto').strip().lower()
+    if default not in ('1', '0', 'auto'):
+        default = '1'
+    while True:
+        choice = ask(label + " (1=strict HTTPS, 0=HTTP compatibility, auto=legacy)", default=default, show_default=True).strip().lower()
+        if choice == '1':
+            info("Strict HTTPS: verify certificates and reverse proxy access before restarting services.")
+            return choice
+        if choice in ('0', 'auto'):
+            warn("HTTP may expose passwords, API keys and customer configurations. Use a trusted private network or SSH tunnel only.")
+            if confirm("Keep HTTP compatibility?", default_yes=False):
+                return choice
+        else:
+            warn("Choose 1, 0 or auto.")
+
+
 def env_setup(root: Path):
     env_path = root / ".env"
     existing = parse_env(readtext(env_path))
 
     vals: Dict[str, str] = dict(existing)
+    new_local = False
+    if not existing.get('DATABASE_URL') and not env_path.exists():
+        if confirm('Create a fresh local PostgreSQL database and restricted application account automatically?', True):
+            try:
+                from scripts.install_native import fresh_database,backup_password,fresh_flags
+                vals['DATABASE_URL'] = fresh_database(root)
+                backup_password()
+                fresh_flags(vals)
+                new_local = True
+            except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as exc:
+                err('Fresh PostgreSQL initialization stopped safely: '+str(exc));return False
     vals["FLASK_SECRET_KEY"] = existing.get("FLASK_SECRET_KEY") or _gen_flask_secret()
     vals["FERNET_KEY"] = existing.get("FERNET_KEY") or _gen_fernet_key()
     vals["API_KEY"] = existing.get("API_KEY") or _gen_api_key()
-    vals["DATABASE_URL"] = existing.get("DATABASE_URL") or "postgresql+psycopg://wgpanel:CHANGE_ME@127.0.0.1:5432/wgpanel"
+    vals["DATABASE_URL"] = vals.get("DATABASE_URL") or "postgresql+psycopg://wgpanel:CHANGE_ME@127.0.0.1:5432/wgpanel"
     vals["LOG_LEVEL"] = (existing.get("LOG_LEVEL") or "INFO").upper()
     vals["SECURE_COOKIES"] = existing.get("SECURE_COOKIES") or "1"
     vals["WIREGUARD_CONF_PATH"] = existing.get("WIREGUARD_CONF_PATH") or "/etc/wireguard"
@@ -1296,7 +1375,9 @@ def env_setup(root: Path):
     vals["WG_ONLINE_HANDSHAKE_FALLBACK"] = existing.get("WG_ONLINE_HANDSHAKE_FALLBACK") or "0"
     vals["WG_ONLINE_HANDSHAKE_WINDOW"] = existing.get("WG_ONLINE_HANDSHAKE_WINDOW") or "45"
 
-    vals["SETUP_TOKEN"] = existing.get("SETUP_TOKEN") or ""
+    vals["WG_REQUIRE_HTTPS"] = existing.get("WG_REQUIRE_HTTPS") or ("auto" if existing else "1")
+    vals["WG_REQUIRE_NODE_HTTPS"] = existing.get("WG_REQUIRE_NODE_HTTPS") or ("auto" if existing else "1")
+    vals["SETUP_TOKEN"] = existing.get("SETUP_TOKEN") or secrets.token_urlsafe(32)
     vals["TG_HEARTBEAT_SEC"] = existing.get("TG_HEARTBEAT_SEC") or "60"
 
     clear()
@@ -1312,16 +1393,23 @@ def env_setup(root: Path):
         c("LOG_LEVEL", BR_CYN) + c(" → ", DIM) + c("DEBUG | INFO | WARNING | ERROR", BR_WHT),
         c("SECURE_COOKIES", BR_CYN) + c(" → ", DIM) + c("1=HTTPS/prod, 0=dev", BR_WHT),
         c("WIREGUARD_CONF_PATH", BR_CYN) + c(" → ", DIM) + c("folder or single .conf path", BR_WHT),
-        c("SETUP_TOKEN", BR_CYN) + c(" → ", DIM) + c("optional gate for /register", BR_WHT),
+        c("SETUP_TOKEN", BR_CYN) + c(" → ", DIM) + c("required private token for initial registration", BR_WHT),
         c("TG_HEARTBEAT_SEC", BR_CYN) + c(" → ", DIM) + c("bot heartbeat window seconds", BR_WHT),
     ], border_color=BR_CYN))
 
     vals["FLASK_SECRET_KEY"] = _ask_secret("FLASK_SECRET_KEY", vals["FLASK_SECRET_KEY"])
     vals["FERNET_KEY"] = _ask_secret("FERNET_KEY", vals["FERNET_KEY"])
     vals["API_KEY"] = _ask_secret("API_KEY", vals["API_KEY"])
-    vals["DATABASE_URL"] = _ask_secret("DATABASE_URL", vals["DATABASE_URL"])
+    if not new_local:
+        vals["DATABASE_URL"] = _ask_secret("DATABASE_URL", vals["DATABASE_URL"])
+    if not vals["DATABASE_URL"].startswith(("postgresql:","postgresql+psycopg:","postgres:")) or "CHANGE_ME" in vals["DATABASE_URL"]:
+        err("A configured PostgreSQL database is required.");return False
     vals["LOG_LEVEL"] = ask("LOG_LEVEL", default=vals["LOG_LEVEL"], show_default=True).upper()
-    vals["SECURE_COOKIES"] = ask("SECURE_COOKIES", default=vals["SECURE_COOKIES"], show_default=True)
+    vals["WG_REQUIRE_HTTPS"] = _transport_choice("Panel transport", vals["WG_REQUIRE_HTTPS"])
+    vals["WG_REQUIRE_NODE_HTTPS"] = _transport_choice("Remote node transport", vals["WG_REQUIRE_NODE_HTTPS"])
+    cookie_default = "1" if vals["WG_REQUIRE_HTTPS"] == "1" else existing.get("SECURE_COOKIES") or "0"
+    info("HTTPS requests always use secure session cookies. For direct HTTP access choose 0; a global 1 can prevent login over HTTP.")
+    vals["SECURE_COOKIES"] = ask("SECURE_COOKIES (1=force secure, 0=allow HTTP cookies)", default=cookie_default, show_default=True)
     vals["WIREGUARD_CONF_PATH"] = ask("WIREGUARD_CONF_PATH", default=vals["WIREGUARD_CONF_PATH"], show_default=True)
 
     vals["WG_ONLINE_PROBE_FIRST"] = ask("WG_ONLINE_PROBE_FIRST", default=vals["WG_ONLINE_PROBE_FIRST"], show_default=True)
@@ -1331,6 +1419,12 @@ def env_setup(root: Path):
     vals["SETUP_TOKEN"] = _ask_secret("SETUP_TOKEN", vals["SETUP_TOKEN"])
     vals["TG_HEARTBEAT_SEC"] = ask("TG_HEARTBEAT_SEC", default=vals["TG_HEARTBEAT_SEC"], show_default=True)
 
+    if not env_path.exists():
+        try:
+            from scripts.install_native import backup_password
+            backup_password()
+        except (OSError,ValueError,RuntimeError) as exc:
+            err('Backup password initialization stopped safely: '+str(exc));return False
     env_text = _env_text(vals)
 
     clear()
@@ -1340,9 +1434,13 @@ def env_setup(root: Path):
     if confirm("Save .env now?", default_yes=True):
         _write_env_private(env_path, env_text)
         ok(f"Saved: {_paths(str(env_path))}")
+        if new_local:
+            (root/"instance/fresh-postgres-url").unlink(missing_ok=True)
+            info("Backup encryption password is stored privately at /etc/wgpanel/backup-password. Retain an offline copy.")
     else:
         warn("Skipped saving .env.")
-    pause()
+        pause();return False
+    pause();return True
 
 def _apt_install(pkgs: List[str], title: str = "apt-get install"):
     apt_env = os.environ.copy()
@@ -1414,7 +1512,7 @@ def _obtain_cert(domain: str, email: str, staging: bool = False) -> bool:
 
 def panel_settings(root: Path):
     instance_dir = root / "instance"
-    instance_dir.mkdir(parents=True, exist_ok=True)
+    instance_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = instance_dir / "panel_settings.json"
 
     ps = dict(PANEL_SETTINGS_DEFAULT)
@@ -1427,6 +1525,7 @@ def panel_settings(root: Path):
     print(box("Tips", [
         c("TLS ON will automatically obtain/renew a Let’s Encrypt certificate using certbot.", BR_WHT),
         c("Requires: domain DNS → this server, inbound port 80 open (HTTP-01 challenge).", BR_YEL),
+        c("Native TLS or a trusted HTTPS reverse proxy is recommended. Edit .env to choose strict HTTPS or explicit HTTP compatibility.", BR_YEL),
     ], border_color=BR_YEL))
 
     tls_enabled = confirm("Enable TLS (HTTPS)?", default_yes=bool(ps.get("tls_enabled", False)))
@@ -1533,7 +1632,7 @@ def _panel_tls(root: Path) -> Tuple[bool, int, int]:
 
 def runtime(root: Path):
     instance_dir = root / "instance"
-    instance_dir.mkdir(parents=True, exist_ok=True)
+    instance_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = instance_dir / "runtime.json"
 
     rt = dict(RUNTIME_DEFAULT)
@@ -1629,7 +1728,7 @@ TELEGRAM_ADMINS_DEFAULT = []
 
 def telegram_settings(root: Path):
     instance_dir = root / "instance"
-    instance_dir.mkdir(parents=True, exist_ok=True)
+    instance_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     settings_path = instance_dir / "telegram_settings.json"
     admins_path   = instance_dir / "telegram_admins.json"
@@ -1696,7 +1795,7 @@ def telegram_settings(root: Path):
         pause()
         return
 
-    tg["bot_token"] = ask("Bot token", default=tg.get("bot_token") or "", show_default=True).strip()
+    tg["bot_token"] = _ask_secret("Bot token", tg.get("bot_token") or "").strip()
 
     tg["notify"]["app_down"] = confirm("Notify: app_down?", default_yes=bool(tg["notify"].get("app_down", True)))
     tg["notify"]["iface_down"] = confirm("Notify: iface_down?", default_yes=bool(tg["notify"].get("iface_down", True)))
@@ -1855,6 +1954,15 @@ def _project_ready(root: Path) -> bool:
     return True
 
 def _panel_service(root: Path) -> bool:
+    if not repair_reviewed_source(root):
+        return False
+    try:
+        from scripts.security_state import apply as apply_security_permissions
+        
+        apply_security_permissions(root, deep=_svc_active("wg-panel.service") != "active")
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(f"Private storage permission check failed: {exc}")
+        return False
     database_url = _pg_panel_url(root)
     if not database_url:
         err("PostgreSQL is required. Existing SQLite installations: run sudo bash migrate.sh before starting the panel.")
@@ -1872,8 +1980,12 @@ def _panel_service(root: Path) -> bool:
         return False
 
     vpy = root / "venv" / "bin" / "python"
-    svc_user = ask("Service user", default="root", show_default=True).strip() or "root"
-    svc_group = ask("Service group", default="root", show_default=True).strip() or "root"
+    try:
+        verify_venv(root / "venv")
+        service_policy = root_service_directives("panel", root)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(f"Root runtime verification failed: {exc}")
+        return False
 
     unit = f"""[Unit]
 Description=WG Panel (app.py launcher)
@@ -1888,20 +2000,17 @@ ExecStart={vpy} {root}/app.py
 Restart=always
 RestartSec=5
 TimeoutStopSec=60
-User={svc_user}
-Group={svc_group}
 LimitNOFILE=1048576
-UMask=0077
-CPUAccounting=yes
-MemoryAccounting=yes
-TasksAccounting=yes
-IOAccounting=yes
+{service_policy}
 
 [Install]
 WantedBy=multi-user.target
 """
     path = Path("/etc/systemd/system/wg-panel.service")
-    _write(path, unit)
+    try:
+        write_unit(path, unit)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
     ok(f"Wrote: {_paths(str(path))}")
     return True
 
@@ -1948,8 +2057,14 @@ def _bot_service(root: Path) -> bool:
         return False
 
     vpy = root / "venv" / "bin" / "python"
-    svc_user = ask("Service user", default="root", show_default=True).strip() or "root"
-    svc_group = ask("Service group", default="root", show_default=True).strip() or "root"
+    try:
+        from scripts.permission_policy import repair_private
+        repair_private(root,deep=False)
+        verify_venv(root / "venv")
+        service_policy = root_service_directives("bot", root)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(f"Root runtime verification failed: {exc}")
+        return False
 
     unit = f"""[Unit]
 Description=WG Panel Telegram Bot
@@ -1964,22 +2079,13 @@ ExecStart={vpy} {root}/telegram_bot.py
 Restart=always
 RestartSec=5
 TimeoutStopSec=60
-User={svc_user}
-Group={svc_group}
 LimitNOFILE=1048576
-UMask=0077
-CPUAccounting=yes
-MemoryAccounting=yes
-TasksAccounting=yes
-IOAccounting=yes
+{service_policy}
 
 [Install]
 WantedBy=multi-user.target
 """
     svc_path = Path("/etc/systemd/system/wg-panel-bot.service")
-    _write(svc_path, unit)
-    ok(f"Wrote: {_paths(str(svc_path))}")
-
     ps = load_json(root / "instance" / "panel_settings.json", {})
     tls_enabled = bool(ps.get("tls_enabled", False))
     https_port = int(ps.get("https_port") or 443)
@@ -2010,7 +2116,7 @@ WantedBy=multi-user.target
 
     env = parse_env((root / ".env").read_text(encoding="utf-8") if (root / ".env").exists() else "")
     default_api_key = (env.get("API_KEY") or "").strip()
-    panel_api_key = ask("Panel API key (bot heartbeat)", default=default_api_key, show_default=True).strip() or default_api_key
+    panel_api_key = _ask_secret("Panel API key (bot heartbeat)", default_api_key).strip() or default_api_key
 
     override_dir = Path("/etc/systemd/system/wg-panel-bot.service.d")
     override_path = override_dir / "override.conf"
@@ -2024,6 +2130,9 @@ WantedBy=multi-user.target
         pass
     no_proxy = ",".join(no_proxy_hosts)
 
+    if any(not re.fullmatch(r'[A-Za-z0-9_:.@/+=,\[\]~?&-]{1,2048}', value) for value in (panel_base_url, panel_api_key, no_proxy)):
+        err("Unsupported service environment value; review the bot URL and API key.")
+        return False
     override = (
         "[Service]\n"
         f'Environment="PANEL_BASE_URL={panel_base_url}"\n'
@@ -2031,11 +2140,13 @@ WantedBy=multi-user.target
         f'Environment="NO_PROXY={no_proxy}"\n'
         f'Environment="no_proxy={no_proxy}"\n'
     )
-    _write(override_path, override)
     try:
-        os.chmod(override_path, 0o600)
-    except Exception:
-        pass
+        override_dir.mkdir(mode=0o700, exist_ok=True)
+        write_unit(override_path, override, mode=0o600)
+        write_unit(svc_path, unit)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
+    ok(f"Wrote: {_paths(str(svc_path))}")
     ok(f"Wrote: {_paths(str(override_path))}")
 
     hb_path = root / "instance" / "telegram_heartbeat.json"
@@ -2067,11 +2178,30 @@ def _service_option(root: Path):
         pause()
         return
 
+    transport = parse_env(readtext(root / '.env'))
+    for key in ('WG_REQUIRE_HTTPS', 'WG_REQUIRE_NODE_HTTPS'):
+        mode = (transport.get(key) or 'auto').strip().lower()
+        if mode in ('0', 'auto'):
+            warn(key + ': HTTP compatibility enabled. Protect the management network and migrate to HTTPS.')
+        else:
+            info(key + ': strict HTTPS. Verify the TLS endpoint before restarting.')
+    if (transport.get('WG_REQUIRE_HTTPS') or 'auto').strip() in ('0','auto') and transport.get('SECURE_COOKIES') == '1' and not _panel_tls(root)[0]:
+        warn('Forced secure cookies prevent direct HTTP login. Use HTTPS or review SECURE_COOKIES in Edit .env.')
+    if (transport.get('WG_REQUIRE_HTTPS') or 'auto').strip() == '1' and not _panel_tls(root)[0]:
+        warn('Native TLS is not available. Strict mode requires a correctly configured HTTPS reverse proxy.')
+        if not confirm('Verified HTTPS reverse proxy is ready?', default_yes=False):
+            pause()
+            return
     if not _panel_service(root):
         pause()
         return
 
-    _quick_bar(["systemctl", "daemon-reload"], "systemctl daemon-reload")
+    reload_rc, _ = _quick_bar(["systemctl", "daemon-reload"], "systemctl daemon-reload")
+    if reload_rc:
+        err("systemd reload failed; service was not restarted."); pause(); return
+    try: verify_effective("wg-panel.service", "panel", root)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); pause(); return
     _quick_bar(["systemctl", "enable", "wg-panel.service"], "Enable wg-panel.service")
     _quick_bar(["systemctl", "restart", "wg-panel.service"], "Restart wg-panel.service")
     rc, out = _quick_bar(["systemctl", "is-active", "wg-panel.service"], "Check wg-panel.service")
@@ -2099,6 +2229,9 @@ def setup_background_services(root: Path) -> bool:
     info("Provisioning and usage monitoring are required for reseller operations; bot tokens are optional.")
     if not confirm("Install/update and enable all four background services?", default_yes=True):
         return False
+    try: verify_venv(root / "venv")
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
     rc = _live([str(python), str(installer), "--install", "--python", str(python)],
                "Install background services", timeout=600)
     if rc:
@@ -2235,7 +2368,12 @@ def telegram_option(root: Path):
         pause()
         return
 
-    _quick_bar(["systemctl", "daemon-reload"], "systemctl daemon-reload")
+    reload_rc, _ = _quick_bar(["systemctl", "daemon-reload"], "systemctl daemon-reload")
+    if reload_rc:
+        err("systemd reload failed; service was not restarted."); pause(); return
+    try: verify_effective("wg-panel-bot.service", "bot", root)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); pause(); return
     _quick_bar(["systemctl", "enable", "wg-panel-bot.service"], "Enable wg-panel-bot.service")
     _quick_bar(["systemctl", "restart", "wg-panel-bot.service"], "Restart wg-panel-bot.service")
     rc, out = _quick_bar(["systemctl", "is-active", "wg-panel-bot.service"], "Check wg-panel-bot.service")
@@ -2334,7 +2472,7 @@ def install_everything():
         c("This runs a complete setup in the correct order.", BR_WHT),
         c("The chosen directory becomes your active project root.", BR_GRN),
         c("WireGuard interfaces and AmneziaWG runtime are optional.", BR_WHT),
-        c("You can skip any step by answering n.", BR_YEL),
+        c("Optional configuration steps can be skipped; required dependencies cannot.", BR_YEL),
     ], border_color=BR_CYN))
 
     if not confirm("Continue?", True):
@@ -2342,8 +2480,8 @@ def install_everything():
         pause()
         return
 
-    if confirm("Step 1: Install system requirements (apt)?", True):
-        install_requirements()
+    if not install_requirements(automatic=True):
+        return
 
     if confirm("Select verified project directory?", True):
         if not clone_repo():
@@ -2353,13 +2491,12 @@ def install_everything():
 
     root = get_project()  
 
-    if confirm("Step 3: Create venv + pip install?", True):
-        if not _venv_requirements(root):
-            return
-        root = get_project()
+    if not _venv_requirements(root, automatic=True):
+        return
+    root = get_project()
 
-    if confirm("Step 4: Create/Update .env?", True):
-        env_setup(root)
+    if not (root / ".env").is_file() or confirm("Step 4: Create/Update .env?", True):
+        if not env_setup(root): return
 
     if confirm("Step 4b: Setup WireGuard interface now (create .conf + NAT)?", False):
         wireguard_setup(get_project())
@@ -2412,8 +2549,10 @@ def edit_env(root: Path):
     values.setdefault("LOG_LEVEL", "INFO")
     values.setdefault("SECURE_COOKIES", "1")
     values.setdefault("WIREGUARD_CONF_PATH", "/etc/wireguard")
-    values.setdefault("SETUP_TOKEN", "")
+    values["SETUP_TOKEN"] = values.get("SETUP_TOKEN") or secrets.token_urlsafe(32)
     values.setdefault("TG_HEARTBEAT_SEC", "60")
+    values.setdefault("WG_REQUIRE_HTTPS", "auto")
+    values.setdefault("WG_REQUIRE_NODE_HTTPS", "auto")
 
     def preview() -> str:
         return _env_text(values)
@@ -2434,6 +2573,8 @@ def edit_env(root: Path):
             f"{c('7)', BR_CYN)} WIREGUARD_CONF_PATH",
             f"{c('8)', BR_CYN)} SETUP_TOKEN",
             f"{c('9)', BR_CYN)} TG_HEARTBEAT_SEC",
+            f"{c('10)', BR_CYN)} Panel transport (HTTPS / HTTP)",
+            f"{c('11)', BR_CYN)} Remote node transport (HTTPS / HTTP)",
             "",
             c("Extra:", BR_WHT),
             f"{c('R', BR_GRN)} Regenerate a key (1/2/3)",
@@ -2485,9 +2626,16 @@ def edit_env(root: Path):
             "7": "WIREGUARD_CONF_PATH",
             "8": "SETUP_TOKEN",
             "9": "TG_HEARTBEAT_SEC",
+            "10": "WG_REQUIRE_HTTPS",
+            "11": "WG_REQUIRE_NODE_HTTPS",
         }
         if ch in mapping:
             k = mapping[ch]
+            if k in {"WG_REQUIRE_HTTPS", "WG_REQUIRE_NODE_HTTPS"}:
+                values[k] = _transport_choice(k, values.get(k, "auto"))
+                if k == "WG_REQUIRE_HTTPS" and values[k] != "1" and values.get("SECURE_COOKIES") == "1":
+                    warn("Forced secure cookies prevent ordinary HTTP login. Change option 6 only if you intend direct HTTP access.")
+                continue
             if k in {"FLASK_SECRET_KEY", "FERNET_KEY", "API_KEY", "DATABASE_URL", "SETUP_TOKEN"}:
                 if k == "FERNET_KEY" and not confirm("Replace encryption key only on a fresh installation?", default_yes=False):
                     continue
@@ -2507,7 +2655,10 @@ def _edit_json(title: str, path: Path, obj: dict, schema_fields: List[Tuple[str,
         return cur, parts[-1]
 
     def render_preview() -> str:
-        return json.dumps(obj, indent=2, ensure_ascii=False)
+        preview = dict(obj)
+        if 'bot_token' in preview:
+            preview['bot_token'] = '[configured]' if preview['bot_token'] else ''
+        return json.dumps(preview, indent=2, ensure_ascii=False)
 
     while True:
         clear()
@@ -2521,7 +2672,7 @@ def _edit_json(title: str, path: Path, obj: dict, schema_fields: List[Tuple[str,
             if th == "bool":
                 v_txt = c("true", BR_GRN) if bool(v) else c("false", BR_RED)
             else:
-                v_txt = c(str(v), BR_WHT)
+                v_txt = c('[configured]' if v else '(not set)', BR_WHT) if kp == 'bot_token' else c(str(v), BR_WHT)
             lines.append(f"{c(str(idx)+')', BR_CYN)} {kp} = {v_txt}")
 
         lines.append("")
@@ -2564,7 +2715,8 @@ def _edit_json(title: str, path: Path, obj: dict, schema_fields: List[Tuple[str,
                                 allow_blank=True, show_default=True)
                     parent[k] = v
                     continue
-                parent[k] = ask(f"Set {kp}", default=str(cur or ""), show_default=True)
+                parent[k] = (_ask_secret(f"Set {kp}", str(cur or "")) if kp == 'bot_token' else
+                             ask(f"Set {kp}", default=str(cur or ""), show_default=True))
                 continue
 
         warn("Invalid option.")
@@ -3631,7 +3783,7 @@ def _run_coordinated_update(root, archive=None, tag='latest'):
     cmd=[str(python if python.is_file() else Path(sys.executable)),str(helper),'--root',str(root),
          '--repo','Azumi67/WG_Panel','--scope','panel','--status',str(root/'instance'/'update_status.json'),'--target',tag]
     if archive:cmd.extend(['--archive',str(archive)])
-    rc=_live(cmd,'Coordinated code-only deployment')
+    rc=_live(cmd,'Coordinated authenticated upgrade')
     if rc:err('Deployment failed or requires manual migration. Check instance/update_status.json and service journals.')
     else:ok('Code deployment and service startup checks completed.')
     return rc==0
@@ -4005,8 +4157,10 @@ def _wgpanel_command(root: Path):
     target = Path("/usr/local/bin/wgpanel")
     script_path = (root / "wg.py").resolve() if (root / "wg.py").is_file() else Path(__file__).resolve()
 
-    if _already_installed(target, script_path):
-        return
+    if target.is_symlink():
+        warn("wgpanel launcher is a symlink; not replacing it."); return
+    if target.exists() and not _already_installed(target, script_path):
+        warn("wgpanel launcher belongs to another installation; not replacing it."); return
     if not isitroot():
         return
 
@@ -4015,15 +4169,18 @@ def _wgpanel_command(root: Path):
     wrapper = f"""#!/usr/bin/env bash
 set -euo pipefail
 
+umask 077
 VENV_PY={shlex.quote(str(vpy))}
 SCRIPT={shlex.quote(str(script_path))}
+GUARD={shlex.quote(str(root / "scripts/root_service_policy.py"))}
+VENV={shlex.quote(str(root / "venv"))}
 
-if [ -x "$VENV_PY" ]; then
-  exec "$VENV_PY" "$SCRIPT" "$@"
+if [ -x "$VENV_PY" ] && /usr/bin/python3 -I -S "$GUARD" check-venv "$VENV"; then
+  exec "$VENV_PY" -E -s "$SCRIPT" "$@"
 fi
 
 if command -v python3 >/dev/null 2>&1; then
-  exec python3 "$SCRIPT" "$@"
+  exec /usr/bin/python3 -E -s "$SCRIPT" "$@"
 fi
 
 echo "ERROR: python3 not found."
@@ -4032,8 +4189,7 @@ exit 127
 """
 
     try:
-        _write(target, wrapper)
-        target.chmod(0o755)
+        write_unit(target, wrapper, mode=0o755)
     except Exception:
         return
 
@@ -4196,6 +4352,7 @@ def main_menu():
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     root = get_project()
 
     _wg_binary()
