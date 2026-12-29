@@ -1,0 +1,113 @@
+/* Scoped to reseller Nova; native controls remain available in Modern. */
+.nr-select[hidden],.rb-page [hidden]{display:none!important}
+html[data-layout=nova] .nr-native-hidden{display:none!important}
+.nr-select{display:block;position:relative;min-width:0;width:100%;font-size:13px}
+.nr-select-button{width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid var(--nv-line,#66677e);border-radius:8px;background:var(--nv-field,var(--ops-inset));color:var(--nv-text,var(--ops-ink));font:inherit;text-align:left;cursor:pointer}
+.nr-select-button:focus-visible,.nr-select-menu button:focus-visible{outline:2px solid var(--nv-accent,#9b83de);outline-offset:-2px}
+.nr-select-button i{font-size:10px;color:var(--nv-muted);transition:transform .15s}
+.nr-select-button[aria-expanded=true] i{transform:rotate(180deg)}
+.nr-select-menu{position:absolute;z-index:110;inset:calc(100% + 5px) 0 auto;min-width:100%;max-height:230px;overflow:auto;display:grid;gap:3px;padding:5px;border:1px solid var(--nv-line);border-radius:10px;background:var(--nv-card,var(--ops-surface));box-shadow:0 12px 30px #0003}
+.nr-select-menu.nr-above{inset:auto 0 calc(100% + 5px)}
+.nr-select-menu button{display:block;padding:9px 10px;border:0;border-radius:6px;background:transparent;color:var(--nv-text,var(--ops-ink));font:inherit;text-align:left;cursor:pointer}
+.nr-select-menu button[aria-selected=true]{background:color-mix(in srgb,var(--nv-accent,#9b83de) 16%,var(--nv-card));color:var(--nv-accent);font-weight:650}
+.nr-select-menu button:hover{background:var(--nv-field)}
+html[data-layout=nova][data-theme] body.rp-tenant-page .nova-tenant-activity .nra-metrics>div{--nra-tone:var(--nv-accent,#a88adb);min-height:62px!important;padding:9px 12px!important;grid-template-columns:34px minmax(0,1fr);gap:2px 9px!important}
+html[data-layout=nova][data-theme] body.rp-tenant-page .nova-tenant-activity .nra-metrics>div[data-tone=blue]{--nra-tone:#83b4e6}
+html[data-layout=nova][data-theme] body.rp-tenant-page .nova-tenant-activity .nra-metrics>div[data-tone=mint]{--nra-tone:#83d2bd}
+html[data-layout=nova][data-theme=light] body.rp-tenant-page .nova-tenant-activity .nra-metrics>div[data-tone=blue]{--nra-tone:#326ba8}
+html[data-layout=nova][data-theme=light] body.rp-tenant-page .nova-tenant-activity .nra-metrics>div[data-tone=mint]{--nra-tone:#22765e}
+html[data-layout=nova][data-theme] body.rp-tenant-page .nova-tenant-activity .nra-metrics>div>i{color:var(--nra-tone)!important;background:color-mix(in srgb,var(--nra-tone) 13%,transparent)!important;width:34px;height:34px;font-size:15px;animation:nra-enter .45s ease both}
+html[data-layout=nova][data-theme] body.rp-tenant-page .nova-tenant-activity .nra-metrics strong{font-size:14px!important;color:var(--nra-tone)!important;line-height:1.3}
+@keyframes nra-enter{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:none}}
+.rb-history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.rb-history-head h2{margin-right:0!important}.rb-inspect-actions{display:flex;gap:8px;flex-wrap:wrap}.rb-verified{color:#22765e}.rb-inspection{display:grid;gap:9px;white-space:normal!important}.rb-inspection small{display:block}.rb-schedule-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}.rb-schedule-facts>div{display:flex;align-items:center;gap:9px;min-width:0;border:1px solid var(--rb-line);border-radius:8px;padding:9px 12px;background:var(--rb-soft)}.rb-schedule-facts>div>i{color:var(--rb-accent);font-size:15px}.rb-schedule-facts>div>span{display:grid;gap:3px;font-size:12px;color:var(--rb-muted);min-width:0}.rb-schedule-facts strong{font-size:14px;color:var(--rb-text);overflow-wrap:anywhere}.rb-schedule-switch{position:relative;display:flex!important;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--rb-line);border-radius:9px;background:var(--rb-soft);cursor:pointer}.rb-schedule-switch>span:first-child{display:grid;gap:4px}.rb-schedule-switch input{position:absolute;opacity:0;width:1px;height:1px}.rb-switch-track{flex:0 0 42px;height:26px;border-radius:9px;background:var(--rb-soft);border:1px solid var(--rb-line);position:relative}.rb-switch-track:after{content:'';position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:5px;background:#a4a8b7;transition:transform .18s}.rb-schedule-switch input:checked+.rb-switch-track{background:#7957bd;border-color:#7957bd}.rb-schedule-switch input:checked+.rb-switch-track:after{transform:translateX(16px);background:white}.rb-schedule-switch input:focus-visible+.rb-switch-track{outline:2px solid var(--rb-accent);outline-offset:3px}
+html[data-layout=nova] .rb-page .rb-inspection .rb-verified{color:#83d2bd}html[data-layout=nova][data-theme=light] .rb-page .rb-inspection .rb-verified{color:#22765e}
+html[data-layout=nova] .rb-page .rb-card .rb-schedule-facts>div{background:var(--ops-inset);border-color:var(--ops-border)}html[data-layout=nova] .rb-page .rb-schedule-switch{background:var(--ops-inset);border-color:var(--ops-border)}html[data-layout=nova] .rb-page .rb-inspection{padding:14px!important}
+html[data-layout=nova] .rb-page .rb-file-review{padding:7px 12px;min-height:42px}html[data-layout=nova] .rb-page .rb-file-review button{min-height:32px}
+html[data-layout=nova] .rb-page .rb-card footer{flex-wrap:wrap}
+@media(max-width:650px){.rb-history-head>button{width:auto}.rb-schedule-facts{grid-template-columns:1fr 1fr}.rb-schedule-facts>div{padding:8px}.rb-page .rb-inspect-actions button{width:100%}.nr-select-menu{max-height:160px}}
+@media(prefers-reduced-motion:reduce){.nra-metrics i,.nr-select-button i,.rb-switch-track:after{animation:none!important;transition:none!important}}
+
+html[data-layout=nova][data-theme][data-design] body[data-page] #nova-telegram-studio .rp-telegram-card:has(.nr-select-button[aria-expanded=true]){overflow:visible!important}
+html[data-layout=nova] .nova-tenant-activity .rp-page-controls>.nr-select{width:auto;min-width:100px}
+
+/* Account management, scoped to Nova. */
+html[data-layout=nova] .np-account-dialog .rp-account-overview{gap:10px}
+html[data-layout=nova] .np-account-dialog .rp-account-overview .rp-access-card{padding:12px!important;border-radius:10px}
+html[data-layout=nova] .np-account-dialog .rp-access-heading{margin-bottom:10px;gap:9px}
+html[data-layout=nova] .np-account-dialog .rp-access-heading>i{font-size:16px}
+html[data-layout=nova] .np-account-dialog .rp-account-overview .rp-customer-shortcut{padding:9px 12px;min-height:0}
+html[data-layout=nova] .np-account-dialog .rp-access-heading h3{font-size:14px}
+html[data-layout=nova] .np-account-dialog .rp113-region form{display:flex;align-items:flex-end;gap:9px}
+html[data-layout=nova] .np-account-dialog .rp113-region .rp-field{flex:1;min-width:0;margin:0}
+html[data-layout=nova] .np-account-dialog .rp113-region form>button{min-height:40px;white-space:nowrap}
+html[data-layout=nova] .np-account-dialog .rp113-link-info{font-size:11px;margin-top:6px;color:var(--nv-muted)}
+html[data-layout=nova] .np-account-dialog .rp113-link-info summary{cursor:pointer}
+.nr-select-search{position:sticky;top:0;z-index:1;width:100%;min-width:0;padding:8px;border:1px solid var(--nv-line,#66677e);border-radius:6px;background:var(--nv-field,var(--ops-inset));color:var(--nv-text,var(--ops-ink));font:inherit}
+.nr-select-menu [hidden]{display:none!important}
+.rp113-telegram-groups{display:grid;gap:8px;margin:10px 0}.rp113-tg-group{border:1px solid var(--rp-line,#414459);border-radius:9px;padding:0 10px}.rp113-tg-group>summary{display:flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer;list-style:none}.rp113-tg-group>summary::-webkit-details-marker{display:none}.rp113-tg-group>summary>span{flex:1;font-weight:600}.rp113-tg-group>summary>small{color:var(--rp-muted);font-size:11px}.rp113-tg-group>summary>i{font-size:11px;color:var(--rp-muted)}.rp113-tg-group[open]>summary>i{transform:rotate(180deg)}.rp113-tg-group .rp-checks{margin:0 0 10px;gap:5px}.rp113-tg-group .rp-checks label{padding:7px 9px!important;min-height:0}
+@media(max-width:560px){html[data-layout=nova] .np-account-dialog .rp113-region form{flex-wrap:wrap}html[data-layout=nova] .np-account-dialog .rp113-region .rp-field{flex-basis:100%}}
+.nr-select-menu[hidden]{display:none!important}
+
+html[data-layout=nova] .np-account-dialog .rp113-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-layout=nova] .np-account-dialog .rp113-shortcuts .rp-customer-shortcut{margin:0;flex-wrap:wrap;gap:7px}
+html[data-layout=nova] .np-account-dialog .rp113-shortcuts .rp-customer-shortcut-copy{min-width:0;flex:1}
+.np-account-dialog .rp113-account-actions{border:1px solid var(--rp-line,#414459);border-radius:10px;padding:0 12px}.np-account-dialog .rp113-account-actions>summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:12px 0;list-style:none}.np-account-dialog .rp113-account-actions>summary::-webkit-details-marker{display:none}.np-account-dialog .rp113-account-actions>summary span{flex:1;font-weight:650}.np-account-dialog .rp113-account-actions>summary i{color:var(--rp-muted);font-size:12px}.np-account-dialog .rp113-account-actions[open]>summary i:last-child{transform:rotate(180deg)}.np-account-dialog .rp113-account-actions .rp-account-action-grid{padding-bottom:10px}
+@media(max-width:1000px){html[data-layout=nova] .np-account-dialog .rp113-shortcuts{grid-template-columns:1fr}}
+
+
+/* 11.4 · compact account action rail and Telegram permission rows. */
+.rp114-account-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid var(--ops-border,#414459);border-radius:9px;padding:8px 10px;background:var(--ops-inset,transparent)}
+.rp114-action-label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:650;color:var(--ops-ink,inherit)}
+.rp114-action-label i{color:var(--ops-accent,#a88adb)}
+.rp114-action-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp114-action-list form{margin:0!important;padding:0!important}
+.rp114-action-list .rp114-account-action{display:inline-flex;align-items:center;gap:6px;min-height:32px!important;padding:5px 9px!important;font-size:12px!important;white-space:nowrap}
+.rp114-account-action i{font-size:13px;color:var(--ops-accent,#a88adb)}.rp114-account-action.is-danger i{color:#df8496}
+.rp114-tg-master{display:flex!important;align-items:center;gap:10px;padding:10px 12px!important;border:1px solid var(--ops-border,#414459);border-radius:9px;background:var(--ops-inset,transparent);margin:0!important}
+.rp114-tg-copy{display:grid;gap:3px;flex:1;min-width:0}.rp114-tg-copy strong{font-size:13px}.rp114-tg-copy small{font-size:11px;color:var(--ops-muted,var(--rp-muted))}
+.rp114-tg-master input{margin:0!important;flex-shrink:0}.rp114-tg-symbol{display:inline-grid!important;place-items:center;flex:0 0 28px!important;width:28px;height:28px;border-radius:7px;color:var(--ops-accent,#a88adb);background:color-mix(in srgb,currentColor 12%,transparent)}
+.rp114-tg-symbol[data-tone=mint]{color:#379b87}.rp114-tg-symbol[data-tone=blue]{color:#568dcc}.rp114-tg-symbol[data-tone=amber]{color:#b48a51}
+html[data-theme=dark] .rp114-tg-symbol[data-tone=mint]{color:#83d2bd}html[data-theme=dark] .rp114-tg-symbol[data-tone=blue]{color:#89b9e9}html[data-theme=dark] .rp114-tg-symbol[data-tone=amber]{color:#e5bc83}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp113-telegram-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:7px;margin:9px 0!important}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp113-tg-group{padding:0!important;margin:0!important;min-height:0!important;background:var(--ops-inset)!important}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp113-tg-group>summary{display:flex!important;align-items:center!important;gap:8px!important;padding:8px 10px!important;min-height:42px!important;line-height:1.25!important;margin:0!important;font-size:13px!important}
+.rp113-tg-group>summary>.rp114-tg-title{flex:1;min-width:0}.rp113-tg-group>summary>small{font-variant-numeric:tabular-nums;white-space:nowrap}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp113-tg-group[open]{grid-column:1/-1}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp113-tg-group .rp-checks{padding:0 8px 8px!important;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px!important}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp113-tg-group .rp-checks label{min-height:35px!important;padding:6px 8px!important;font-size:12px!important}
+html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog .rp114-tg-health{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px!important;padding:0!important}.rp114-tg-health p{margin:0!important;font-size:12px!important}
+.rp114-tg-save{display:flex;justify-content:flex-end;margin-top:8px!important}
+@media(max-width:720px){html[data-layout=nova][data-theme]:root body .rp-desk dialog.np-account-dialog :is(.rp113-telegram-groups,.rp113-tg-group .rp-checks){grid-template-columns:minmax(0,1fr)!important}.rp114-action-list{width:100%}.rp114-action-list .rp114-account-action{white-space:normal}}
+
+/* 11.8: persistent header actions and account-wide password policy. */
+.rp-desk .rp-account-head .rp118-header-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto!important;min-width:0;margin-left:2px}
+.rp-desk .rp118-header-actions form{margin:0;display:flex;flex:0 0 auto}
+.rp-desk .rp118-header-actions .rp114-account-action{width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;justify-content:center;gap:0!important;border-radius:8px!important}
+.rp-desk .rp118-header-actions .rp114-account-action span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rp-desk .rp118-header-actions .rp114-account-action i{font-size:14px!important}
+.rp-desk .rp118-header-actions .rp114-account-action.is-danger i{color:#df8496!important}
+.rp-desk .rp118-header-actions .rp114-account-action:focus-visible{outline:2px solid var(--nv-accent,#a88adb);outline-offset:2px}
+.rp-desk dialog.rp118-password-dialog{box-sizing:border-box!important;width:min(420px,calc(100vw - 28px))!important;max-width:min(420px,calc(100vw - 28px))!important;height:auto!important;max-height:calc(100dvh - 28px)!important}
+.rp-desk .rp118-password-dialog .rp-dialog-head>div{flex:1;min-width:0}
+.rp-desk .rp118-password-body form{display:grid;gap:12px}.rp-desk .rp118-password-body form .rp-btn{justify-self:end}.rp-desk .rp118-password-body p{margin:0;font-size:12px}
+.rp-desk .rp118-password-trigger{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media(max-width:680px){.rp-desk .rp118-password-trigger span{display:none}.rp-desk .rp-account-head .rp118-header-actions{order:4;width:100%;justify-content:flex-end;margin:0}.rp-desk .rp-account-head>.rp-status{margin-left:auto!important}}
+
+/* 11.9: account hero actions and stable, in-place directory synchronization. */
+html[data-layout=nova][data-theme][data-design] body[data-page] .nova-partner[data-desk-tab=accounts] #nova-unified-header#nova-unified-header.np-header>.np-actions{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;justify-content:flex-end!important;align-items:center!important;gap:7px!important;width:max-content!important;max-width:100%!important}
+html[data-layout=nova] .nova-partner[data-desk-tab=accounts] .np-actions>.rp-btn{flex:0 0 auto!important;white-space:nowrap!important;min-width:0}
+html[data-layout=nova] .nova-partner[data-desk-tab=accounts] .np-actions>.rp118-password-trigger{width:var(--nuh-button,38px)!important;min-width:var(--nuh-button,38px)!important;justify-content:center!important;padding:0!important}
+html[data-layout=nova] .rp119-password-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rp119-directory-meta{display:flex;gap:9px;align-items:center;justify-content:flex-end;min-width:0}.rp119-directory-meta small{white-space:nowrap}
+html[data-layout=nova] .nova-partner .rp119-sync{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px!important;height:28px!important;width:106px;flex:0 0 106px;padding:3px 5px!important;font-size:11px!important;font-weight:500;color:var(--ops-muted);background:transparent;border-color:transparent;white-space:nowrap}
+html[data-layout=nova] .nova-partner .rp119-sync[hidden]{display:none!important}
+html[data-layout=nova] .nova-partner .rp119-sync:hover,html[data-layout=nova] .nova-partner .rp119-sync:focus-visible{border-color:var(--ops-border);background:var(--ops-inset)}
+html[data-layout=nova] .nova-partner .rp119-sync[data-state=pending],html[data-layout=nova] .nova-partner .rp119-sync[data-state=error]{color:var(--ops-accent)}
+html[data-layout=nova] .nova-partner .rp119-sync[aria-busy=true] i{animation:rp119-spin 1.2s linear infinite}
+@keyframes rp119-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] .nova-partner .rp119-sync i{animation:none!important}}
+/* Reserve room for changing worker labels so health updates do not reflow the toolbar. */
+html[data-layout=nova] .nova-partner [data-rp-directory-health]>[data-rp-health]{display:inline-block;box-sizing:border-box;width:clamp(126px,13vw,190px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+html[data-layout=nova] .nova-partner [data-rp-directory-health]>[data-rp-health]::before{display:inline-block}
+@container(max-width:1050px){html[data-layout=nova][data-theme][data-design] body[data-page] .nova-partner[data-desk-tab=accounts] #nova-unified-header#nova-unified-header.np-header>.np-actions{justify-self:start!important;justify-content:flex-start!important}}
+@container(max-width:420px){html[data-layout=nova] .nova-partner .np-directory-head{flex-wrap:wrap}.rp119-directory-meta{margin-left:auto}}

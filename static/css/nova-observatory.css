@@ -1,0 +1,122 @@
+/* Observatory: dedicated Nova composition, existing data/action IDs unchanged. */
+.nova-obs-art,.no-metric-art,.no-protocol{display:none}
+html[data-layout=nova][data-theme]{--obs-mint:var(--nv-good,#81dfc6);--obs-violet:var(--nv-accent,#bd9af7);--obs-blue:var(--nv-info,#8cb9f2);--obs-amber:var(--nv-warn,#f0c27d);--obs-surface:var(--nv-card,#1a1e2c);--obs-raised:var(--nv-field,#242a3d);--obs-line:var(--nv-line,#363d52);--obs-ink:var(--nv-text,#f0edf9);--obs-muted:var(--nv-muted,#aeb6cc);--obs-bg:var(--nv-bg,#121521);--obs-track:var(--nv-raised,#383e51)}
+html[data-layout=nova][data-theme=light]{--obs-mint:var(--nv-good,#08795e);--obs-violet:var(--nv-accent,#7047bb);--obs-blue:var(--nv-info,#2e65ac);--obs-amber:var(--nv-warn,#93600e);--obs-surface:var(--nv-card,#fff);--obs-raised:var(--nv-field,#f1edf9);--obs-line:var(--nv-line,#dcd8e8);--obs-ink:var(--nv-text,#242438);--obs-muted:var(--nv-muted,#58627a);--obs-bg:var(--nv-bg,#f4f3f8);--obs-track:var(--nv-raised,#e1ddec)}
+/* Match the old desktop rules' specificity, but replace the rail entirely. */
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard{display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)!important;grid-template-areas:'hero hero' 'strip strip' 'metrics metrics' 'traffic resources' 'health connections' 'telegram attention' 'shortcuts shortcuts' 'footer footer'!important;grid-template-rows:none!important;gap:14px!important;align-items:stretch!important;max-width:1800px;margin:0 auto!important;color:var(--obs-ink)}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard :is(.nx-dashboard-grid,.nx-status-column){display:contents!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-insight-heading{display:none!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-page-head{grid-area:hero!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-health-strip{grid-area:strip!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metrics{grid-area:metrics!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-traffic{grid-area:traffic!important;align-self:stretch!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-resource-panel{grid-area:resources!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-panel-center{grid-area:health!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-connections{grid-area:connections!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram{grid-area:telegram!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-attention{grid-area:attention!important}
+html[data-layout=nova][data-theme] #nx-dashboard .ws-shortcuts{grid-area:shortcuts!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-dashboard-footer{grid-area:footer!important;margin:0!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-mobile-search{grid-area:search}
+html[data-layout=nova][data-theme] #nx-dashboard :is(.nx-surface,.nova-resource-panel,.nx-metric){background:var(--obs-surface)!important;border:1px solid var(--obs-line)!important;border-radius:15px!important;min-width:0;box-shadow:0 5px 22px #12122609!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-surface h2,html[data-layout=nova][data-theme] #nx-dashboard .nova-resource-panel h2{font-size:16px!important;font-weight:650!important;letter-spacing:-.015em;margin:0!important;line-height:1.3;color:var(--obs-ink)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-heading-icon{margin-right:8px;color:var(--obs-violet)}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{display:grid!important;grid-template-columns:minmax(220px,1fr) minmax(240px,1.35fr) auto!important;grid-template-areas:'copy art actions';min-height:166px!important;padding:12px 20px!important;border-radius:16px!important;gap:12px!important;background:linear-gradient(115deg,var(--obs-surface),var(--obs-raised))!important;overflow:hidden!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-copy{grid-area:copy!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-copy h1{font-size:clamp(25px,2.2vw,34px)!important;line-height:1.13;margin:5px 0!important;color:var(--obs-ink)}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-copy .ws-eyebrow{font-size:9px!important;letter-spacing:.15em!important;color:var(--obs-violet)}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-copy p{font-size:12px!important;line-height:1.5;color:var(--obs-muted)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-hero .nova-section-art{display:none!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-obs-art{display:block!important;grid-area:art;width:100%;height:154px;max-width:520px;justify-self:center;color:var(--obs-violet);overflow:visible;pointer-events:none}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-page-actions{grid-area:actions!important;display:grid!important;gap:8px!important;justify-content:stretch!important;margin:0!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-page-actions .nx-button{white-space:nowrap;justify-content:center;min-height:38px;border-radius:9px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates>span:first-child i{color:var(--obs-mint)}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates>span:last-child i{color:var(--obs-violet)}
+/* Four distinct glyphs, paired with real numerical values. */
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric{display:grid!important;grid-template-columns:32px minmax(0,1fr) 64px;grid-template-rows:auto;align-items:start!important;gap:9px!important;padding:15px 12px 14px!important;min-height:108px!important;overflow:hidden!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric>div{min-width:0}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric>div>span{font-size:11px!important;line-height:1.3;color:var(--obs-muted)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric strong{font-size:clamp(19px,1.7vw,27px)!important;line-height:1.2;white-space:normal!important;overflow-wrap:anywhere;letter-spacing:-.03em;color:var(--obs-ink)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric small{display:block!important;position:static!important;max-width:none!important;font-size:10px!important;line-height:1.4;margin-top:7px;color:var(--obs-muted)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric canvas{visibility:hidden!important;pointer-events:none}
+html[data-layout=nova][data-theme] #nx-dashboard .no-metric-art{display:block!important;width:64px;height:44px;align-self:center;color:var(--obs-violet)}
+html[data-layout=nova][data-theme] #nx-dashboard .no-sub{color:var(--obs-violet)}
+html[data-layout=nova][data-theme] #nx-dashboard .no-transfer{color:var(--obs-mint)}
+html[data-layout=nova][data-theme] #nx-dashboard .no-response{color:var(--obs-blue)}
+html[data-layout=nova][data-theme] #nx-dashboard .no-peer-lights{opacity:0}
+html[data-layout=nova][data-theme] #nx-dashboard[data-peer-active=true] .no-peer-lights{opacity:1}
+html[data-layout=nova][data-theme] #nx-dashboard:not([data-sub-active=true]) .no-access-light,html[data-layout=nova][data-theme] #nx-dashboard:not([data-metrics-live=true]) .no-response-light{opacity:.15}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-traffic .nx-card-head{margin-bottom:0!important;padding:16px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-chart-wrap{height:clamp(205px,16vw,260px)!important;min-height:0!important;padding:8px 16px 0!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-rx{color:var(--obs-mint)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-tx{color:var(--obs-violet)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .no-download{background:var(--obs-mint)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .no-upload{background:var(--obs-violet)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-resource-panel{padding:16px!important;display:flex!important;flex-direction:column;gap:12px!important;align-self:stretch}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-resource-panel>header{display:flex!important;align-items:center;gap:8px;margin:0!important;color:var(--obs-violet)}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-resource-panel>header small{margin-left:auto;font-size:10px;color:var(--obs-muted)}
+.no-gauges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.no-gauge{display:flex;flex-direction:column;align-items:center;min-width:0;gap:4px;border:1px solid var(--obs-line);background:var(--obs-raised);border-radius:12px;padding:10px 5px;color:var(--obs-violet);text-align:center}
+.no-gauge[data-resource=mem]{color:var(--obs-blue)}.no-gauge[data-resource=disk]{color:var(--obs-mint)}.no-gauge[data-level=high]{color:var(--obs-amber)}
+.no-gauge-ring{position:relative;width:min(100%,99px);aspect-ratio:1;margin:0 auto;display:grid;place-items:center}
+.no-gauge-ring svg{width:100%;height:100%;grid-area:1/1;overflow:visible}
+.no-gauge-ring strong{grid-area:1/1;font-size:clamp(16px,2vw,23px)!important;line-height:1;letter-spacing:-.04em;color:var(--obs-ink)!important;font-variant-numeric:tabular-nums;position:static!important}
+.no-gauge-track,.no-gauge-value{fill:none;stroke-width:7}.no-gauge-track{stroke:var(--obs-track)}.no-gauge-value{stroke:currentColor;stroke-linecap:round;transition:stroke-dasharray .5s ease,stroke .3s ease}
+.no-gauge[data-level=unknown] .no-gauge-value,.no-gauge[data-level=zero] .no-gauge-value{opacity:0}
+.no-gauge b{font-size:12px;color:var(--obs-ink);line-height:1.35}.no-gauge small{font-size:10px;color:var(--obs-muted);line-height:1.4}.no-gauge .nova-delta{font-size:10px;line-height:1.4;margin:0!important;color:var(--obs-muted)!important}
+.no-network{margin-top:auto;border-top:1px solid var(--obs-line);padding:13px 0 0;display:grid;gap:5px;min-width:0}
+.no-network>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;color:var(--obs-ink)}.no-network i{color:var(--obs-mint)}.no-network strong{margin-left:auto;color:var(--obs-mint)!important;font-size:18px;font-variant-numeric:tabular-nums}.no-network small,.no-network .nova-delta{font-size:10px;color:var(--obs-muted)}.no-network svg{width:100%;height:42px;stroke:var(--obs-mint);stroke-width:2;overflow:visible}
+/* Single health panel; keep Modern's original compact resource bars. */
+html[data-layout=nova][data-theme] #nx-dashboard .nx-panel-center{min-height:0!important;position:relative!important;display:flex!important;flex-direction:column;align-self:stretch}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-panel-center>.nx-card-head{padding:16px!important;display:flex!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-panel-center .nx-card-link{display:inline-flex!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-panel-center .nx-resources{display:none!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-health-body{display:grid!important;grid-template-columns:minmax(106px,.62fr) minmax(0,1.5fr)!important;align-items:center;gap:13px!important;padding:0 15px 15px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-health-ring{position:relative!important;inset:auto!important;margin:0 auto 9px!important;width:108px!important;height:108px!important;--nx-green:var(--obs-mint);--nx-amber:var(--obs-amber)}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-health-ring span{color:var(--obs-muted)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-ring-note{max-width:none!important;padding:0!important;margin:0!important;text-align:center!important;line-height:1.4;font-size:10px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-health-checks:not([hidden]){display:grid!important;gap:5px!important;max-height:none!important;padding:0!important;min-width:0;overflow:visible!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check{display:grid!important;grid-template-columns:15px minmax(0,1fr) auto!important;align-items:center!important;gap:7px!important;padding:6px 8px!important;border-radius:7px!important;min-width:0!important;font-size:11px!important;background:var(--obs-raised)!important;border:1px solid transparent!important;color:var(--obs-ink)!important;line-height:1.3}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check span{min-width:0;overflow-wrap:anywhere;font-size:11px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check b{font-size:10px!important;text-align:right;white-space:nowrap;color:var(--obs-muted)}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check[data-state=healthy] :is(i,b){color:var(--obs-mint)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check[data-state=review] :is(i,b){color:var(--obs-amber)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check[data-state=attention] :is(i,b){color:var(--ops-danger)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-text-button{margin-top:auto!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-system-details:not([hidden]){display:grid!important}
+html[data-layout=nova][data-theme] #nx-dashboard .no-protocol{display:inline-flex!important;vertical-align:middle;font-size:8px;font-weight:700;letter-spacing:.04em;border:1px solid var(--obs-line);border-radius:4px;padding:1px 4px;margin-left:5px;color:var(--obs-violet);background:var(--obs-raised)}
+html[data-layout=nova][data-theme] #nx-dashboard .no-protocol[data-protocol=awg]{color:var(--obs-mint)}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-connections{align-self:stretch!important;display:flex!important;flex-direction:column}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-peers-foot{margin-top:auto}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-attention:not(.is-clear){border-color:color-mix(in srgb,var(--obs-amber) 45%,var(--obs-line))!important}
+/* Motion is decorative and gated on real availability; no fake throughput. */
+@keyframes no-orbit{to{transform:rotate(360deg)}}
+@keyframes no-longitudes{0%,100%{transform:scaleX(.63)}50%{transform:scaleX(1)}}
+@keyframes no-pulse{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes no-packets{to{stroke-dashoffset:-169}}
+@keyframes no-sync{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){
+html[data-layout=nova]:not([data-workspace-motion=off]) #nx-dashboard .no-orbit{animation:no-orbit 22s linear infinite}
+html[data-layout=nova]:not([data-workspace-motion=off]) #nx-dashboard .no-longitudes{transform-origin:263px 78px;animation:no-longitudes 9s ease-in-out infinite}
+html[data-layout=nova]:not([data-workspace-motion=off]) #nx-dashboard :is(.no-node,.no-wifi,.no-response-light,.no-access-light){animation:no-pulse 3.6s ease-in-out infinite}
+html[data-layout=nova]:not([data-workspace-motion=off]) #nx-dashboard[data-traffic-active=true] .no-packets{animation:no-packets var(--no-flow-duration,5s) linear infinite}
+html[data-layout=nova]:not([data-workspace-motion=off]) #nx-dashboard[data-peer-active=true] .no-peer-lights{animation:no-pulse 3s ease-in-out infinite}
+html[data-layout=nova]:not([data-workspace-motion=off]) #nx-dashboard[data-refreshing=true] #nx-refresh i{animation:no-sync 1.3s linear infinite}
+html[data-layout=nova][data-workspace-motion=calm] #nx-dashboard :is(.no-orbit,.no-longitudes,.no-packets){animation-duration:24s!important}
+html[data-layout=nova][data-workspace-motion=calm] #nx-dashboard :is(.no-node,.no-wifi,.no-response-light,.no-access-light,.no-peer-lights){animation:none!important}
+}
+html[data-layout=nova] #nx-dashboard:not([data-traffic-active=true]) .no-packets{opacity:0!important}
+html[data-layout=nova] #nx-dashboard:not([data-metrics-live=true]) :is(.no-response-light,.no-wifi){animation:none!important;opacity:.35}
+html[data-layout=nova] #nx-dashboard:not([data-sub-active=true]) .no-access-light{animation:none!important;opacity:.2}
+html[data-layout=nova] #nx-dashboard[data-motion-paused=true] :is(.nova-obs-art,.no-metric-art,#nx-refresh) *{animation-play-state:paused!important}
+html[data-layout=nova][data-workspace-motion=off] .no-gauge-value{transition:none!important}
+@media(prefers-reduced-motion:reduce){.no-gauge-value{transition:none!important}}
+@media(max-width:1370px){html[data-layout=nova][data-theme] #nx-dashboard .nx-metric{grid-template-columns:28px minmax(0,1fr)!important;position:relative;padding-bottom:12px!important}html[data-layout=nova][data-theme] #nx-dashboard .no-metric-art{display:none!important}}
+@media(max-width:1100px){html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'hero' 'strip' 'metrics' 'traffic' 'resources' 'health' 'connections' 'telegram' 'attention' 'shortcuts' 'footer'!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-metric{grid-template-columns:28px minmax(0,1fr) 56px!important}html[data-layout=nova][data-theme] #nx-dashboard .no-metric-art{display:block!important;width:56px}html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:'copy art' 'actions art'!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-page-actions{display:flex!important;flex-wrap:wrap;justify-content:flex-start!important}}
+@media(max-width:760px){html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard{grid-template-areas:'search' 'hero' 'strip' 'metrics' 'traffic' 'resources' 'health' 'connections' 'telegram' 'attention' 'shortcuts' 'footer'!important;gap:11px!important}html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:5px!important;padding:15px!important}html[data-layout=nova][data-theme] #nx-dashboard .nova-obs-art{height:112px!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-page-actions{display:grid!important;grid-template-columns:1fr 1fr!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-metric{grid-template-columns:1fr!important;gap:5px!important;padding:12px!important;min-height:122px!important}html[data-layout=nova][data-theme] #nx-dashboard .no-metric-art{position:absolute;top:10px;right:10px;width:46px;height:30px}html[data-layout=nova][data-theme] #nx-dashboard .nx-metric-icon{margin:0!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-metric small{font-size:10px!important}html[data-layout=nova][data-theme] #nx-dashboard .nova-health-body{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-chart-wrap{height:205px!important}html[data-layout=nova][data-theme] #nx-dashboard .ws-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-traffic-controls{margin-top:8px!important}html[data-layout=nova][data-theme] #nx-dashboard .nx-health-inventory{display:none!important}}
+/* Container-width refinements override the older shared header layout. */
+@container (min-width:761px) and (max-width:1050px){html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{grid-template-columns:minmax(195px,1fr) minmax(190px,1.05fr) auto!important;grid-template-areas:'copy art actions'!important;min-height:148px!important}html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nova-obs-art{width:100%!important;min-width:0!important;max-width:100%!important;height:138px!important}html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-actions{width:auto!important;display:grid!important;grid-template-columns:1fr!important}}
+@media(min-width:1101px) and (max-width:1370px){html[data-layout=nova][data-theme] #nx-dashboard .nx-metric{grid-template-columns:28px minmax(0,1fr) 42px!important;gap:6px!important;padding:12px 8px!important}html[data-layout=nova][data-theme] #nx-dashboard .no-metric-art{display:block!important;width:42px!important;height:34px!important}}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-obs-art{min-width:0;max-width:100%!important}
+html[data-layout=nova][data-theme] #nx-dashboard .no-network{margin-top:12px;flex:1;align-content:start}
+html[data-layout=nova][data-theme] #nx-dashboard .no-network svg{height:clamp(36px,4vw,64px);margin-top:8px}

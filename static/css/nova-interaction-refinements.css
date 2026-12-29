@@ -1,0 +1,96 @@
+/* Nova interaction refinement. Keep existing color semantics, artwork
+   and layout families. Only the added payment affordance is shared. */
+.ns-visually-hidden {position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap!important}
+.ns-catalog-payment-settings,.ns-plan-payment-settings>a {display:inline-flex!important;align-items:center;justify-content:center;gap:6px;max-inline-size:100%;white-space:normal!important;text-align:center}
+.ns-plan-payment-settings {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px;border:1px solid var(--nv-line,var(--rp-line));border-radius:10px;margin-block-end:12px;background:var(--nv-card,var(--rp-card))}
+.ns-plan-payment-settings>div {flex:1 1 190px;min-inline-size:0;display:grid;gap:4px}
+.ns-plan-payment-settings small {color:var(--nv-muted,var(--rp-muted));line-height:1.45}
+.ns-plan-payment-settings>a {flex:0 1 auto}
+html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog .ns-plan-help {
+  display:block!important;align-self:start!important;min-height:0!important;height:auto!important;padding:0 8px!important;margin:5px 0 9px!important;
+  background:transparent!important;border:1px solid var(--nv-line)!important
+}
+html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog .ns-plan-help>summary {
+  display:list-item!important;min-height:0!important;height:auto!important;padding:7px 3px!important;margin:0!important;
+  line-height:1.4!important;font-size:13px!important;color:var(--nv-accent)!important;cursor:pointer
+}
+html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog .ns-plan-help>p {
+  padding:0 4px 8px!important;margin:0!important;color:var(--nv-muted)!important;font-size:13px!important
+}
+/* The form's prior outer border touched its labels due to a competing
+   zero-padding grid rule. Remove that redundant border, not the controls. */
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal .interface-studio>.ncw-art {display:none!important}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal .interface-studio>h2 {
+  padding-inline-end:54px!important;padding-inline-start:0!important;min-height:34px!important;overflow-wrap:anywhere
+}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal .interface-studio>p {padding-inline:0!important;line-height:1.5!important}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-form .iface-create-grid {
+  border:0!important;background:transparent!important;padding:0!important;gap:12px 14px!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important
+}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-form .iface-dns-row {grid-column:1/-1!important;order:1}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-form .iface-auto-up-row {order:2}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-form .form-group>label {line-height:1.4!important}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-form .iface-protocol-picker {
+  min-inline-size:0;max-inline-size:100%;margin-inline:0!important
+}
+html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-close {inset-inline-end:13px!important;inset-inline-start:auto!important}
+@media (max-width:600px) {
+  html[data-layout=nova][data-theme][data-design] body #iface-create-modal #iface-create-form .iface-create-grid {grid-template-columns:minmax(0,1fr)!important}
+  .ns-plan-payment-settings>a {flex:1 1 100%;min-block-size:44px}
+}
+/* Stronger readable light palette. Text and control outlines are distinct
+   from the lower-contrast, decorative room artwork. No dark palette changes. */
+html:is([data-layout=nova],[data-design=nova])[data-theme=light] {
+  --nv-bg:#eef1f5;--nv-card:#fff;--nv-field:#f1f3f7;--nv-raised:#e5e9f0;
+  --nv-line:#a9b1bf;--nv-control:#748092;--nv-text:#172033;--nv-muted:#414c60;
+  --nv-accent:#60399c;--nv-primary:#60399c;--nv-selected:#eae2f7;
+}
+html[data-layout=nova][data-theme=light][data-design] body :is(.rp-plan-dialog,.finance-dialog,#iface-create-modal) :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=button],[type=submit],[type=reset],[readonly],[disabled]),textarea:not([disabled],[readonly]),select:not([disabled])) {
+  background:#fff!important;color:var(--nv-text)!important;border-color:var(--nv-control)!important
+}
+html[data-layout=nova][data-theme=light][data-design] body :is(.rp-plan-dialog,.finance-dialog,#iface-create-modal) :is(input,textarea)::placeholder {
+  color:var(--nv-muted)!important;opacity:1!important
+}
+html[data-layout=nova][data-theme=light][data-design] body #iface-create-modal #iface-create-form :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea).input {background:#fff!important;color:var(--nv-text)!important;border-color:var(--nv-control)!important}
+html[data-layout=nova][data-theme=light][data-design] body .rp-desk dialog.rp-plan-dialog :is(.ns-plan-nav>button,.rp-plan-interface,.ns-plan-payment-settings) {border-color:var(--nv-line)!important}
+html[data-layout=nova][data-theme=light][data-design] body .rp-desk dialog.rp-plan-dialog .ns-plan-nav>button[aria-pressed=true] {border-color:var(--nv-accent)!important;color:var(--nv-accent)!important}
+html[data-layout=nova][data-theme=light][data-design] body.peers-page .nova-peer-workspace .peer-search-field {
+  background:white!important;border:1px solid var(--nv-control)!important;box-shadow:none!important;padding-inline:10px!important;
+  display:flex!important;align-items:center!important;gap:8px!important
+}
+html[data-layout=nova][data-theme=light][data-design] body.peers-page .nova-peer-workspace .peer-search-field #peer-filter-q {
+  background:transparent!important;border:0!important;box-shadow:none!important;padding-inline:0!important;border-radius:0!important;
+  flex:1 1 auto!important;min-inline-size:0!important;width:100%!important
+}
+html[data-layout=nova][data-theme=light][data-design] body.peers-page .nova-peer-workspace .peer-search-field:focus-within {outline:2px solid var(--nv-focus,#60399c);outline-offset:2px}
+html[data-layout=nova][data-theme=light][data-design] body.peers-page .nova-peer-workspace #peer-filter-q::placeholder {color:var(--nv-muted)!important;opacity:1}
+html[data-layout=nova][data-theme=light][data-design] body.peers-page .nova-peer-workspace :is(#peer-filter-status,#peer-filter-sort,#peer-filter-clear) {border-color:var(--nv-control)!important}
+html[data-layout=nova][data-theme=light] :is(.nova-peer-traffic-panel,.nova-peer-workspace) .nova-chart-grid {stroke:#b0b9c9!important}
+html[data-layout=nova][data-theme=light] #nova-peer-chart text {fill:var(--nv-muted)!important}
+/* If the clock cannot initialize, do not flash an incorrect sun/moon.
+   Only hide the two decorative celestial icons, not the room or content. */
+html:not([data-nova-daypart]) :is(.nova-pan-visual,.public-nova-room) :is(.pan-day,.pan-night) {display:none!important}
+html[data-design=nova][data-auth-page]:not([data-nova-daypart]) :is(.nr-sun,.nr-moon,.nr-stars) {display:none!important}
+/* Price and payment belong together. On desktop keep them adjacent;
+   allowances follow as one full row. On phones the same DOM order stacks. */
+html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog form.ns-plan-paged .rp-plan-payment {
+  grid-column:auto!important;align-self:stretch!important;min-inline-size:0!important
+}
+html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog form.ns-plan-paged .rp-plan-allowances {
+  grid-column:1/-1!important
+}
+@media(min-width:900px) {
+  html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog form.ns-plan-paged[data-plan-page=pricing] {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important
+  }
+  html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog form.ns-plan-paged .rp-allowance {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@media(max-width:899px) {
+  html[data-layout=nova][data-theme] body .rp-desk dialog.rp-plan-dialog form.ns-plan-paged[data-plan-page=pricing] {
+    grid-template-columns:minmax(0,1fr)!important
+  }
+}
+html[data-layout=nova][data-theme][data-design] body .rp-desk[data-desk-tab=plans] #nova-unified-header .nuh-actions {
+  flex-wrap:wrap!important;min-inline-size:0!important
+}

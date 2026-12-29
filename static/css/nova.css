@@ -1,0 +1,36 @@
+/* The Nova shell uses the standard workspace controls and its own section palette. */
+.nova-brand-version, .nova-mobile-search, .nova-toast-origin, .nova-only-content,
+.nova-section-art, .nova-peer-scan, .nova-if-name, .nova-if-counts, .nova-config-view { display:none }
+html[data-layout=nova] {
+  --nova-violet:var(--ops-accent); --nova-blue:var(--ops-blue); --nova-teal:var(--ops-teal);
+  --nova-card:var(--ops-surface); --ws-bg:var(--nv-bg,var(--ops-bg)); --ws-panel:var(--nv-card,var(--ops-surface));
+  --ws-raised:var(--nv-field,var(--ops-inset)); --ws-line:var(--nv-line,var(--ops-border)); --ws-text:var(--nv-text,var(--ops-ink));
+  --ws-muted:var(--nv-muted,var(--ops-muted)); --ws-soft:var(--nv-selected,var(--ops-selected)); --ws-accent:var(--nv-accent,var(--ops-accent));
+}
+html[data-layout=nova][data-theme] body {background:var(--ops-bg);color:var(--ops-ink)}
+html[data-layout=nova][data-theme=dark] {color-scheme:dark}
+html[data-layout=nova][data-theme=light] {color-scheme:light}
+html[data-layout=nova] .brand-title {white-space:nowrap}
+html[data-layout=nova] small.nova-only-content {display:block;margin-top:3px;color:var(--ops-muted);font-size:11px;line-height:1.35}
+html[data-layout=nova] .nova-brand-version {
+  display:inline-flex;align-items:center;font-size:.68rem;line-height:1.55;border-radius:20px;
+  padding:0 .5em;background:var(--ops-selected);color:var(--ops-accent);font-weight:700;
+}
+html[data-layout=nova] .design-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+html[data-layout=nova] .design-switch button[aria-pressed=true] {background:var(--ops-primary)!important;color:white!important}
+@media (max-width:760px) {
+  html[data-layout=nova] .nova-mobile-search {
+    display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;
+    background:var(--ops-surface);color:var(--ops-muted);border:1px solid var(--ops-border);border-radius:8px;
+  }
+  html[data-layout=nova] .nova-mobile-search i:last-child {margin-inline-start:auto}
+}
+html[data-layout=nova][data-theme] body select:not([multiple]):not([size]) {
+  appearance:none;-webkit-appearance:none;
+  color:var(--ops-ink)!important;background-color:var(--ops-inset)!important;
+  background-image:linear-gradient(45deg,transparent 52%,var(--ops-muted) 53%),linear-gradient(135deg,var(--ops-muted) 48%,transparent 49%)!important;
+  background-size:5px 5px,5px 5px!important;background-repeat:no-repeat!important;
+  background-position:right 15px center,right 10px center!important;padding-inline-end:29px!important;
+}
+html[data-layout=nova][dir=rtl] body select:not([multiple]):not([size]) {background-position:left 10px center,left 15px center!important}
+@media(forced-colors:active) {html[data-layout=nova][data-theme] body select:not([multiple]):not([size]) {appearance:auto;-webkit-appearance:auto;background-image:none!important}}

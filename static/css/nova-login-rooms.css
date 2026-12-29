@@ -1,0 +1,66 @@
+/* Nova's authentication room palette, reused for the actual header scene geometry. */
+html[data-layout=nova] {
+ --nl-wall:#3b3449;--nl-floor:#302a3b;--nl-trim:#25263a;--nl-line:#565068;--nl-wood:#72566a;--nl-wood-light:#a47a77;--nl-metal:#81849d;
+ --nl-sky:#29385c;--nl-far:#535e82;--nl-hill:#394b68;--nl-horizon:#283e51;--nl-curtain:#685977;--nl-rug:#57506e;--nl-chair:#68617f;--nl-device:#303449;
+ --nl-dialog:#222436;--nl-ink:#edeaf5;--nl-muted:#bfc5da;--nl-border:#49465d;--nl-soft:#2c2b40;--nl-accent:#bda6f5;--nl-action:#7755b8;--nl-warning:#e5c89b;
+}
+html[data-layout=nova][data-theme=light] {
+ --nl-wall:#e5d9d2;--nl-floor:#c2a18c;--nl-trim:#b4a3ae;--nl-line:#aa9296;--nl-wood:#ae8270;--nl-wood-light:#d7ae8e;--nl-metal:#6f7085;
+ --nl-sky:#a9c7da;--nl-far:#a4b5c2;--nl-hill:#799c9e;--nl-horizon:#648b82;--nl-curtain:#c4aabd;--nl-rug:#b49eb8;--nl-chair:#a094b5;--nl-device:#5a6075;
+ --nl-dialog:#f9f7fb;--nl-ink:#282638;--nl-muted:#5b586b;--nl-border:#d5cddd;--nl-soft:#efebf4;--nl-accent:#654b96;--nl-action:#7052a8;--nl-warning:#795522;
+}
+html[data-layout=nova] .nova-login-room-art { color:var(--nl-ink); overflow:hidden; border-radius:8px; flex-shrink:1; }
+html[data-layout=nova] .nova-login-room-art .nlr-scene { opacity:1; }
+.nlr-day{display:none}
+html[data-theme=light] .nlr-day{display:inline}
+html[data-theme=light] .nlr-night{display:none}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-login-room-art .nlr-flow{animation:nlr-flow 5s linear infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-login-room-art .nlr-led{animation:nlr-glow 3.6s ease-in-out infinite alternate}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-login-room-art .nlr-led:nth-child(even){animation-delay:-1.8s}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-login-room-art .nlr-cloud{animation:nlr-cloud 14s ease-in-out infinite alternate}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-login-room-art .nlr-steam{animation:nlr-steam 4s ease-in-out infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-login-room-art .nlr-lamp-glow{animation:nlr-lamp 7s ease-in-out infinite alternate}
+ html[data-layout=nova][data-workspace-motion=calm] .nova-login-room-art .nlr-flow{animation-duration:16s}
+ html[data-layout=nova][data-workspace-motion=calm] .nova-login-room-art :is(.nlr-cloud,.nlr-steam,.nlr-led,.nlr-lamp-glow){animation:none}
+}
+html[data-layout=nova][data-workspace-motion=off] .nova-login-room-art *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] .nova-login-room-art *{animation:none!important;transition:none!important}}
+@keyframes nlr-flow{to{stroke-dashoffset:-100}}
+@keyframes nlr-glow{from{opacity:.4}to{opacity:1}}
+@keyframes nlr-cloud{from{transform:translateX(0)}to{transform:translateX(5px)}}
+@keyframes nlr-steam{0%,100%{opacity:.18;transform:translateY(1px)}50%{opacity:.7;transform:translateY(-3px)}}
+@keyframes nlr-lamp{from{opacity:.12}to{opacity:.25}}
+/* A real confirmation dialog; regular GET confirmation remains available without JS. */
+html:not([data-layout=nova]) .nl-logout-page{display:none}
+html[data-layout=nova] .nl-logout-legacy{display:none}
+#nova-logout-dialog:not([open]){display:none!important}
+html[data-layout=nova] #nova-logout-dialog[open]{display:block!important;box-sizing:border-box;position:fixed!important;inset:0!important;margin:auto!important;width:min(480px,calc(100% - 24px))!important;max-width:480px!important;max-height:calc(100dvh - 24px)!important;height:fit-content!important;min-height:0!important;overflow:auto!important;padding:0!important;border:1px solid var(--nl-border)!important;border-radius:18px!important;background:var(--nl-dialog)!important;color:var(--nl-ink)!important;box-shadow:0 24px 70px #0c0e2360!important;}
+#nova-logout-dialog::backdrop{background:#10132299;backdrop-filter:blur(4px)}
+html[data-layout=nova] .nl-logout-page{max-width:480px;margin:clamp(12px,4vh,48px) auto;border:1px solid var(--nl-border);border-radius:18px;background:var(--nl-dialog);color:var(--nl-ink);overflow:hidden}
+html[data-layout=nova] .nl-logout-content{padding:18px;display:grid;gap:14px;min-width:0}
+html[data-layout=nova] .nl-logout-head{display:flex;align-items:center;gap:10px;min-width:0}
+html[data-layout=nova] .nl-logout-head>div:nth-child(2){flex:1;min-width:0}
+html[data-layout=nova] .nl-logout-mark{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--nl-soft);color:var(--nl-accent)}
+html[data-layout=nova] .nl-logout-mark svg{width:23px;height:23px}
+html[data-layout=nova] .nl-logout-head h2{font-size:20px;line-height:1.2;margin:0!important;color:var(--nl-ink)!important;font-weight:650}
+html[data-layout=nova] .nl-logout-head p{font-size:12px;color:var(--nl-muted);margin:4px 0 0!important;line-height:1.4}
+html[data-layout=nova] .nl-logout-close{flex:0 0 36px!important;width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;padding:0!important;display:grid!important;place-items:center;border:1px solid var(--nl-border);border-radius:9px;background:var(--nl-soft);color:var(--nl-accent);cursor:pointer;align-self:flex-start}
+html[data-layout=nova] .nl-logout-content>.nova-login-room-art{display:block!important;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:4/1;}
+html[data-layout=nova] .nl-logout-copy{margin:0!important;font-size:14px;line-height:1.55;color:var(--nl-ink)}
+html[data-layout=nova] .nl-logout-info{display:grid;gap:9px;padding:12px;border:1px solid var(--nl-border);border-radius:11px;background:var(--nl-soft);}
+html[data-layout=nova] .nl-logout-line{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;color:var(--nl-muted)}
+html[data-layout=nova] .nl-logout-line svg{width:18px;height:18px;flex:0 0 18px;color:var(--nl-accent);margin-top:1px}
+html[data-layout=nova] .nl-logout-line strong{color:var(--nl-ink);font-weight:650;display:block}
+html[data-layout=nova] .nl-logout-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0!important}
+html[data-layout=nova] .nl-logout-actions :is(button,a){min-height:44px!important;min-width:0!important;width:100%!important;max-width:none!important;display:flex!important;align-items:center;justify-content:center;gap:7px;padding:8px!important;border-radius:10px!important;white-space:normal!important;text-align:center;font-size:13px!important;font-weight:600!important;line-height:1.3!important;text-decoration:none!important;cursor:pointer;box-sizing:border-box}
+html[data-layout=nova] .nl-logout-actions .nl-stay{background:var(--nl-soft)!important;border:1px solid var(--nl-border)!important;color:var(--nl-ink)!important}
+html[data-layout=nova] .nl-logout-actions .nl-leave{background:var(--nl-action)!important;border:1px solid var(--nl-action)!important;color:white!important}
+html[data-layout=nova] .nl-logout-actions svg{width:17px;height:17px;flex:0 0 17px}
+html[data-layout=nova] .nl-logout-content :is(button,a):focus-visible{outline:2px solid var(--nl-accent)!important;outline-offset:2px}
+html[data-layout=nova] .nl-logout-actions button:disabled{opacity:.65;cursor:wait}
+@media(max-width:360px){html[data-layout=nova] .nl-logout-content{padding:13px;gap:11px}html[data-layout=nova] .nl-logout-head h2{font-size:18px}html[data-layout=nova] .nl-logout-actions{grid-template-columns:1fr}}
+/* Keep previous artwork available outside Nova (including client-side layout switching). */
+.nova-login-room-art > .nlr-new{display:none}
+html[data-layout=nova] .nova-login-room-art > .nlr-new{display:inline}
+html[data-layout=nova] .nova-login-room-art > .nlr-previous{display:none!important}

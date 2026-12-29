@@ -1,0 +1,111 @@
+/* Nova detail pass. The new wrappers are transparent in Modern and Legacy. */
+.nova-profile-only,.nova-polish-only{display:none!important}
+.account-content,.account-profile-column,.account-settings-column{display:contents}
+html[data-layout=nova][data-theme] .nova-profile-only:not([hidden]),html[data-layout=nova][data-theme] .nova-polish-only:not([hidden]){display:inline-block!important}
+/* Traffic: unscaled typography and direction-specific labels. */
+html[data-layout=nova][data-theme] body.peers-page .nova-traffic-top strong{font-size:16px;letter-spacing:-.02em;color:var(--ops-ink)}
+html[data-layout=nova][data-theme] body.peers-page .nova-traffic-top strong i{font-size:13px;color:var(--ops-accent);margin-right:5px}
+html[data-layout=nova][data-theme] body.peers-page #nova-traffic-iface{font-size:12px;font-weight:600;color:var(--ops-accent);margin-left:4px}
+html[data-layout=nova][data-theme] body.peers-page .nova-traffic-top small{font-size:11px;line-height:1.5;margin-top:3px}
+html[data-layout=nova][data-theme] body.peers-page #nova-peer-chart{height:130px!important;overflow:hidden!important}
+html[data-layout=nova][data-theme] body.peers-page #nova-peer-chart text{font:11px/1.2 var(--ui-font,system-ui,sans-serif);font-variant-numeric:tabular-nums;fill:var(--ops-muted)}
+html[data-layout=nova][data-theme] body.peers-page .nova-rate-values>span{display:grid!important;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:3px 6px;padding:8px 10px!important}
+html[data-layout=nova][data-theme] body.peers-page .nova-rate-values small{grid-column:2;margin:0!important;font-size:11px!important;line-height:1.3}
+html[data-layout=nova][data-theme] body.peers-page .nova-rate-values b{font-size:15px!important;line-height:1.2;white-space:normal}
+html[data-layout=nova][data-theme] body.peers-page #nova-chart-note{font-size:11px!important;line-height:1.4;margin:2px 0 0!important;color:var(--ops-muted)!important}
+/* Page controls: shared Nova tokens, subdued disabled states, readable selected page. */
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls{background:transparent!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls :is(button,select){background:var(--ops-inset)!important;color:var(--ops-accent)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls button:not(:disabled):hover{background:var(--ops-selected)!important;border-color:var(--ops-accent)!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls button:disabled{background:var(--ops-surface)!important;color:var(--ops-muted)!important;border-color:var(--ops-border)!important;opacity:.48!important;cursor:not-allowed!important}
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls span{color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls span b{color:var(--ops-ink)!important;background:none!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body :is(#peer-pagination,#subx-pagination) .subx-page-controls span b:first-of-type{display:inline-grid!important;place-items:center;min-width:32px;min-height:32px;padding:0 7px!important;border-radius:8px!important;background:var(--ops-selected)!important;color:var(--ops-accent)!important;border:1px solid var(--ops-accent)!important}
+/* Native dialogs share a close affordance and an unobtrusive scrollbar. */
+html[data-layout=nova][data-theme] body :is(#account-dialog,#peer-template-editor){color:var(--ops-ink)!important;background:var(--ops-surface)!important;border:1px solid var(--ops-border)!important;border-radius:19px!important;scrollbar-width:thin;scrollbar-color:var(--ops-border) var(--ops-surface);box-shadow:0 24px 80px #0005!important}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#peer-template-editor)::backdrop{background:#080b16a6;backdrop-filter:blur(4px)}
+html[data-layout=nova][data-theme] body :is(#pte-close,[data-account-close]){display:inline-grid!important;place-items:center;flex:none;width:38px!important;height:38px!important;min-height:38px!important;padding:0!important;background:var(--ops-inset)!important;color:var(--ops-muted)!important;border:1px solid var(--ops-border)!important;border-radius:10px!important;font-size:19px!important;line-height:1!important;cursor:pointer}
+html[data-layout=nova][data-theme] body #pte-close span{display:none}
+html[data-layout=nova][data-theme] body :is(#pte-close,[data-account-close]):hover{background:var(--ops-selected)!important;color:var(--ops-accent)!important;border-color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#peer-template-editor) :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--ops-accent)!important;outline-offset:2px}
+/* Profile: identity and browser preferences are separate, with a persistent action row. */
+html[data-layout=nova][data-theme] body #account-dialog{width:min(850px,calc(100vw - 28px))!important;max-width:none!important;max-height:calc(100dvh - 28px)!important;padding:0!important;overflow:hidden!important;animation:none}
+html[data-layout=nova][data-theme] body #account-profile-form{display:flex;flex-direction:column;max-height:calc(100dvh - 30px);margin:0;min-height:0}
+html[data-layout=nova][data-theme] body #account-dialog header{padding:18px 22px;align-items:center;border-bottom:1px solid var(--ops-border);flex:none;background:var(--ops-art)}
+html[data-layout=nova][data-theme] body #account-dialog h2{color:var(--ops-ink);font-size:23px;margin:3px 0}
+html[data-layout=nova][data-theme] body #account-dialog .account-subtitle{font-size:12px;color:var(--ops-muted);margin:0}
+html[data-layout=nova][data-theme] body #account-dialog .account-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;overflow:auto;min-height:0;padding:16px 20px;scrollbar-width:thin;scrollbar-color:var(--ops-border) transparent}
+html[data-layout=nova][data-theme] body #account-dialog :is(.account-profile-column,.account-settings-column){display:flex;flex-direction:column;gap:12px;min-width:0}
+html[data-layout=nova][data-theme] body #account-dialog .account-identity{padding:12px;margin:0;border:1px solid var(--ops-border);border-radius:13px;background:var(--ops-art)}
+html[data-layout=nova][data-theme] body #account-dialog .account-identity p{margin:4px 0 0;color:var(--ops-muted)}
+html[data-layout=nova][data-theme] body #account-dialog .account-avatar-large{width:60px;height:60px;border-radius:14px}
+html[data-layout=nova][data-theme] body #account-dialog fieldset{margin:0;padding:10px 12px 12px;border:1px solid var(--ops-border);border-radius:12px;background:var(--ops-inset);min-width:0}
+html[data-layout=nova][data-theme] body #account-dialog legend{font-size:12px;font-weight:750;color:var(--ops-accent);padding:0 5px;margin:0}
+html[data-layout=nova][data-theme] body #account-dialog legend i{margin-right:4px}
+html[data-layout=nova][data-theme] body #account-dialog .account-presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+html[data-layout=nova][data-theme] body #account-dialog .account-presets button{display:grid;gap:4px;justify-items:center;position:relative;padding:6px;border:1px solid transparent;border-radius:9px;color:var(--ops-muted);background:transparent;box-shadow:none!important;transform:none!important}
+html[data-layout=nova][data-theme] body #account-dialog .account-presets span{width:min(100%,48px);border-radius:10px}
+html[data-layout=nova][data-theme] body #account-dialog .account-presets small{font-size:10px}
+html[data-layout=nova][data-theme] body #account-dialog .account-presets button[aria-pressed=true]{color:var(--ops-accent);background:var(--ops-selected);border-color:var(--ops-accent)}
+html[data-layout=nova][data-theme] body #account-dialog .account-presets button[aria-pressed=true]::after{content:'✓';position:absolute;right:4px;top:3px;font-size:10px;color:var(--ops-accent)}
+html[data-layout=nova][data-theme] body #account-dialog .account-upload{background:var(--ops-inset);border:1px dashed var(--ops-border);padding:12px;margin:0;color:var(--ops-ink)}
+html[data-layout=nova][data-theme] body #account-dialog :is(.account-upload small,fieldset small){color:var(--ops-muted);font-size:11px;line-height:1.4}
+html[data-layout=nova][data-theme] body #account-dialog input[type=file]{min-width:0;color:var(--ops-muted);font-size:11px;background:transparent}
+html[data-layout=nova][data-theme] body #account-dialog input[type=file]::file-selector-button{border:1px solid var(--ops-border);border-radius:7px;background:var(--ops-selected);color:var(--ops-accent);padding:7px 9px;margin-right:8px;cursor:pointer}
+html[data-layout=nova][data-theme] body #account-dialog :is(.account-reset,.account-remove-picture){border:1px solid var(--ops-border);background:var(--ops-inset);color:var(--ops-muted);border-radius:8px;padding:8px 10px;font-size:11px;text-align:left;align-self:start}
+html[data-layout=nova][data-theme] body #account-dialog :is(.account-reset,.account-remove-picture):not(:disabled):hover{color:var(--ops-accent);border-color:var(--ops-accent)}
+html[data-layout=nova][data-theme] body #account-dialog .account-remove-picture:disabled{opacity:.5;cursor:not-allowed}
+html[data-layout=nova][data-theme] body #account-dialog :is(.auth-preferences,.workspace-preferences){display:grid;gap:10px}
+html[data-layout=nova][data-theme] body #account-dialog :is(.auth-preferences,.workspace-preferences) label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-size:12px;color:var(--ops-ink);margin:0}
+html[data-layout=nova][data-theme] body #account-dialog :is(.auth-preferences,.workspace-preferences) label i{color:var(--ops-accent);margin-right:5px;width:14px;text-align:center}
+html[data-layout=nova][data-theme] body #account-dialog select{width:100%;max-width:none!important;min-height:36px;border:1px solid var(--ops-border)!important;border-radius:8px!important;background:var(--ops-surface)!important;color:var(--ops-ink)!important;font-size:12px;padding:7px 9px}
+html[data-layout=nova][data-theme] body #account-dialog .account-theme-options{display:grid!important;gap:9px}
+html[data-layout=nova][data-theme] body #account-dialog .account-theme-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+html[data-layout=nova][data-theme] body #account-dialog .account-theme-buttons button{display:grid;gap:5px;place-items:center;border:1px solid var(--ops-border);border-radius:8px;padding:8px 3px;background:var(--ops-surface);color:var(--ops-muted);font-size:11px}
+html[data-layout=nova][data-theme] body #account-dialog .account-theme-buttons button[aria-pressed=true]{color:var(--ops-accent);background:var(--ops-selected);border-color:var(--ops-accent)}
+html[data-layout=nova][data-theme] body #account-dialog #account-status{flex:none;padding:0 20px;margin:0;min-height:18px;color:var(--ops-muted);font-size:11px}
+html[data-layout=nova][data-theme] body #account-dialog footer{flex:none;padding:12px 20px;gap:12px;border-color:var(--ops-border);background:var(--ops-surface)}
+html[data-layout=nova][data-theme] body #account-dialog footer a{color:var(--ops-accent);text-decoration:none;font-weight:600}
+html[data-layout=nova][data-theme] body #account-dialog #account-save,html[data-layout=nova][data-theme] body #peer-template-editor #pte-save{background:var(--ops-primary)!important;color:white!important;border:1px solid var(--ops-primary)!important;border-radius:9px!important;min-height:38px;box-shadow:none!important;padding:8px 15px!important}
+html[data-layout=nova][data-theme] body :is(#account-save,#pte-save):disabled{opacity:.55!important}
+/* Editor: fixed header and footer; independently scrollable settings/preview. */
+html[data-layout=nova][data-theme] body #peer-template-editor{width:min(1420px,calc(100vw - 48px))!important;max-height:calc(100dvh - 32px)!important;padding:0!important;overflow:hidden!important;--tool-bg:var(--nv-card,var(--ops-surface));--tool-soft:var(--nv-field,var(--ops-inset));--tool-border:var(--nv-line,var(--ops-border));--tool-text:var(--nv-text,var(--ops-ink));--tool-muted:var(--nv-muted,var(--ops-muted));--tool-accent:var(--nv-accent,var(--ops-accent))}
+html[data-layout=nova][data-theme] body #pte-form{display:flex!important;flex-direction:column;max-height:calc(100dvh - 34px)!important;min-height:0;margin:0;overflow:hidden}
+html[data-layout=nova][data-theme] body #pte-form>.tools-heading{margin:0!important;padding:16px 20px!important;background:var(--ops-art)!important;border-bottom:1px solid var(--ops-border);align-items:center;flex-wrap:nowrap;position:static}
+html[data-layout=nova][data-theme] body #pte-form>.tools-heading h2{font-size:23px;margin:3px 0!important}
+html[data-layout=nova][data-theme] body #pte-form>.tools-heading p{font-size:12px;margin:3px 0!important;color:var(--ops-muted)}
+html[data-layout=nova][data-theme] body #pte-form #pte-close{position:static!important}
+html[data-layout=nova][data-theme] body #pte-form .design-starters{display:flex;align-items:center;gap:7px!important;padding:10px 20px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--ops-border)!important;border-radius:0!important;background:var(--ops-surface)!important;flex:none}
+html[data-layout=nova][data-theme] body #pte-form .design-starters button{display:inline-flex;align-items:center;gap:6px;padding:7px 10px!important;min-height:34px!important;background:var(--ops-inset)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important;font-size:12px}
+html[data-layout=nova][data-theme] body #pte-form .design-starters button i{color:var(--ops-accent)}
+html[data-layout=nova][data-theme] body #pte-form .design-starters button:hover{border-color:var(--ops-accent)!important;background:var(--ops-selected)!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-layout{grid-template-columns:minmax(130px,.55fr) minmax(240px,1fr) minmax(0,1.8fr)!important;grid-template-rows:minmax(0,1fr) auto;align-items:stretch!important;min-height:0;padding:12px 16px;overflow:hidden!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs{overflow:auto;min-height:0;align-self:stretch;border-radius:10px!important;background:var(--ops-inset)!important}
+html[data-layout=nova][data-theme] body #peer-template-editor [data-pte-panel]:not([hidden]){overflow:auto!important;min-height:0;scrollbar-width:thin;scrollbar-color:var(--ops-border) transparent;align-self:stretch}
+html[data-layout=nova][data-theme] body #peer-template-editor [data-pte-panel] h3{margin:0 0 12px;font-size:15px;color:var(--ops-accent)}
+html[data-layout=nova][data-theme] body #peer-template-editor [data-pte-panel] label{font-size:12px;line-height:1.4;color:var(--ops-ink)}
+html[data-layout=nova][data-theme] body #peer-template-editor :is(input:not([type=checkbox]),select,textarea){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important;min-height:36px!important;font-size:12px!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-preview{display:flex!important;flex-direction:column;position:static!important;align-self:stretch!important;min-height:0;overflow:hidden!important;padding:10px!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-preview .tools-bar{background:transparent!important;padding:0 0 8px!important;align-items:center!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-preview strong i{color:var(--ops-accent);margin-right:4px}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-scroll-controls{font-size:11px;color:var(--ops-muted);flex:none}
+html[data-layout=nova][data-theme] body #peer-template-editor #pte-preview-viewport{flex:1;min-height:180px!important;max-height:none!important;scrollbar-width:thin;scrollbar-color:var(--ops-border) transparent}
+html[data-layout=nova][data-theme] body #peer-template-editor #pte-reset{color:var(--ops-muted)!important;background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important;min-height:34px!important;font-size:12px}
+html[data-layout=nova][data-theme] body #pte-form>footer.tools-bar{position:static!important;margin:0!important;flex:none;display:flex;align-items:center;justify-content:space-between;padding:10px 20px!important;background:var(--ops-surface)!important;border-top:1px solid var(--ops-border)!important}
+/* Toasts: below desktop toolbar, compact stack; mobile above content below topbar. */
+html[data-layout=nova][data-theme] body #ui-toast-container{position:fixed!important;top:max(86px,calc(env(safe-area-inset-top) + 72px))!important;bottom:auto!important;right:max(18px,env(safe-area-inset-right))!important;left:auto!important;width:min(338px,calc(100vw - 28px))!important;max-height:calc(100dvh - 104px);overflow:auto;scrollbar-width:none;gap:7px!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification{min-height:54px;padding:9px 10px!important;grid-template-columns:32px minmax(0,1fr) 28px!important;border-radius:11px!important;box-shadow:0 9px 26px #0003!important;transform:translateY(-6px)}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.show{transform:none}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.hide{transform:translateY(-4px)}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-icon{width:30px;height:30px}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-message{font-size:12px;line-height:1.4}
+@media(max-width:980px){html[data-layout=nova][data-theme] body #peer-template-editor .pte-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)!important;grid-template-rows:auto minmax(0,1fr) auto}html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs{grid-column:1/-1;grid-row:1;flex-direction:row!important;overflow:auto!important;white-space:nowrap}html[data-layout=nova][data-theme] body #peer-template-editor [data-pte-panel]:not([hidden]){grid-column:1;grid-row:2}html[data-layout=nova][data-theme] body #peer-template-editor #pte-reset{grid-column:1;grid-row:3}html[data-layout=nova][data-theme] body #peer-template-editor .pte-preview{grid-column:2;grid-row:2/span 2}}
+@media(max-width:700px){html[data-layout=nova][data-theme] body #account-dialog .account-content{grid-template-columns:minmax(0,1fr);padding:12px;gap:14px}html[data-layout=nova][data-theme] body #account-dialog header{padding:12px 14px}html[data-layout=nova][data-theme] body #account-dialog footer{padding:10px 12px;gap:8px}html[data-layout=nova][data-theme] body #account-dialog .account-presets{grid-template-columns:repeat(6,minmax(0,1fr))}html[data-layout=nova][data-theme] body #account-dialog .account-presets small{font-size:9px}html[data-layout=nova][data-theme] body #peer-template-editor{width:calc(100vw - 16px)!important}html[data-layout=nova][data-theme] body #peer-template-editor .pte-layout{display:flex!important;flex-direction:column;overflow:auto!important;padding:9px;gap:10px}html[data-layout=nova][data-theme] body #peer-template-editor :is(.pte-tabs,[data-pte-panel]:not([hidden]),#pte-reset,.pte-preview){flex:none;overflow:visible!important}html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs{overflow:auto!important}html[data-layout=nova][data-theme] body #peer-template-editor #pte-preview-viewport{height:360px!important;flex:none}html[data-layout=nova][data-theme] body #pte-form>.tools-heading{padding:12px!important}html[data-layout=nova][data-theme] body #pte-form .design-starters{padding:8px 12px!important;gap:5px!important}html[data-layout=nova][data-theme] body #pte-form>footer.tools-bar{padding:10px 12px!important}html[data-layout=nova][data-theme] body #ui-toast-container{top:max(68px,calc(env(safe-area-inset-top) + 60px))!important;right:10px!important;width:min(338px,calc(100vw - 20px))!important;max-height:calc(100dvh - 84px)}}
+@media(max-width:390px){html[data-layout=nova][data-theme] body #account-dialog .account-presets{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Keep form fields compact rather than distributing them over tall panels. */
+html[data-layout=nova][data-theme] body #peer-template-editor [data-pte-panel]:not([hidden]){align-content:start!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs{position:static!important}
+html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs button[aria-pressed=true]{border-color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body #peer-template-editor #pte-close .nova-polish-only{font-size:23px;font-weight:400;line-height:1}
+@media(max-width:980px){html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs{flex-wrap:nowrap!important}html[data-layout=nova][data-theme] body #peer-template-editor .pte-tabs button{flex:none!important}}
+@media(max-width:700px){html[data-layout=nova][data-theme] body #account-dialog footer #account-save{order:3}html[data-layout=nova][data-theme] body #peer-template-editor :is(input:not([type=checkbox]),select,textarea){font-size:16px!important}}

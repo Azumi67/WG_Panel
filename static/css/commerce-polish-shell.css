@@ -1,0 +1,11 @@
+/* Keep each appearance choice visually distinct in every shell. */
+html[data-theme] #panel-sidebar:not(.is-collapsed) .design-switch{display:flex!important;gap:4px!important;padding:3px!important;align-items:center;border-radius:9px!important;min-width:0}
+html[data-theme] #panel-sidebar:not(.is-collapsed) .design-switch>button{flex:1 1 0!important;min-width:0!important;margin:0!important;border:1px solid transparent!important;border-radius:6px!important;padding:4px 3px!important;min-height:27px!important;white-space:nowrap}
+html[data-theme] #panel-sidebar:not(.is-collapsed) .design-switch>button[aria-pressed=true]{border-color:currentColor!important}
+html[data-theme] #panel-sidebar:not(.is-collapsed) .sb2-update-card{margin-block-start:6px!important}
+html[data-theme] #panel-sidebar:not(.is-collapsed) .theme-switcher{gap:4px!important;padding:3px!important}
+html[data-theme] #panel-sidebar:not(.is-collapsed) .theme-switcher button{margin:0!important;border-radius:6px!important}
+html[data-theme] .unified-commerce-nav{display:flex;flex-wrap:wrap;gap:6px!important;padding:5px!important}
+html[data-theme] .unified-commerce-nav>a{margin:0!important;border-radius:8px!important;padding:8px 12px!important;border:1px solid transparent!important}
+html[data-theme] .unified-commerce-nav>a.active{border-color:currentColor!important}
+html[data-theme] .commerce-tabs{display:flex;flex-wrap:wrap;gap:7px!important}

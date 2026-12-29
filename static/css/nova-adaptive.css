@@ -1,0 +1,29 @@
+/* Shared density and accessible focus. Do not change component visibility or permissions. */
+html[data-layout=nova]{--nv-gap:10px;--nv-pad:12px;--nv-control-height:34px}
+html[data-layout=nova][data-nova-density=balanced]{--nv-gap:14px;--nv-pad:16px;--nv-control-height:38px}
+html[data-layout=nova][data-nova-density=comfortable]{--nv-gap:18px;--nv-pad:20px;--nv-control-height:42px}
+html[data-layout=nova][data-theme] body[data-page] #main-content{color:var(--nv-text);font-family:var(--nv-font)!important;font-size:var(--nv-body-size);line-height:1.45}
+html[data-layout=nova][data-theme] body #main-content :is(.nx-metrics,.na-metrics,.wa-metrics,.np-metrics,.nodes-summary,.nx-dashboard-grid){gap:var(--nv-gap)!important}
+html[data-layout=nova][data-theme] body #main-content :is(.nx-metric,.wa-metrics>div,.na-metric,.nodes-summary__card){padding:var(--nv-pad)!important;border-radius:var(--nv-card-radius)!important}
+html[data-layout=nova][data-theme] body #main-content :is(.nx-metric strong,.wa-metrics strong,.na-metric strong,.nodes-summary__card strong){font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+html[data-layout=nova][data-theme] body #main-content :is(.nx-metric small,.nx-metric>div>span,.nodes-summary__card small,.na-metric small,.wa-metrics small){font-size:var(--nv-small-size)!important;line-height:1.4}
+html[data-layout=nova][data-theme] body #main-content :is(.nx-metric strong,.wa-metrics strong,.na-metric strong){font-size:clamp(20px,2vw,var(--nv-metric-size))!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body #main-content :is(.nx-card-head h2,.wallet-card h2,.api-docs h2){font-size:var(--nv-section-size)!important;font-weight:650}
+html[data-layout=nova][data-theme] body :is(.modal-content,.modal-card,.account-dialog,.pu-dialog,.wa-dialog,.finance-dialog,.rp-dialog){border-color:var(--nv-line)!important;border-radius:var(--nv-dialog-radius)!important;background-color:var(--nv-card)!important;color:var(--nv-text)!important}
+html[data-layout=nova][data-theme] body :is(.nx-surface,.wallet-card,.rp-card,.finance-card,.api-hero,.api-toolbar,.api-side){border-radius:var(--nv-panel-radius)!important}
+html[data-layout=nova][data-theme] body :is(.input,.rp-input,.nx-input,textarea,select):not([type=hidden]){font-family:var(--nv-font)!important;accent-color:var(--nv-primary);}
+html[data-layout=nova][data-theme] body :is(.input,.rp-input,.nx-input,textarea,select):not([type=hidden]):not(:disabled){border-color:var(--nv-control)!important}
+html[data-layout=nova][data-theme] body :is(.input,.rp-input,.nx-input,textarea)::placeholder{color:var(--nv-muted)!important;opacity:1}
+html[data-layout=nova][data-theme] body :is(.btn,.nx-button,.rp-btn,.nodes-btn,.tool-btn,.copy-btn):not(.icon-only){font-size:var(--nv-label-size);font-weight:600;border-radius:var(--nv-control-radius)}
+html[data-layout=nova][data-theme] body :is(.input,.rp-input,.nx-input,.btn,.nx-button,.rp-btn):not([type=hidden]):not(.sm):not(.icon-only){min-height:var(--nv-control-height)}
+html[data-layout=nova] body :is(input[type=checkbox],input[type=radio],progress){accent-color:var(--nv-primary)}
+html[data-layout=nova][data-theme] body :is(.sb2-text,.sb2-link .sb2-text){font-size:13px!important}
+html[data-layout=nova][data-theme] body :is(.nova-side-pref,.nova-nav-group,.nset-kicker,.np-kicker,.nsr-kicker,.na-eyebrow,.nrs-kicker){font-size:11px!important}
+html[data-layout=nova][data-theme] body :is(.nx-card-head p,.wallet-card p,.nuh-copy p,.log-event__sub){font-size:12px!important;line-height:1.5}
+html[data-layout=nova][data-theme] body :is(.nx-button,.btn,.rp-btn):disabled{cursor:not-allowed}
+@media(max-width:600px){html[data-layout=nova]{--nv-gap:10px;--nv-pad:12px;--nv-control-height:38px}html[data-layout=nova][data-theme] body #main-content :is(.nx-metric strong,.wa-metrics strong,.na-metric strong){font-size:21px!important}html[data-layout=nova][data-theme] body :is(input,select,textarea):not([type=hidden]):not([type=checkbox]):not([type=radio]){font-size:16px} }
+/* Pause ambient animations, not functional progress or modal entry/exit. */
+html[data-layout=nova][data-nova-paused=true] :is(.nova-section-art,.nova-room-header-art,.nova-partner-art,.nova-auth-scene,.nova-obs-art,.nova-console-art,.nova-api-art,.nova-pan-visual) *,html[data-layout=nova][data-nova-paused=true] :is(.nova-section-art,.nova-room-header-art,.nova-partner-art){animation-play-state:paused!important}
+html[data-layout=nova][data-nova-paused=true] :is(.nova-section-art,.nova-room-header-art)::before,html[data-layout=nova][data-nova-paused=true] :is(.nova-section-art,.nova-room-header-art)::after{animation-play-state:paused!important}
+html[data-layout=nova][data-workspace-motion=off] :is(.nova-room-header-art,.nova-section-art,.nova-partner-art,.nova-obs-art,.nova-console-art,.nova-api-art,.nova-pan-visual) *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] :is(.nova-room-header-art,.nova-section-art,.nova-partner-art,.nova-obs-art,.nova-console-art,.nova-api-art,.nova-pan-visual) *{animation-play-state:paused!important}}

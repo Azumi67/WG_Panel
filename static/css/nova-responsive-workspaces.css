@@ -1,0 +1,109 @@
+/* Nova responsive pass. All overrides are scoped to Nova; no global button sizing. */
+html[data-layout=nova][data-theme] #nx-dashboard .n9-gauge-label{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;width:100%;margin-top:3px}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-gauge-label b{font-size:13px;overflow-wrap:anywhere;text-align:start}
+html[data-layout=nova][data-theme] #nx-dashboard .nru-gauge-icon{flex:0 0 25px;width:25px;height:25px;border-radius:7px}
+html[data-layout=nova][data-theme] #nx-dashboard .nru-gauge-icon svg{width:16px;height:16px}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-health-body{grid-template-columns:minmax(124px,.54fr) minmax(0,1.7fr)!important;align-items:start!important;gap:14px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-ring-group{background:var(--obs-raised);border:1px solid var(--obs-line);border-radius:12px;padding:13px 8px;min-width:0;align-self:start}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-counts{display:flex!important;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:12px}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-counts span{font-size:10px;font-weight:650;padding:4px 6px;border-radius:6px;background:var(--obs-surface);border:1px solid var(--obs-line);color:var(--obs-muted)}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-counts [data-state=healthy]{color:var(--obs-mint)}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-counts [data-state=review]{color:var(--obs-amber)}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-counts [data-state=attention]{color:var(--nv-bad)}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check{grid-template-columns:16px minmax(0,1fr) auto!important;padding:8px!important;align-items:start!important;border-color:var(--obs-line)!important;background:var(--obs-surface)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check:has(.n9-health-link){grid-template-columns:16px minmax(0,1fr) auto 24px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check>i{padding-top:3px}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-check-copy{display:grid;gap:3px;min-width:0}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-check-copy span{font-weight:650;font-size:12px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-check-copy small{color:var(--obs-muted);font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-check b{padding-top:3px}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-link{display:grid;place-items:center;align-self:center;width:24px;min-height:30px;border-radius:6px;color:var(--obs-violet);font-size:20px;text-decoration:none;background:var(--obs-raised)}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-grid{display:grid!important;grid-template-columns:minmax(0,1fr);gap:7px;margin:12px 0}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 10px;background:var(--obs-raised);border:1px solid var(--obs-line);border-radius:9px;min-width:0}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-row>i{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--obs-violet);background:var(--obs-surface)}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-row>div{display:grid;gap:3px;min-width:0}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-row b{font-size:12px;line-height:1.3}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-row small{font-size:11px;color:var(--obs-muted);overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-bot-row .nx-status-pill{white-space:normal;text-align:center;max-width:110px;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram #nx-tg-state{display:none!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-link-row{flex-wrap:wrap;gap:10px;justify-content:flex-start!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-link-row a{min-height:32px;display:inline-flex;align-items:center;gap:6px}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram{align-self:start;min-height:0!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-attention{align-self:start;min-height:0!important}
+@media(max-width:760px){
+html[data-layout=nova][data-theme] #nx-dashboard .nova-health-body{grid-template-columns:minmax(0,1fr)!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-ring-group{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:6px 12px;text-align:start}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-health-ring{width:84px!important;height:84px!important;grid-row:1/3;margin:0!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-ring-note{text-align:start!important;font-size:12px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-health-counts{justify-content:flex-start;margin:0}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-gauge-label{gap:4px}
+html[data-layout=nova][data-theme] #nx-dashboard .n9-gauge-label b{font-size:11px}
+html[data-layout=nova][data-theme] #nx-dashboard .nru-gauge-icon{width:21px;height:21px;flex-basis:21px}
+html[data-layout=nova][data-theme] #nx-dashboard .nru-gauge-icon svg{width:14px;height:14px}
+/* Close controls: fixed touch targets, not full-width primary actions. */
+html[data-layout=nova][data-theme][data-design] body :is(.awg-dialog,.ag-dialog,.ag-setup-dialog,.ag7-dialog,.ag105-mini-dialog,.template-editor,.rp-dialog,.pu-dialog,.nco-inspector,.studio8-modal) :is(button[aria-label^="Close"],button[aria-label^="close"],.ag-close,.awg-close,.nco-inspector-close,.pu-close){width:40px!important;min-width:40px!important;max-width:40px!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:0!important;flex:0 0 40px!important;display:inline-grid!important;place-items:center!important;align-self:start!important;justify-self:end!important;line-height:1!important}
+html[data-layout=nova][data-theme][data-design] body .awg-dialog .awg-section-head{display:flex!important;flex-wrap:nowrap!important;align-items:flex-start!important;justify-content:space-between!important;gap:10px!important}
+html[data-layout=nova][data-theme][data-design] body .awg-dialog .awg-section-head>div{flex:1;min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-dialog-head{display:flex!important;flex-wrap:nowrap!important;align-items:flex-start!important;gap:10px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-dialog-head>div{flex:1;min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-dialog-head .ag-dialog-icon{flex:none}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-form>.tools-heading{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;padding:12px!important;gap:8px!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-form>.tools-heading>div{flex:1;min-width:0}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-close::before,html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-close::after{content:none!important;display:none!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-close>span{display:none!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-close>b{display:block!important}
+/* Editor scroll ownership: only the body scrolls; toolbars stay in normal flow. */
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor[open]{width:calc(100% - 16px)!important;max-width:calc(100% - 16px)!important;max-height:calc(100dvh - 16px)!important;min-width:0!important;overflow:hidden!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor .pte-layout{flex:1 1 auto!important;display:flex!important;flex-direction:column!important;overflow-y:auto!important;overflow-x:hidden!important;min-width:0!important;min-height:0!important;padding:9px!important;gap:10px!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor .pte-controls{flex:none!important;display:flex!important;flex-direction:column!important;min-width:0!important;min-height:0!important;overflow:visible!important;gap:8px!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor .pte-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;overflow:visible!important;white-space:normal!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor .pte-tabs button{min-width:0!important;white-space:normal!important;text-align:start!important;min-height:36px!important;justify-content:flex-start!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor [data-pte-panel]:not([hidden]){overflow:visible!important;min-width:0!important;max-width:100%!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor .pte-preview{flex:none!important;min-height:260px!important;max-width:100%!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-form>footer.tools-bar{gap:8px!important;padding:9px 12px!important;flex-wrap:nowrap!important}
+html[data-layout=nova][data-theme][data-design] body #peer-template-editor #pte-save{width:auto!important;flex:none!important}
+html[data-layout=nova][data-theme][data-design] body :is(#peer-modal,#edit-peer-modal,#bulk-modal).peerx-form-modal .nova-form-nav{position:static!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible!important;max-width:100%!important;gap:4px!important;padding:5px!important}
+html[data-layout=nova][data-theme][data-design] body .peerx-form-modal .nova-form-nav button:not([hidden]){display:flex!important;white-space:normal!important;min-width:0!important;min-height:36px!important;gap:6px!important;padding:6px!important;text-align:start!important}
+html[data-layout=nova][data-theme][data-design] body .peerx-form-modal .nova-form-nav button i:last-child{display:none!important}
+html[data-layout=nova][data-theme][data-design] body .peerx-form-modal .peerx-form-card{scroll-margin-top:8px!important}
+html[data-layout=nova][data-theme][data-design] body :is(#peer-modal,#edit-peer-modal,#bulk-modal).peerx-form-modal :is(#create-peer-form,#edit-peer-form,#bulk-form)>.peerx-form-actions{position:static!important;bottom:auto!important;grid-row:auto!important;z-index:auto!important;margin:0!important;box-shadow:none!important}
+/* Subscription picker should never float over interface or profile controls. */
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .nova-sub-editor-nav{position:static!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible!important;max-width:100%!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .nova-sub-editor-nav button:not([hidden]){min-width:0!important;white-space:normal!important;min-height:36px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal :is(.subx-filter-tools,.subx-picker-head){position:static!important;top:auto!important;z-index:auto!important;backdrop-filter:none!important;background:var(--ops-inset)!important;min-width:0!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-filter-tools{grid-template-columns:minmax(0,1fr)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #inbound-list.subx-picker{max-height:none!important;overflow:visible!important;padding:4px!important;min-width:0!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #subscription-profile-bar:not([hidden]){max-height:none!important;overflow:visible!important;flex:none!important}
+/* AWG and node pagination: compact controls in one row, page size may wrap. */
+html[data-layout=nova][data-theme][data-design] body .nova-awg-page-controls{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:5px!important;align-items:center!important;justify-content:flex-start!important;width:100%!important}
+html[data-layout=nova][data-theme][data-design] body .nova-awg-page-controls .btn{width:36px!important;min-width:36px!important;max-width:36px!important;height:38px!important;min-height:38px!important;flex:0 0 36px!important;padding:0!important}
+html[data-layout=nova][data-theme][data-design] body .nova-awg-page-controls select{flex:0 1 auto!important;width:auto!important;min-width:80px!important;max-width:100%!important}
+html[data-layout=nova][data-theme][data-design] body :is(.nova-fleet-pagination,.ops-pager,.ag114-pager,.subx-pagination) button{width:auto!important;min-width:36px!important;max-width:100%!important;flex:0 0 auto!important}
+/* AdGuard: compact summaries, full tab names and policy rows as cards. */
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible!important;gap:4px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-nav button{min-width:0!important;max-width:100%!important;white-space:normal!important;text-align:start;justify-content:flex-start!important;padding:7px!important;font-size:12px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag6-metric{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;text-align:start!important;gap:10px!important;min-height:54px!important;padding:8px 10px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag6-metric>span{flex:1;min-width:0;align-self:center!important;text-align:start!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag6-metric .ag8-art{position:static!important;flex:none!important;opacity:.85!important;margin:0!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table-wrap{overflow:visible!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table thead{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table tbody{display:grid!important;gap:8px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table tr:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0!important;border:1px solid var(--ag-line)!important;border-radius:10px;padding:7px!important;background:var(--ag-field)!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table tr[hidden]{display:none!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table td{display:block!important;min-width:0!important;width:auto!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;border:0!important;text-align:start!important;padding:6px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table td:is(:first-child,:last-child,[colspan]){grid-column:1/-1}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table td:nth-child(2)::before{content:'Targets'}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table td:nth-child(3)::before{content:'Profile'}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table td:nth-child(4)::before{content:'Status'}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-table td:not([colspan])::before{display:block;font-size:10px;color:var(--ag-muted);margin-bottom:3px}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-row-tools{display:flex!important;flex-wrap:wrap!important;gap:6px!important;justify-content:flex-start!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag104-policy-table .ag7-row-tools .btn{width:auto!important;min-width:36px!important;max-width:100%!important}
+/* Reseller status pills must show the entire worker label. */
+html[data-layout=nova][data-theme][data-design] body.rp-admin-page .rp-summary-strip [data-rp-health]{max-width:100%!important;min-width:0!important;width:auto!important;white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:anywhere;line-height:1.4}
+html[data-layout=nova][data-theme][data-design] body.rp-admin-page .rp-summary-strip{align-items:flex-start!important;gap:6px!important}
+}
+@media(max-width:760px){
+html[data-layout=nova][data-theme][data-design] body :is(#peer-modal,#edit-peer-modal,#bulk-modal).peerx-form-modal :is(#create-peer-form,#edit-peer-form,#bulk-form)>.peerx-form-actions{width:100%!important;max-width:100%!important;min-width:0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;box-sizing:border-box!important}
+html[data-layout=nova][data-theme][data-design] body :is(#peer-modal,#edit-peer-modal,#bulk-modal).peerx-form-modal .peerx-form-actions>.btn{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;margin:0!important;padding-inline:6px!important;white-space:normal!important}
+}

@@ -1,0 +1,24 @@
+/* Nova light theme: explicit theme scope, no runtime or artwork changes. */
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 {
+ --ns-bg:var(--nv-card);--ns-surface:var(--nv-card);--ns-border:var(--nv-line);
+ border-right-color:var(--nv-line)!important;background:var(--nv-card)!important;
+}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .sb2-link.active {
+ background:var(--nv-selected)!important;color:var(--nv-accent)!important;border-inline-start:3px solid var(--nv-accent)!important;
+}
+/* White editable fields, distinct neutral inset panels; preserve custom controls. */
+html[data-layout=nova][data-theme=light][data-design] body #main-content :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range],[type=button],[type=submit],[type=reset],[disabled],[readonly]),textarea:not([disabled],[readonly]),select:not([disabled])) {
+ background-color:var(--nv-card);color:var(--nv-text);border-color:var(--nv-control);
+}
+html[data-layout=nova][data-theme=light][data-design] body[data-page=settings_page] .nova-settings-suite#nv-settings-studio #set-panels :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range],[type=color],[disabled],[readonly]),select:not([disabled]),textarea:not([disabled],[readonly]),.set-select__button) {
+ background-color:var(--nv-card)!important;border-color:var(--nv-control)!important;
+}
+html[data-layout=nova][data-theme=light][data-design] body[data-page=settings_page] .nova-settings-suite#nv-settings-studio #set-panels :is(input,textarea)::placeholder {opacity:1!important;}
+html[data-layout=nova][data-theme=light][data-design] body #main-content :is(input,textarea):not(:disabled)::placeholder {color:var(--nv-muted);opacity:1;}
+html[data-layout=nova][data-theme=light] #nx-dashboard .no-gauge {background:var(--nv-card)!important;border-color:var(--nv-line)!important;}
+html[data-layout=nova][data-theme=light] #nx-dashboard .no-network {background:var(--nv-field);}
+html[data-layout=nova][data-theme=light] #nx-dashboard .no-gauge-track {stroke:#d8dde6;}
+html[data-layout=nova][data-theme=light][data-design] body .subx-page .nova-client-row.is-selected {background:var(--nv-selected)!important;border-inline-start-color:var(--nv-accent)!important;}
+html[data-layout=nova][data-theme=light][data-design] body[data-page] #main-content .nova-pan-header {--pan-ink:var(--nv-text);--pan-muted:var(--nv-muted);--pan-control:var(--nv-card);--pan-border:var(--nv-line);}
+html[data-layout=nova][data-theme=light][data-design] body[data-page] #main-content .nova-pan-header :is(.nuh-copy,.nv-hero-copy) {color:var(--nv-text);}
+html[data-layout=nova][data-theme=light][data-design] body[data-page] #main-content .nova-pan-header :is(.nuh-copy,.nv-hero-copy) p {color:var(--nv-muted)!important;}

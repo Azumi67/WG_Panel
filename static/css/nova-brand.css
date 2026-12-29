@@ -1,0 +1,13 @@
+.nova-shell-mark{display:none}
+html[data-layout=nova] :is(.logo,.wg-mobile-brand) .nx-logo{display:none!important}
+html[data-layout=nova] .nova-shell-mark{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:none}
+.nova-brand-mark{display:block;width:100%;height:100%;overflow:visible}
+@keyframes nbm-travel{to{stroke-dashoffset:-100}}
+@keyframes nbm-breathe{0%,100%{opacity:.7}50%{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ html:is([data-design=nova],[data-layout=nova]):not([data-workspace-motion=off]) .nbm-trace{animation:nbm-travel 7s linear infinite}
+ html:is([data-design=nova],[data-layout=nova]):not([data-workspace-motion=off]) .nbm-beacon{animation:nbm-breathe 3s ease-in-out infinite}
+ html[data-workspace-motion=calm] .nbm-trace{animation-duration:18s!important}
+ html[data-workspace-motion=calm] .nbm-beacon{animation:none!important}
+}
+html:is([data-auth-paused=true],[data-auth-modal=open]) .nova-brand-mark *{animation-play-state:paused!important}

@@ -1,0 +1,79 @@
+/* Nova room continuity. All colors, sizing and motion are scoped to Nova. */
+.nova-room-header-art,.nrh-node-glyph{display:none}
+html[data-layout=nova][data-theme] {
+ --nrh-line:#6f6688;--nrh-trim:#25283b;--nrh-wood:#72566a;--nrh-wood-line:#a68787;
+ --nrh-raised:#272b40;--nrh-screen:#1b2537;--nrh-sky:#29344d;--nrh-hill:#444960;
+ --nrh-moon:#dec79d;--nrh-warm:#e5bb83;--nrh-violet:#b6a0e9;--nrh-mint:#7ed1bf;
+ --nrh-leaf:#456d63;--nrh-label:#b1a7c6;
+}
+html[data-layout=nova][data-theme=light] {
+ --nrh-line:#aaa0b5;--nrh-trim:#e6deed;--nrh-wood:#d7ae8e;--nrh-wood-line:#a57f73;
+ --nrh-raised:#f1ebf8;--nrh-screen:#e3eaf5;--nrh-sky:#d5e5f0;--nrh-hill:#a7b8cd;
+ --nrh-moon:#c69b55;--nrh-warm:#9c6b32;--nrh-violet:#7956b1;--nrh-mint:#237c70;
+ --nrh-leaf:#a2c3a9;--nrh-label:#6b5d83;
+}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nova-obs-art.nova-room-header-art,
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header>.nova-fleet-room {
+ display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ height:var(--na-art,116px)!important;justify-self:start!important;align-self:center!important;
+ overflow:hidden!important;pointer-events:none;stroke-linecap:round;stroke-linejoin:round;
+}
+/* A little more room for the artwork, not a taller banner. Keep copy and actions separate. */
+@container(min-width:1051px){
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero {grid-template-columns:minmax(225px,.96fr) minmax(0,1.45fr) auto!important;grid-template-areas:'copy art actions'!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header {grid-template-columns:minmax(185px,.9fr) minmax(0,1.35fr) auto!important;grid-template-areas:'copy art actions'!important}
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header {padding:var(--na-pad,10px) 16px!important;gap:var(--na-gap,10px)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary {gap:var(--na-gap,10px)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card {padding:var(--na-pad,10px)!important;gap:8px!important;grid-template-columns:var(--na-icon,26px) minmax(0,1fr)!important;min-height:var(--na-metric,84px)!important;position:relative;overflow:hidden}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__icon {width:var(--na-icon,26px)!important;height:var(--na-icon,26px)!important;font-size:13px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top strong {font-size:var(--na-number,23px)!important;font-variant-numeric:tabular-nums}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__states {gap:3px 4px!important;margin-top:5px!important;flex-wrap:wrap}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__states span {white-space:normal!important;max-width:100%;overflow-wrap:anywhere}
+/* Glyphs use spare space only. No overlay over counters or notes. */
+@container(min-width:1250px){
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card {grid-template-columns:var(--na-icon,26px) minmax(0,1fr) 35px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nrh-node-glyph {display:block;grid-column:3;grid-row:1;align-self:center;width:35px;height:auto;color:var(--nrh-violet);opacity:.75}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nrh-node-glyph--nodes {color:var(--nrh-mint)}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nrh-node-glyph--interfaces {color:var(--ops-blue)}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nrh-node-glyph--alerts {color:var(--ops-warn)}
+}
+/* Consistent pagination, row actions, inspector and empty state without changing actions. */
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace :is(.nova-fleet-directory,.nova-fleet-insights,.nova-empty-inspector-body) {padding:calc(var(--na-pad,10px) + 1px)!important;gap:var(--na-gap,10px)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row {padding:8px!important;min-width:0}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-select small {overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-pagination :is(button,select),
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions button {background:var(--ops-inset)!important;color:var(--ops-accent)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-pagination button:disabled {opacity:.45;cursor:default}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace #nova-fleet-page {color:var(--ops-accent);background:var(--ops-selected);border:1px solid color-mix(in srgb,var(--ops-accent) 45%,var(--ops-border));border-radius:7px;padding:6px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace .nodes-empty:not([hidden]) {min-height:142px!important;padding:12px!important;gap:7px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-tabs {flex-wrap:wrap;gap:4px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-inspector :is(.nova-infra-panel,dl,dd) {min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .nodes-modal :is(.nodes-modal__card,.nodes-modal__body) {scrollbar-color:var(--na-scroll-thumb) var(--na-scroll-track)!important;scrollbar-width:thin;overscroll-behavior:contain}
+@container(max-width:760px){
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header>.nova-fleet-room {height:86px!important;max-width:344px!important;justify-self:center!important}
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nova-obs-art.nova-room-header-art {height:84px!important;max-width:336px!important;justify-self:center!important}
+ html[data-layout=nova][data-theme] .nova-room-header-art :is(.nrh-extra,.nrh-art-label) {display:none}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card {grid-template-columns:minmax(0,1fr)!important;padding:9px!important;gap:5px!important;align-content:start!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__body {grid-column:1!important;grid-row:2!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-facts {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions button {min-width:44px!important;min-height:44px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__actions .nodes-btn {min-height:42px!important;white-space:normal}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-pagination>div {flex-wrap:wrap!important}
+}
+@keyframes nrh-flow {to{stroke-dashoffset:-100}}
+@keyframes nrh-breathe {0%,100%{opacity:.35}50%{opacity:.8}}
+@keyframes nrh-steam {0%,100%{opacity:.15;transform:translateY(1px)}50%{opacity:.5;transform:translateY(-2px)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-room-header-art :is(.nrh-fleet-signal,.nrh-monitor-signal){animation:nrh-flow 6s linear infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-room-header-art .nrh-led{animation:nrh-breathe 4s ease-in-out var(--nrh-delay,0s) infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nova-room-header-art .nrh-steam{animation:nrh-steam 5s ease-in-out infinite}
+ html[data-layout=nova][data-workspace-motion=calm] .nova-room-header-art :is(.nrh-fleet-signal,.nrh-monitor-signal){animation-duration:16s}
+ html[data-layout=nova][data-workspace-motion=calm] .nova-room-header-art :is(.nrh-led,.nrh-steam){animation:none!important}
+}
+html[data-layout=nova][data-workspace-motion=off] .nova-room-header-art *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] .nova-room-header-art *{animation:none!important;transition:none!important}}
+/* On a phone the room gets its own short row, rather than a tiny side thumbnail. */
+@container(max-width:520px){
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero {grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:6px!important}
+}

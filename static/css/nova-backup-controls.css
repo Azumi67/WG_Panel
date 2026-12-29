@@ -1,0 +1,32 @@
+/* Backup only. Loaded after all workspace styles, including the second Nova suite link. */
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode{
+  position:relative;display:flex!important;align-items:stretch!important;padding:0!important;min-height:0!important;gap:0!important;
+  border:1px solid var(--ops-border)!important;border-radius:9px!important;background:var(--ops-surface)!important;box-shadow:none!important;box-sizing:border-box;
+}
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode:has(input:checked){border-color:var(--ops-accent)!important;background:var(--ops-selected)!important;}
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode>div,
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode input:checked+div{
+  display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;flex:1;min-width:0!important;min-height:64px!important;
+  margin:0!important;padding:10px 30px 10px 11px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;box-sizing:border-box;
+}
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode span{margin:0!important;color:var(--ops-muted)!important;}
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode:has(input:focus-visible){outline:2px solid var(--ops-accent)!important;outline-offset:2px;}
+html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices .bk-mode:has(input:disabled){opacity:.55;cursor:not-allowed;}
+/* Scope hidden enforcement to history; general utility classes sometimes override it. */
+.backup-shell .bk121-history [hidden]{display:none!important;}
+html[data-layout=nova][data-design][data-theme] body .backup-shell .bk121-history #bk-history-list{display:grid;gap:0;margin:0!important;}
+html[data-layout=nova][data-design][data-theme] body .backup-shell .bk121-history .bk-history-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border:0;border-bottom:1px solid var(--ops-border);}
+html[data-layout=nova][data-design][data-theme] body .backup-shell .bk121-history .bk-history-row:last-child{border-bottom:0;}
+html[data-layout=nova] .bk121-history .bk121-history-content{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;column-gap:12px;row-gap:4px;min-width:0;flex:1;}
+html[data-layout=nova] .bk121-history .bk121-history-state{display:inline-flex;align-items:center;gap:7px;font-size:13px;line-height:1.4;}
+html[data-layout=nova] .bk121-history .bk121-history-state i{color:var(--ops-muted);font-size:13px;}
+html[data-layout=nova] .bk121-history [data-state=completed] .bk121-history-state i{color:var(--ops-teal);}
+html[data-layout=nova] .bk121-history [data-state=failed] .bk121-history-state i{color:var(--ops-danger);}
+html[data-layout=nova] .bk121-history [data-state=review] .bk121-history-state i{color:var(--ops-warn);}
+html[data-layout=nova] .bk121-history .bk121-history-message{grid-column:1/-1;overflow-wrap:anywhere;}
+html[data-layout=nova] .bk121-history .bk-history-row .bk-btn{flex:none;white-space:nowrap;}
+@media(max-width:760px){
+ html[data-layout=nova][data-design][data-theme] body .backup-shell.bk-nova-suite #bk-server-mode-choices{grid-template-columns:minmax(0,1fr)!important;}
+ html[data-layout=nova] .bk121-history .bk121-history-content{grid-template-columns:minmax(0,1fr);row-gap:3px;}
+ html[data-layout=nova][data-design][data-theme] body .backup-shell .bk121-history .bk-history-row{align-items:flex-start;gap:8px;}
+}

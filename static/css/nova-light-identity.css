@@ -1,0 +1,80 @@
+/* Nova light-mode room identity; local tokens never change status colors or SVG palettes. */
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.nova-globe-hero) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.peer-page-hero) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.subx-hero-panel) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.nodes-header) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.awg-heading) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.ag-room-header, .rp-security-heading) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.np-header, .wallet-header, .bill-heading) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.ops2-hero) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.logs-header, .nova-tenant-activity .nrs-header) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.bk-recovery-header, .rb-heading) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.nova-settings-heading) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.api-hero) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(.tg-page-heading, [data-desk-tab="bot"] .np-header) {
+  --nova-header-tint: #EAE7EF; --nova-header-base: #F7F5F3; --nova-header-ink: #62547C;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(#nova-unified-header#nova-unified-header, .nv-stable-hero, .ag-room-header, .api-hero, .tg-page-heading):not(.api-hero-inner) {
+  background: linear-gradient(112deg, var(--nova-header-base, #F7F5F3) 0%, var(--nova-header-tint, #EAE7EF) 100%) !important;
+  border-color: #D4CEDC !important;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content :is(#nova-unified-header#nova-unified-header, .nv-stable-hero, .ag-room-header, .api-hero, .tg-page-heading):not(.api-hero-inner) :is(.nuh-copy, .nv-hero-copy) :is(.ws-eyebrow, .nova-console-eyebrow, .nodes-kicker, .awg-kicker, .subx-kicker, .ag-kicker, .np-kicker, .nsr-kicker, .logs-kicker, .nset-kicker, .nrs-kicker, .na-eyebrow, .bk-kicker) {
+  color: var(--nova-header-ink, #62547C) !important;
+}
+html[data-layout="nova"][data-theme="light"][data-design] body #main-content .api-hero .api-hero-inner { background: transparent !important; }
+
+/* Keep footer controls inside their own grid tracks at any desktop zoom.
+   Applies to both Nova themes; mobile retains its existing drawer behavior. */
+@media (min-width: 761px) {
+  html[data-layout="nova"][data-theme][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) .sb2-footer-actions {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    gap: 5px !important;
+  }
+  html[data-layout="nova"][data-theme][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) .sb2-footer-actions > :is(.sb2-footer-icon, #sb2-pin) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding-inline: 5px !important;
+    gap: 5px !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+  }
+  html[data-layout="nova"][data-theme][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) .sb2-footer-actions > :is(.sb2-footer-icon, #sb2-pin) > span {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 11px !important;
+  }
+}

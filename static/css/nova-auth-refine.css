@@ -1,0 +1,17 @@
+@font-face{font-family:Inter;src:url('../fonts/Inter-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url('../fonts/Inter-500.woff2') format('woff2');font-style:normal;font-weight:500;font-display:swap}
+@font-face{font-family:Inter;src:url('../fonts/Inter-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:Inter;src:url('../fonts/Inter-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+html[data-design=nova][data-theme]{--na-card:var(--nv-card);--na-field:var(--nv-field);--na-line:var(--nv-line);--na-muted:var(--nv-muted);--na-ink:var(--nv-text);--na-a:var(--nv-accent);--na-focus:var(--nv-accent)}
+html[data-design=nova][data-theme] body .auth-card input:not([type=hidden]):not([type=checkbox]){border-color:var(--nv-control)!important;opacity:1!important;font-family:var(--nv-font)!important}
+html[data-design=nova][data-theme] body .auth-card input::placeholder{color:var(--nv-muted)!important;-webkit-text-fill-color:var(--nv-muted)!important;opacity:1!important}
+html[data-design=nova][data-theme] body .auth-card :is(#submit-btn,.actions>button[type=submit]):disabled{opacity:1!important;filter:none!important;background:var(--nv-selected)!important;color:var(--nv-text)!important;border-color:var(--nv-control)!important;box-shadow:none!important}
+html[data-design=nova][data-theme] body .auth-card :is(#submit-btn,.actions>button[type=submit]):not(:disabled){background:var(--nv-primary)!important;color:var(--nv-on-primary)!important}
+html[data-design=nova][data-theme] body .auth-card .hint{color:var(--nv-muted)!important}
+html[data-design=nova][data-theme] body .auth-card :is(.modal-card,.wiz-card,.key-row){border-color:var(--nv-line)!important;background:var(--nv-field)!important;color:var(--nv-text)!important}
+/* QR codes need a solid light background even in a dark UI. */
+html[data-design=nova][data-theme] body .auth-card .qr-box{background:white!important;color:#25293b!important}
+html[data-design=nova][data-theme] body .auth-card .recovery-list{background:var(--nv-field)!important;color:var(--nv-text)!important;font-family:var(--nv-mono)!important}
+html[data-design=nova][data-workspace-lighting=none] .nova-auth-scene :is(.nr-lamp-glow,.nr-vignette){opacity:0!important}
+html[data-design=nova][data-workspace-lighting=aurora] .nova-auth-scene .nr-lamp-glow{opacity:1!important}
+@media(prefers-reduced-motion:reduce){html[data-design=nova] .nova-auth-scene *{animation-play-state:paused!important}}

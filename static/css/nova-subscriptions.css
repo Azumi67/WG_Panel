@@ -1,0 +1,868 @@
+/* Nova Operations / subscriptions. All rules are layout-scoped. The public portal
+   preview iframe, actual subscription policy, and existing action bindings are unchanged. */
+.nova-sub-only{display:none!important}.nova-sub-workspace,.nova-sub-inventory{display:contents}
+html[data-layout=nova][data-theme]:has(.subx-page){--ws-bg:var(--nv-bg,var(--ops-bg));--ws-panel:var(--nv-card,var(--ops-surface));--ws-raised:var(--nv-field,var(--ops-inset));--ws-line:var(--nv-line,var(--ops-border));--ws-text:var(--nv-text,var(--ops-ink));--ws-muted:var(--nv-muted,var(--ops-muted));--ws-soft:var(--nv-selected,var(--ops-selected));--ws-accent:var(--nv-accent,var(--ops-accent));--nova-card:var(--ops-surface);--nova-fill:var(--ops-inset);--nova-tint:var(--ops-selected);--nova-hero:var(--ops-art);--nova-button:var(--ops-primary);--nova-top:var(--ops-bg);--nova-sidebar:var(--ops-bg);--nova-shadow:none;--nova-ring:var(--ops-border);--nova-glow:transparent}
+html[data-layout=nova][data-theme]:has(.subx-page) #panel-sidebar .sb2-link.active,html[data-layout=nova][data-theme]:has(.subx-page) .design-switch button[aria-pressed=true]{background:var(--ops-selected)!important;border-color:var(--ops-border)!important;color:var(--ops-accent)!important;box-shadow:none!important;border-radius:6px!important}
+html[data-layout=nova][data-theme]:has(.subx-page) #panel-sidebar .sb2-link.active{border-left:3px solid var(--ops-accent)!important}
+html[data-layout=nova][data-theme]:has(.subx-page) #panel-sidebar .sb2-bottom{background:var(--ops-bg)!important}
+html[data-layout=nova][data-theme] body .subx-page{max-width:none!important;width:100%!important;min-width:0!important;display:grid!important;gap:14px!important;margin:0!important;color:var(--ops-ink);--nova-sub-cols:minmax(0,1.25fr) minmax(0,.82fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.94fr) 92px}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;background:var(--ops-art)!important;border:1px solid var(--ops-border)!important;border-radius:10px!important;padding:17px 20px!important;margin:0!important;min-height:94px!important;box-shadow:none!important;position:relative;overflow:hidden}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel:before{content:"";position:absolute;inset:0 12% 0 42%;background:linear-gradient(115deg, transparent, var(--ops-selected), transparent) center/cover no-repeat;opacity:.13;pointer-events:none}
+html[data-layout=nova][data-theme] body .subx-page :is(.subx-hero-left,.subx-top-actions){position:relative;min-width:0;z-index:1}
+html[data-layout=nova][data-theme] body .subx-page .subx-orb{display:grid!important;place-items:center;width:44px!important;height:44px!important;border-radius:9px!important;background:var(--ops-selected)!important;color:var(--ops-accent)!important;box-shadow:none!important;flex-shrink:0}
+html[data-layout=nova][data-theme] body .subx-page .subx-title-line h1{font-size:clamp(23px,2.4vw,32px)!important;letter-spacing:-.04em!important;line-height:1.15!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-title-wrap p{color:var(--ops-muted)!important;font-size:12px!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-livebar{background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important;color:var(--ops-muted)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-top-actions .btn{min-height:38px!important;padding:8px 13px!important;border-radius:7px!important;font-weight:600!important;box-shadow:none!important;white-space:normal!important}
+html[data-layout=nova][data-theme] body .subx-page #open-sub-modal{background:var(--ops-primary)!important;border-color:var(--ops-primary)!important;color:#fff!important}
+html[data-layout=nova][data-theme] body .subx-page #open-sub-settings{background:var(--ops-inset)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-mini-stats.legacy-only{display:none!important}
+/* Directory and client workspace; no styles leak into Modern/Legacy. */
+html[data-layout=nova][data-theme] body .subx-page{container-type:inline-size;gap:12px!important}
+html[data-layout=nova][data-theme] body .subx-page .subscription-overview{display:none!important}
+html[data-layout=nova][data-theme] body .subx-page [data-reseller-visibility]{margin:0!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-search-host{display:flex!important;min-width:0;gap:10px}
+html[data-layout=nova][data-theme] body .subx-page .subx-search-pill{display:flex!important;align-items:center;gap:9px;min-width:0!important;width:100%!important;padding:6px 12px!important;background:var(--ops-surface)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important;box-shadow:none!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .subx-page #subx-list-search{height:34px!important;min-width:0!important;width:100%!important;background:transparent!important;color:var(--ops-ink)!important;border:0!important;box-shadow:none!important;outline-offset:2px!important}
+html[data-layout=nova][data-theme] body .subx-page #subx-list-search::placeholder{color:var(--ops-muted)!important;opacity:.85}
+html[data-layout=nova][data-theme] body .subx-page #subx-list-tools{display:none!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{display:grid!important;grid-template-columns: minmax(145px, .7fr) minmax(0, 2.85fr) minmax(225px,1.15fr);gap:12px;align-items:start;min-width:0}
+html[data-layout=nova][data-theme] body .subx-page :is(.nova-sub-filters,.nova-sub-inspector,.nova-sub-inventory){display:block!important;min-width:0;background:var(--ops-surface);border:1px solid var(--ops-border);border-radius:11px;color:var(--ops-ink);box-shadow:none;overflow:visible}
+html[data-layout=nova] .nova-sub-filters{padding:14px 10px}
+html[data-layout=nova] .nova-sub-filters>header{display:flex;align-items:center;gap:8px;padding:0 6px 12px;color:var(--ops-accent)}
+html[data-layout=nova] .nova-sub-filters h2{color:var(--ops-ink);font-size:13px;font-weight:650;margin:0}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host .subx-filter-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:3px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host .subx-scope-row{margin-top:13px!important;border-top:1px solid var(--ops-border)!important;padding-top:10px!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host button{display:flex!important;align-items:center;justify-content:space-between;gap:5px;text-align:left;background:transparent!important;color:var(--ops-muted)!important;border:1px solid transparent!important;box-shadow:none!important;padding:8px 9px!important;min-height:36px!important;border-radius:6px!important;font-size:12px!important;white-space:normal!important;cursor:pointer}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host button:hover{background:var(--ops-inset)!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host button.active{background:var(--ops-selected)!important;border-color:var(--ops-border)!important;color:var(--ops-accent)!important;font-weight:650}
+html[data-layout=nova] .nova-sub-filter-count{font-size:10px;font-variant-numeric:tabular-nums;background:var(--ops-inset);color:var(--ops-ink);min-width:21px;border-radius:9px;padding:3px 4px;text-align:center}
+html[data-layout=nova] .nova-sub-filter-summary{border-top:1px solid var(--ops-border);padding:14px 6px 2px;margin-top:12px;display:grid;gap:4px;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-sub-filter-summary strong{font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}
+html[data-layout=nova] .nova-sub-filter-summary small{color:var(--ops-muted);font-size:10px;line-height:1.4}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-inventory-head{display:flex!important;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:13px 12px;border-bottom:1px solid var(--ops-border);min-height:52px}
+html[data-layout=nova] .nova-sub-inventory-head>div{display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-width:0}
+html[data-layout=nova] .nova-sub-inventory-head>div>i{color:var(--ops-accent)}
+html[data-layout=nova] .nova-sub-inventory-head strong{font-size:13px}
+html[data-layout=nova] #nova-sub-filtered{font-size:10px;color:var(--ops-muted);font-variant-numeric:tabular-nums}
+html[data-layout=nova] .nova-sub-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-sort{font:inherit;font-size:11px;color:var(--ops-ink);background:var(--ops-inset);border:1px solid var(--ops-border);border-radius:6px;padding:6px;max-width:100%;min-height:32px}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-columns{display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,.82fr) minmax(0,1.1fr) 63px;gap:8px;padding:8px 12px;background:var(--ops-inset);color:var(--ops-muted);font-size:10px;font-weight:600;letter-spacing:.015em}
+html[data-layout=nova][data-theme] body .subx-page #subs-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;padding:0!important;margin:0!important;min-width:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-row{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.82fr) minmax(0,1.1fr) 63px;gap:8px;align-items:center;padding:11px 12px;min-width:0;min-height:77px;border-bottom:1px solid var(--ops-border);background:var(--ops-surface);color:var(--ops-ink);box-shadow:none;border-left:3px solid transparent}
+html[data-layout=nova] .nova-client-row:hover{background:var(--ops-inset)}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-row.is-selected{background:var(--ops-selected);border-left-color:var(--ops-accent)}
+html[data-layout=nova] .nova-client-select{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;padding:0;border:0;background:transparent;color:var(--ops-ink);font:inherit;cursor:pointer;box-shadow:none;min-height:44px}
+html[data-layout=nova] .nova-client-select>span:last-child{min-width:0;display:grid;gap:3px}
+html[data-layout=nova] .nova-client-select strong{font-size:13px;overflow-wrap:anywhere;line-height:1.25}
+html[data-layout=nova] .nova-client-select small,html[data-layout=nova] .nova-client-access small{color:var(--ops-muted);font-size:10px;line-height:1.3;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-sub-avatar{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--ops-selected);border:1px solid var(--ops-border);color:var(--ops-accent);font-weight:750;font-size:13px;letter-spacing:.02em}
+html[data-layout=nova] .nova-client-access{min-width:0;display:grid;justify-items:start;gap:5px}
+html[data-layout=nova] .nova-sub-state{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 7px;border-radius:15px;border:1px solid var(--ops-border);background:var(--ops-inset);color:var(--ops-muted);font-size:10px;font-weight:650;line-height:1.25;white-space:normal}
+html[data-layout=nova] .nova-sub-state i{height:6px;width:6px;flex:none;border-radius:50%;background:currentColor}
+html[data-layout=nova] .nova-sub-state.online{color:var(--ops-teal);border-color:color-mix(in srgb,var(--ops-teal) 35%,var(--ops-border));background:color-mix(in srgb,var(--ops-teal) 8%,var(--ops-surface))}
+html[data-layout=nova] .nova-sub-state.blocked{color:var(--ops-danger);background:color-mix(in srgb,var(--ops-danger) 9%,var(--ops-surface))}
+html[data-layout=nova] .nova-sub-state.disabled{color:var(--ops-warn)}
+html[data-layout=nova] .nova-sub-data{min-width:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.35}
+html[data-layout=nova] .nova-sub-data>strong{font-size:13px;color:var(--ops-ink)}
+html[data-layout=nova] .nova-sub-data small{color:var(--ops-muted);font-size:10px}
+html[data-layout=nova] .nova-sub-unlimited{display:block;margin-top:4px}
+html[data-layout=nova] .nova-sub-meterline{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--ops-muted);font-size:10px}
+html[data-layout=nova] .nova-sub-meterline progress{appearance:none;min-width:0;width:100%;height:5px;border:0;border-radius:8px;background:var(--ops-inset);overflow:hidden;accent-color:var(--ops-primary)}
+html[data-layout=nova] .nova-sub-meterline progress::-webkit-progress-bar{background:var(--ops-inset)}
+html[data-layout=nova] .nova-sub-meterline progress::-webkit-progress-value{background:var(--ops-accent);border-radius:8px}
+html[data-layout=nova] .nova-sub-meterline progress::-moz-progress-bar{background:var(--ops-accent);border-radius:8px}
+html[data-layout=nova] .nova-client-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-row-actions>button,html[data-layout=nova][data-theme] body .subx-page .nova-client-row-actions summary{width:29px;height:32px;min-width:0;display:grid;place-items:center;background:var(--ops-inset)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:6px!important;font-size:11px;cursor:pointer;padding:0;box-shadow:none!important}
+html[data-layout=nova] .nova-client-row-actions summary::-webkit-details-marker{display:none}
+html[data-layout=nova] .nova-client-row-actions details{position:relative}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-row .subscription-menu-items{position:absolute;right:0;left:auto;top:calc(100% + 5px);bottom:auto;z-index:65;background:var(--ops-surface)!important;border:1px solid var(--ops-border)!important;box-shadow:0 10px 24px #0003!important;border-radius:8px!important;min-width:185px;max-width:calc(100vw - 32px);padding:5px}
+html[data-layout=nova][data-theme] body .subx-page .subscription-menu-items button{color:var(--ops-ink)!important;background:transparent!important;border:0!important;min-height:34px!important;padding:7px!important;border-radius:5px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page .subscription-menu-items button:hover{background:var(--ops-inset)!important}
+html[data-layout=nova][data-theme] body .subx-page .subscription-menu-items button.danger{color:var(--ops-danger)!important}
+html[data-layout=nova][data-theme] body .subx-page #subx-pagination{display:flex!important;justify-content:space-between!important;align-items:center!important;flex-wrap:wrap!important;gap:8px!important;padding:10px!important;margin:0!important;border:0!important;box-shadow:none!important;background:transparent!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .subx-page #subx-pagination :is(button,select){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:5px!important;box-shadow:none!important;min-height:32px!important}
+html[data-layout=nova][data-theme] body .subx-page #subx-pagination .subx-page-controls{display:flex!important;flex-wrap:wrap!important;gap:5px!important;max-width:100%!important}
+html[data-layout=nova] .nova-inspector-head{display:flex;align-items:center;gap:10px;min-width:0;padding:16px 14px;background:var(--ops-art);border-radius:10px 10px 0 0;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-inspector-head .nova-sub-avatar{width:46px;height:46px;font-size:17px}
+html[data-layout=nova] .nova-inspector-head>div{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-inspector-head strong{font-size:18px;line-height:1.25}
+html[data-layout=nova] .nova-inspector-head small{color:var(--ops-muted);font-size:11px}
+html[data-layout=nova] .nova-inspector-content{padding:12px 14px;display:grid;gap:14px;min-width:0}
+html[data-layout=nova] .nova-inspector-content>section{min-width:0;padding-bottom:12px;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-inspector-content h3{font-size:12px;display:flex;gap:6px;align-items:center;margin:0 0 8px}
+html[data-layout=nova] .nova-inspector-content h3 i{color:var(--ops-accent)}
+html[data-layout=nova] .nova-inspector-content .nova-sub-data>strong{font-size:20px}
+html[data-layout=nova] .nova-client-note{font-size:12px;line-height:1.5;color:var(--ops-muted);margin:8px 0;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-client-facts{margin:0;min-width:0;display:grid;gap:0}
+html[data-layout=nova] .nova-client-facts>div{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;gap:8px;padding:9px 0;border-bottom:1px solid var(--ops-border);font-size:12px;line-height:1.4}
+html[data-layout=nova] .nova-client-facts>div:last-child{border-bottom:0}
+html[data-layout=nova] .nova-client-facts dt{color:var(--ops-muted);overflow-wrap:anywhere}
+html[data-layout=nova] .nova-client-facts dd{margin:0;text-align:right;font-weight:600;color:var(--ops-ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+html[data-layout=nova] .nova-inspector-actions{display:grid;gap:7px}
+html[data-layout=nova] .nova-sub-placeholder{display:grid;justify-items:center;align-content:center;min-height:220px;padding:18px;text-align:center;color:var(--ops-muted);gap:8px}
+html[data-layout=nova] .nova-sub-placeholder i{font-size:25px;color:var(--ops-accent)}
+html[data-layout=nova] .nova-sub-placeholder p{font-size:12px;margin:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:38px;padding:8px 12px;font-size:12px;font-weight:600;line-height:1.25;text-align:center;white-space:normal;border:1px solid var(--ops-border)!important;border-radius:7px!important;background:var(--ops-inset)!important;color:var(--ops-ink)!important;box-shadow:none!important;cursor:pointer}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-action:hover{border-color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-action.primary{background:var(--ops-primary)!important;color:white!important;border-color:var(--ops-primary)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-action.danger{color:var(--ops-danger)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-action:disabled{opacity:.5;cursor:not-allowed}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-action[hidden]{display:none!important}
+html[data-layout=nova][data-theme] body .subx-page.nova-client-open> :not(#nova-client-workspace){display:none!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-client-workspace:not([hidden]){display:grid!important;gap:14px;min-width:0}
+html[data-layout=nova][data-theme] body .subx-page #nova-client-workspace[hidden]{display:none!important}
+html[data-layout=nova] .nova-client-header{display:flex;align-items:center;flex-wrap:wrap;gap:14px;min-width:0;padding:17px;background:var(--ops-art);border:1px solid var(--ops-border);border-radius:11px}
+html[data-layout=nova] .nova-client-title{display:flex;align-items:center;flex:1;min-width:0;gap:12px}
+html[data-layout=nova] .nova-client-title .nova-sub-avatar{width:52px;height:52px;font-size:20px}
+html[data-layout=nova] .nova-client-title>div{min-width:0}
+html[data-layout=nova] .nova-client-title h1{margin:0 0 4px;font-size:clamp(23px,2.4vw,31px);line-height:1.1;letter-spacing:-.03em;color:var(--ops-ink);overflow-wrap:anywhere}
+html[data-layout=nova] .nova-client-title p{margin:0;color:var(--ops-muted);font-size:11px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+html[data-layout=nova] .nova-client-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+html[data-layout=nova] .nova-client-tabs{display:flex;align-items:stretch;gap:5px;overflow-x:auto;min-width:0;border-bottom:1px solid var(--ops-border);scrollbar-width:thin;padding-bottom:2px}
+html[data-layout=nova] .nova-client-tabs button{flex:none;padding:11px 12px;min-height:41px;border:1px solid transparent;border-radius:7px 7px 0 0;background:transparent;color:var(--ops-muted);font-size:12px;font-weight:600;cursor:pointer;display:flex;gap:7px;align-items:center;white-space:nowrap;box-shadow:none}
+html[data-layout=nova] .nova-client-tabs button[aria-current=page]{background:var(--ops-selected);color:var(--ops-accent);border-bottom:2px solid var(--ops-accent)}
+html[data-layout=nova] .nova-client-content{min-width:0;display:grid;gap:12px}
+html[data-layout=nova] .nova-client-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch;min-width:0}
+html[data-layout=nova] .nova-client-panel{padding:15px;border:1px solid var(--ops-border);border-radius:10px;background:var(--ops-surface);color:var(--ops-ink);min-width:0;box-shadow:none}
+html[data-layout=nova] .nova-client-panel h2{display:flex;align-items:center;gap:8px;margin:0 0 13px;font-size:15px;font-weight:650;color:var(--ops-ink);line-height:1.3}
+html[data-layout=nova] .nova-client-panel h2 i{width:27px;height:27px;display:grid;place-items:center;flex:none;border-radius:7px;color:var(--ops-accent);background:var(--ops-selected);font-size:12px}
+html[data-layout=nova] .nova-client-panel .nova-sub-data>strong{font-size:25px;line-height:1.2}
+html[data-layout=nova] .nova-client-panel .nova-client-actions{margin-top:12px}
+html[data-layout=nova] .nova-client-connection{font-size:22px;color:var(--ops-muted)}
+html[data-layout=nova] .nova-client-connection.connected{color:var(--ops-teal)}
+html[data-layout=nova] .nova-client-quick .nova-client-actions{margin-top:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-configs :is(.detail-panel,.detail-location-group,.detail-inbound){background:var(--ops-surface)!important;border:1px solid var(--ops-border)!important;color:var(--ops-ink)!important;box-shadow:none!important;border-radius:9px!important;min-width:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-configs :is(.detail-location-group-head,.detail-meta-pill,.detail-count-pill,.detail-loc-icon,.detail-kind,.detail-actions button){background:var(--ops-inset)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-configs :is(h3,b){color:var(--ops-ink)!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-configs :is(small,.detail-inbound-sub){color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-configs .detail-head-actions{flex-wrap:wrap;min-width:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-configs .detail-inbound{max-width:100%}
+/* Form, profile picker, confirmation, and studio chrome. Portal preview content is intentionally unchanged. */
+html[data-layout=nova][data-theme] body :is(#sub-modal,#details-modal,#label-edit-modal,#sub-settings-modal) :is(.subx-modal,.subx-details,.subx-label-modal,.studio8-modal){background:var(--ops-bg)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:13px!important;box-shadow:0 18px 52px #0004!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#details-modal,#label-edit-modal,#sub-settings-modal) :is(.subx-modal-head,.subx-modal-foot,.studio8-head,.studio8-foot){background:var(--ops-surface)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#details-modal,#label-edit-modal,#sub-settings-modal) :is(.subx-modal-head h2,.studio8-title h2,.subx-section-title,.profile8-copy b,.studio8-section-head b){color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#details-modal,#label-edit-modal,#sub-settings-modal) :is(.subx-modal-head p,.subx-step-hint,.profile8-copy small,.studio8-section-head small,.subx-label-hint){color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body #sub-modal :is(.subx-client-card,.subx-inbound-card,.subx-edit-clean-card,.subx-form-roadmap,.profile8-bar,.adv8,.subx-current-source-card,.subx-interface-card,.subx-existing-section,.subx-existing-toolbar,.subx-current-selected,.subx-current-sync,.subx-source-group){background:var(--ops-surface)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:9px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #sub-modal :is(.subx-form-roadmap>span,.ifc-meta span,.ifc-icon,.src-icon,.subx-mode button,.group-source,.subx-current-chip,.adv8-launcher,.adv8-summary,.adv8-route-editor,.subx-current-mini-row,.subx-existing-head){background:var(--ops-inset)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important;box-shadow:none!important;border-radius:7px!important}
+html[data-layout=nova][data-theme] body #sub-modal :is(.subx-mode button.active,.subx-interface-card:has(input:checked)){background:var(--ops-selected)!important;color:var(--ops-accent)!important;border-color:var(--ops-accent)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #sub-modal :is(.subx-form-roadmap i,.profile8-copy>i,.adv8-mark){background:var(--ops-selected)!important;color:var(--ops-accent)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #sub-modal :is(.subx-form-roadmap small,.ifc-title-wrap small,.src-main small,.src-foot,.subx-step-hint,.subx-inbound-head p,.subx-existing-head small){color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#label-edit-modal,#sub-settings-modal) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=hidden]),select,textarea){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;border-radius:6px!important;box-shadow:none!important;min-width:0!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#sub-settings-modal,#label-edit-modal) :is(input,textarea)::placeholder{color:var(--ops-muted)!important;opacity:.75}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#sub-settings-modal) :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--ops-primary)}
+html[data-layout=nova][data-theme] body #sub-modal .subx-switch input:checked+span{background:var(--ops-primary)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#sub-settings-modal,#label-edit-modal) :is(.btn,.subx-close,.profile8-controls button,.studio8-nav button,.studio8-head-actions button){border-radius:7px!important;background:var(--ops-inset)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body :is(#sub-modal,#sub-settings-modal,#label-edit-modal) :is(#sub-submit,#label-edit-save,.btn:not(.secondary):not(.danger),.studio8-nav button.active){background:var(--ops-primary)!important;color:white!important;border-color:var(--ops-primary)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #sub-modal .nova-sub-form-summary:not([hidden]){display:block!important;padding:12px;margin-top:13px;background:var(--ops-inset);color:var(--ops-ink);border:1px solid var(--ops-border);border-radius:8px}
+html[data-layout=nova] .nova-sub-form-summary header{display:flex;gap:8px;color:var(--ops-accent);font-size:12px}
+html[data-layout=nova] .nova-sub-form-summary dl{margin:7px 0;display:grid;gap:5px}
+html[data-layout=nova] .nova-sub-form-summary dl>div{display:flex;justify-content:space-between;gap:8px;line-height:1.3;font-size:11px}
+html[data-layout=nova] .nova-sub-form-summary dt,.nova-sub-form-summary small{color:var(--ops-muted)}
+html[data-layout=nova] .nova-sub-form-summary dd{margin:0;text-align:right;font-weight:600}
+html[data-layout=nova][data-theme] body :is(.subx-confirm-card,.subx-current-picker,#subscription-logs-drawer .subx-logs-drawer,#sub-diagnosis){background:var(--ops-surface)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;box-shadow:0 15px 40px #0003!important;border-radius:11px!important}
+html[data-layout=nova][data-theme] body :is(.subx-confirm-card,.subx-current-picker,#subscription-logs-drawer,#sub-diagnosis) :is(h3,h2,b){color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body :is(.subx-confirm-card,.subx-current-picker,#subscription-logs-drawer,#sub-diagnosis) :is(p,small,time){color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body :is(.subx-current-picker,.subx-logs-drawer-content) :is(.subx-current-mini-row,.subx-peer-log-head,.subx-log-state,.subx-peer-log-row,.subx-current-picker-head){background:var(--ops-inset)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #sub-settings-modal :is(.studio8-editor,.studio8-nav,.studio8-panel,.studio8-field-grid fieldset,.studio8-section-head,.studio8-segmented,.studio-profile8-bar){background:var(--ops-surface)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav button.active{background:var(--ops-selected)!important;color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body #sub-settings-modal .studio8-segmented input:checked+span{background:var(--ops-selected)!important;color:var(--ops-accent)!important;box-shadow:none!important}
+html[data-layout=nova] :is(.nova-client-row,.nova-client-workspace,.nova-sub-filters) :focus-visible{outline:2px solid var(--ops-accent);outline-offset:2px}
+@container (max-width:1050px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns: minmax(145px,.75fr) minmax(0,3fr)}html[data-layout=nova][data-theme] body .subx-page .nova-sub-inspector{display:none!important}html[data-layout=nova] .nova-client-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:680px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(0,1fr);gap:10px}html[data-layout=nova][data-theme] body .subx-page .nova-sub-filters{padding:10px}html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host .subx-filter-row{flex-direction:row!important;overflow-x:auto;flex-wrap:nowrap!important;gap:5px!important;padding-bottom:4px!important}html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host button{white-space:nowrap!important;flex:none;min-height:36px!important}html[data-layout=nova] .nova-sub-filter-summary{display:none}html[data-layout=nova][data-theme] body .subx-page .nova-sub-columns{display:none!important}html[data-layout=nova][data-theme] body .subx-page .nova-client-row{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) 63px;gap:8px;min-height:84px;padding:10px 8px}html[data-layout=nova] .nova-client-row .nova-client-select{grid-column:1/3;grid-row:1}html[data-layout=nova] .nova-client-row .nova-client-row-actions{grid-column:3;grid-row:1}html[data-layout=nova] .nova-client-row .nova-client-access{grid-column:1;grid-row:2}html[data-layout=nova] .nova-client-row .nova-sub-data{grid-column:2/4;grid-row:2}html[data-layout=nova] .nova-client-row-actions>button,html[data-layout=nova] .nova-client-row-actions summary{min-height:40px!important}html[data-layout=nova] .nova-client-grid{grid-template-columns:minmax(0,1fr)}html[data-layout=nova] .nova-client-header{padding:13px;gap:10px}html[data-layout=nova] .nova-client-title{flex-basis:100%}html[data-layout=nova] .nova-client-back{order:-2}html[data-layout=nova] .nova-client-header>.nova-client-actions{width:100%}html[data-layout=nova] .nova-client-header>.nova-client-actions>button{flex:1}html[data-layout=nova] .nova-client-panel{padding:13px}html[data-layout=nova] .nova-client-configs .detail-inbound{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova] .nova-client-configs .detail-actions{display:flex;flex-wrap:wrap}}
+@media(max-width:750px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{flex-wrap:wrap!important;align-items:flex-start!important;padding:13px!important;gap:10px!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-left{width:100%!important}html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{display:flex!important;flex-wrap:wrap!important;width:100%!important}html[data-layout=nova][data-theme] body .subx-page .subx-top-actions .btn{flex:1;min-width:0!important}html[data-layout=nova][data-theme] body .subx-page .subx-orb{width:36px!important;height:36px!important}html[data-layout=nova][data-theme] body #sub-modal .subx-form-roadmap{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:7px!important}html[data-layout=nova][data-theme] body #sub-modal .subx-form-roadmap>span{display:flex!important;flex-direction:column;align-items:center;gap:4px;padding:6px!important;font-size:10px}html[data-layout=nova][data-theme] body #sub-modal .subx-form-roadmap small{display:none!important}}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] :is(.nova-client-workspace,.nova-sub-workspace,#sub-modal) *{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+
+html[data-layout=nova] .nova-sub-meterline>span{flex:none;white-space:nowrap;overflow-wrap:normal}
+html[data-layout=nova] .nova-sub-meterline progress{flex:1 1 0;width:0}
+
+/* Full-width tab-specific compositions and activity timeline. */
+html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=advanced] .nova-client-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-content:is([data-client-tab=portal],[data-client-tab=activity]) .nova-client-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=advanced] .nova-client-grid>.nova-client-panel:first-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;align-items:center}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=advanced] .nova-client-panel:first-child h2{grid-column:1/-1;margin:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=advanced] .nova-client-panel:first-child :is(p,.nova-client-actions){margin:0}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=portal] .nova-client-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-panel{padding:18px!important;align-self:start}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-panel .nova-client-note{max-width:64ch;line-height:1.6}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-logs-drawer{position:absolute!important;left:50%!important;right:auto!important;top:50%!important;transform:translate(-50%,-48%) scale(.98)!important;width:min(820px,calc(100vw - 28px))!important;height:auto!important;max-height:calc(100dvh - 32px)!important;border:1px solid var(--ops-border)!important;border-radius:12px!important;overflow:hidden!important;opacity:0!important;transition:opacity .18s,transform .18s!important;background:var(--ops-surface)!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer.open .subx-logs-drawer{opacity:1!important;transform:translate(-50%,-50%) scale(1)!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-logs-drawer-content{height:auto!important;max-height:calc(100dvh - 34px)!important;overflow:auto!important;background:var(--ops-surface)!important;color:var(--ops-ink)!important;display:block!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-peer-log-head{position:sticky;top:0;z-index:2;padding:14px 18px!important;border-bottom:1px solid var(--ops-border)!important;background:var(--ops-surface)!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-history{background:transparent!important;border:0!important;box-shadow:none!important;padding:0 18px 18px!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-history-head{background:transparent!important;border-bottom:1px solid var(--ops-border)!important;padding:10px 0!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-history-head em{font-style:normal;background:var(--ops-selected)!important;color:var(--ops-accent)!important;border:0!important;border-radius:5px!important;padding:4px 7px!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-day{background:transparent!important;border:0!important;margin:0!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-day-label{background:transparent!important;border:0!important;padding:10px 0 5px!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-day-label span{background:none!important;border:0!important;border-radius:0!important;padding:0!important;color:var(--ops-muted)!important;font-weight:600!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-peer-log-list{padding:0 0 0 12px!important;border-left:1px solid var(--ops-border)!important;max-height:none!important;overflow:visible!important;display:grid!important;gap:0!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-peer-log-row{background:transparent!important;border:0!important;border-bottom:1px solid var(--ops-border)!important;border-radius:0!important;box-shadow:none!important;padding:10px 0!important;margin:0!important;align-items:start!important;min-height:0!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-event-icon{width:28px!important;height:28px!important;border-radius:6px!important;box-shadow:none!important;background:var(--ops-selected)!important;color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer :is(.tone-danger,.tone-warning) .subx-log-event-icon{color:var(--ops-danger)!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-source{background:var(--ops-inset)!important;color:var(--ops-muted)!important;border:1px solid var(--ops-border)!important;border-radius:4px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer :is(.subx-icon-btn,.subx-log-merged){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;border-radius:6px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-state{margin:12px 18px!important;border-radius:8px!important;background:var(--ops-inset)!important;color:var(--ops-ink)!important}
+@media(max-width:760px){html[data-layout=nova][data-theme] body .subx-page .nova-client-content:is([data-client-tab=portal],[data-client-tab=activity],[data-client-tab=advanced]) .nova-client-grid{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=advanced] .nova-client-grid>.nova-client-panel:first-child{display:block!important}html[data-layout=nova][data-theme] body .subx-page .nova-client-content[data-client-tab=advanced] .nova-client-panel:first-child :is(p,.nova-client-actions){margin-top:10px}html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-logs-drawer{width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important}html[data-layout=nova][data-theme] body #subscription-logs-drawer .subx-log-history{padding:0 12px 12px!important}}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] #subscription-logs-drawer .subx-logs-drawer{transition:none!important}}
+
+/* Subscription workspace consistency */
+html[data-layout=nova][data-theme] body .subx-page{gap:16px!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{min-height:136px!important;padding:22px 24px!important;border-radius:18px!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel:before{opacity:.32!important;inset:0 0 0 36%!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-title-line h1{font-size:48px!important;line-height:1!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-title-wrap p{font-size:16px!important;color:var(--ops-muted)!important;max-width:62ch}
+html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{gap:12px!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-top-actions .btn{min-height:54px!important;border-radius:16px!important;padding:14px 18px!important;font-size:15px!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-top-actions #open-sub-modal{background:linear-gradient(180deg,var(--ops-primary),color-mix(in srgb,var(--ops-primary) 80%, black))!important;box-shadow:0 18px 36px rgba(122,92,255,.18)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(220px,.9fr) minmax(0,1.65fr) minmax(340px,.96fr)!important;gap:14px!important}
+html[data-layout=nova][data-theme] body .subx-page :is(.nova-sub-filters,.nova-sub-inspector,.nova-sub-inventory){border-radius:18px!important;box-shadow:0 12px 40px rgba(0,0,0,.10)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-inventory-head{padding:18px!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-columns{padding:12px 18px!important;font-size:11px!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-row{min-height:90px!important;padding:16px 18px!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-inspector-head{padding:18px!important;background:linear-gradient(180deg,color-mix(in srgb,var(--ops-art) 82%, transparent),var(--ops-surface))}
+html[data-layout=nova][data-theme] body .subx-page .nova-inspector-content{padding:18px!important}
+@media(max-width:1350px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(220px,.8fr) minmax(0,1fr)!important}}
+@media(max-width:900px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{padding:18px!important;min-height:auto!important}html[data-layout=nova][data-theme] body .subx-page .subx-title-line h1{font-size:36px!important}}
+
+/* Nova 5: subscription identity, compact directory and policy workspace. */
+.nova-sub-pass-art{display:none}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(155px,.9fr) auto;gap:14px!important;padding:14px 18px!important;min-height:120px!important;border-radius:12px!important;background:var(--ops-surface)!important;isolation:isolate}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel::before,html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel::after{content:none!important;display:none!important;background:none!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-left{grid-column:1;grid-row:1;width:auto!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-pass-art{display:block;width:100%;height:124px;grid-column:2;grid-row:1;color:var(--ops-accent);pointer-events:none;overflow:visible}
+html[data-layout=nova][data-theme] body .subx-page .subx-title-line h1{font-size:clamp(24px,2.4vw,34px)!important;line-height:1.13!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-title-wrap p{font-size:12px!important;line-height:1.5!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{grid-column:3;grid-row:1;gap:7px!important;width:auto!important;flex-wrap:wrap!important;justify-content:flex-end!important}
+html[data-layout=nova][data-theme] body .subx-page .subx-top-actions .btn{min-height:38px!important;padding:8px 11px!important;border-radius:7px!important;font-size:12px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page #open-sub-modal{background:var(--ops-primary)!important;box-shadow:none!important}
+html[data-layout=nova] .nova-sub-pass{animation:nova-sub-float 7s ease-in-out infinite}
+html[data-layout=nova] .nova-sub-signals{animation:nova-sub-flow 8s linear infinite}
+@keyframes nova-sub-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes nova-sub-flow{to{stroke-dashoffset:-310}}
+html[data-layout=nova][data-workspace-motion=calm] .nova-sub-pass{animation-duration:14s}
+html[data-layout=nova][data-workspace-motion=calm] .nova-sub-signals{animation-duration:16s}
+html[data-layout=nova][data-workspace-motion=off] :is(.nova-sub-pass,.nova-sub-signals){animation:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] :is(.nova-sub-pass,.nova-sub-signals){animation:none!important}}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(148px,.65fr) minmax(0,2.7fr) minmax(235px,1.05fr)!important;gap:12px!important}
+html[data-layout=nova][data-theme] body .subx-page :is(.nova-sub-filters,.nova-sub-inspector,.nova-sub-inventory){border-radius:11px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-client-row{min-height:62px!important;padding:10px 12px!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-inventory-head{padding:12px!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-columns{padding:9px 12px!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-inspector-head{padding:12px!important;background:var(--ops-surface)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-inspector-content{padding:12px!important}
+html[data-layout=nova] .nova-client-crumb{display:flex;align-items:center;gap:10px;color:var(--ops-muted);font-size:12px;min-width:0}
+html[data-layout=nova] .nova-client-crumb .nova-client-back{background:transparent!important;border:0!important;color:var(--ops-accent)!important;padding:4px 0!important;min-height:34px;cursor:pointer;font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:7px;box-shadow:none!important}
+html[data-layout=nova] .nova-client-header{background:var(--ops-surface);padding:14px 16px;gap:16px;position:relative;overflow:visible}
+html[data-layout=nova] .nova-client-title{flex:1 1 200px;gap:12px}
+html[data-layout=nova] .nova-client-title h1{font-size:28px;line-height:1.15}
+html[data-layout=nova] .nova-client-title p{font-size:12px}
+html[data-layout=nova] .nova-client-header-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--ops-muted);font-size:12px}
+html[data-layout=nova] .nova-client-header-meta span{padding:7px 9px;border:1px solid var(--ops-border);border-radius:6px;white-space:nowrap}
+html[data-layout=nova] .nova-client-header-meta i{color:var(--ops-accent);margin-right:4px}
+html[data-layout=nova] .nova-client-header .nova-client-actions{margin-left:auto}
+html[data-layout=nova] .nova-sub-menu{position:relative;flex:none;min-width:0}
+html[data-layout=nova] .nova-sub-menu>summary{display:grid!important;place-items:center;list-style:none;min-height:38px;min-width:38px;cursor:pointer;background:var(--ops-inset)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:7px!important;padding:7px!important}
+html[data-layout=nova] .nova-sub-menu>summary::-webkit-details-marker{display:none}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-menu[open]>.nova-sub-menu-items{display:block!important;position:absolute!important;top:calc(100% + 6px)!important;bottom:auto!important;left:auto!important;right:0!important;width:248px;max-width:min(248px,calc(100vw - 32px));max-height:min(65dvh,520px);overflow:auto;z-index:150;background:var(--ops-surface)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;box-shadow:0 12px 32px #0005!important;border-radius:9px!important;padding:6px!important}
+html[data-layout=nova] .nova-sub-menu:not([open])>.nova-sub-menu-items{display:none!important}
+html[data-layout=nova] .nova-sub-menu-group{padding:5px 0;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-sub-menu-group:last-child{border-bottom:0}
+html[data-layout=nova] .nova-sub-menu-group small{display:block;font-size:10px;color:var(--ops-muted);padding:5px 8px}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-menu-items .nova-client-action{display:flex;width:100%;justify-content:flex-start;text-align:left;gap:9px;min-height:34px;border:0!important;padding:7px 8px!important;background:transparent!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-menu-items .nova-client-action:hover{background:var(--ops-inset)!important}
+html[data-layout=nova] .nova-sub-menu-items .nova-client-action i{width:17px;text-align:center;color:var(--ops-accent)}
+html[data-layout=nova] .nova-sub-menu-items .nova-client-action.caution i{color:var(--ops-warn)}
+html[data-layout=nova] .nova-sub-menu-items .nova-client-action.danger i{color:var(--ops-danger)}
+html[data-layout=nova] .nova-sub-menu-items .nova-client-action[hidden]{display:none!important}
+html[data-layout=nova] .nova-overview-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--ops-border);border-radius:10px;background:var(--ops-surface);min-width:0}
+html[data-layout=nova] .nova-overview-summary>section{padding:14px;min-width:0;display:grid;align-content:start;justify-items:start;gap:7px;border-right:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-overview-summary>section:last-child{border-right:0}
+html[data-layout=nova] .nova-overview-summary small,html[data-layout=nova] .nova-overview-summary>section>span:not(.nova-sub-state){color:var(--ops-muted);font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-overview-summary>section>small i{color:var(--ops-accent);margin-right:4px}
+html[data-layout=nova] .nova-overview-summary strong{font-size:19px;line-height:1.25;color:var(--ops-ink);overflow-wrap:anywhere}
+html[data-layout=nova] .nova-overview-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+html[data-layout=nova] .nova-overview-config-list{display:grid;gap:0;margin:8px 0 12px;border-top:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-overview-config-list>div{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--ops-border);padding:10px 0;min-width:0}
+html[data-layout=nova] .nova-overview-config-list i{color:var(--ops-accent)}
+html[data-layout=nova] .nova-overview-config-list span{min-width:0;overflow-wrap:anywhere;display:grid;gap:3px;font-size:12px}
+html[data-layout=nova] .nova-overview-config-list small{color:var(--ops-muted)}
+html[data-layout=nova] :is(.nova-limit-sheet,.nova-network-sheet){border:1px solid var(--ops-border);background:var(--ops-surface);border-radius:11px;min-width:0}
+html[data-layout=nova] .nova-limit-row{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.6fr);gap:24px;padding:20px;align-items:start;border-bottom:1px solid var(--ops-border);min-width:0}
+html[data-layout=nova] .nova-limit-row:last-child{border-bottom:0}
+html[data-layout=nova] .nova-limit-label{display:flex;gap:10px;align-items:flex-start;min-width:0}
+html[data-layout=nova] .nova-limit-label>i{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:8px;color:var(--ops-accent);background:var(--ops-selected)}
+html[data-layout=nova] .nova-limit-label h2,html[data-layout=nova] .nova-network-sheet h2{font-size:16px;margin:0 0 5px;color:var(--ops-ink)}
+html[data-layout=nova] .nova-limit-label p,html[data-layout=nova] .nova-network-sheet header p{font-size:12px;color:var(--ops-muted);line-height:1.5;margin:0}
+html[data-layout=nova] .nova-limit-values{min-width:0}
+html[data-layout=nova] .nova-limit-access{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+html[data-layout=nova] .nova-access-switch{width:44px;height:25px;border:1px solid var(--ops-border);background:var(--ops-inset);border-radius:20px;position:relative;flex:none;cursor:pointer}
+html[data-layout=nova] .nova-access-switch[aria-checked=true]{background:var(--ops-primary)}
+html[data-layout=nova] .nova-access-switch span{width:19px;height:19px;display:block;position:absolute;left:2px;top:2px;border-radius:50%;background:white}
+html[data-layout=nova] .nova-access-switch[aria-checked=true] span{left:21px}
+html[data-layout=nova] .nova-limit-usage{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-bottom:8px}
+html[data-layout=nova] .nova-limit-usage strong,html[data-layout=nova] .nova-validity-value{display:block;font-size:23px;color:var(--ops-ink);overflow-wrap:anywhere}
+html[data-layout=nova] .nova-limit-usage small{font-size:11px;color:var(--ops-muted)}
+html[data-layout=nova] .nova-network-sheet>header,html[data-layout=nova] .nova-network-row{padding:16px 20px;min-width:0;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-network-row:last-child{border-bottom:0}
+html[data-layout=nova] .nova-network-row h3{margin:0 0 9px;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+html[data-layout=nova] .nova-network-row h3 small{font-size:11px;font-weight:400;color:var(--ops-muted)}
+html[data-layout=nova] .nova-network-row .nova-client-facts{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+html[data-layout=nova] .nova-network-sheet header i{color:var(--ops-accent);margin-right:5px}
+html[data-layout=nova] #nova-inline-activity{min-width:0;font-size:12px;color:var(--ops-muted)}
+html[data-layout=nova] #nova-inline-activity :is(.subx-log-history,.subx-log-day,.subx-peer-log-list){background:transparent!important;border:0!important;box-shadow:none!important;max-height:none!important;padding:0!important;margin:0!important}
+html[data-layout=nova] #nova-inline-activity .subx-peer-log-row{background:var(--ops-inset)!important;border-color:var(--ops-border)!important;color:var(--ops-ink)!important;border-radius:7px!important;box-shadow:none!important;min-width:0}
+html[data-layout=nova] #nova-inline-activity .subx-log-history-head{display:none!important}
+@container(max-width:1120px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(138px,.7fr) minmax(0,3fr)!important}html[data-layout=nova][data-theme] body .subx-page .nova-sub-inspector{display:none!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(130px,.7fr)!important}html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{grid-column:1/-1;grid-row:2;justify-content:flex-start!important}html[data-layout=nova] .nova-overview-summary{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-layout=nova] .nova-overview-summary>section:nth-child(2){border-right:0}html[data-layout=nova] .nova-overview-summary>section:nth-child(-n+2){border-bottom:1px solid var(--ops-border)}}
+@container(max-width:680px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{padding:12px!important;grid-template-columns:minmax(0,1fr) minmax(90px,.8fr)!important;gap:9px!important}html[data-layout=nova][data-theme] body .subx-page .nova-sub-pass-art{height:92px}html[data-layout=nova][data-theme] body .subx-page .subx-orb{display:none!important}html[data-layout=nova][data-theme] body .subx-page .subx-title-line h1{font-size:23px!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-title-wrap p{font-size:11px!important}html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{width:100%!important}html[data-layout=nova] .nova-client-header{padding:12px;gap:10px}html[data-layout=nova] .nova-client-title{flex:1 1 100%}html[data-layout=nova] .nova-client-header-meta{width:100%}html[data-layout=nova] .nova-client-header .nova-client-actions{width:auto!important;margin-left:auto}html[data-layout=nova] .nova-client-header .nova-client-actions>button{flex:none!important}html[data-layout=nova] .nova-overview-body{grid-template-columns:minmax(0,1fr)}html[data-layout=nova] .nova-overview-summary>section{padding:10px}html[data-layout=nova] .nova-overview-summary strong{font-size:16px}html[data-layout=nova] .nova-limit-row{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}html[data-layout=nova] .nova-network-row .nova-client-facts{grid-template-columns:minmax(0,1fr)}html[data-layout=nova] .nova-network-sheet>header,html[data-layout=nova] .nova-network-row{padding:13px}html[data-layout=nova][data-theme] body .subx-page .nova-client-row{padding:9px!important;min-height:72px!important}}
+
+/* Client workspace and local country flags (raster artwork rendered from Noto Color Emoji, Google Inc., SIL OFL 1.1). */
+html[data-layout=nova] .nova-country-flag{display:inline-block;flex:none;width:24px;height:18px;background-image:url('../img/nova-country-flags.png');background-size:624px 468px;background-repeat:no-repeat;vertical-align:middle;line-height:1}
+html[data-layout=nova] .nova-country-flag.flag-ad{background-position:-72px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ae{background-position:-96px -0px}
+html[data-layout=nova] .nova-country-flag.flag-af{background-position:-120px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ag{background-position:-144px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ai{background-position:-192px -0px}
+html[data-layout=nova] .nova-country-flag.flag-al{background-position:-264px -0px}
+html[data-layout=nova] .nova-country-flag.flag-am{background-position:-288px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ao{background-position:-336px -0px}
+html[data-layout=nova] .nova-country-flag.flag-aq{background-position:-384px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ar{background-position:-408px -0px}
+html[data-layout=nova] .nova-country-flag.flag-as{background-position:-432px -0px}
+html[data-layout=nova] .nova-country-flag.flag-at{background-position:-456px -0px}
+html[data-layout=nova] .nova-country-flag.flag-au{background-position:-480px -0px}
+html[data-layout=nova] .nova-country-flag.flag-aw{background-position:-528px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ax{background-position:-552px -0px}
+html[data-layout=nova] .nova-country-flag.flag-az{background-position:-600px -0px}
+html[data-layout=nova] .nova-country-flag.flag-ba{background-position:-0px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bb{background-position:-24px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bd{background-position:-72px -18px}
+html[data-layout=nova] .nova-country-flag.flag-be{background-position:-96px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bf{background-position:-120px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bg{background-position:-144px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bh{background-position:-168px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bi{background-position:-192px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bj{background-position:-216px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bl{background-position:-264px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bm{background-position:-288px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bn{background-position:-312px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bo{background-position:-336px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bq{background-position:-384px -18px}
+html[data-layout=nova] .nova-country-flag.flag-br{background-position:-408px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bs{background-position:-432px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bt{background-position:-456px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bv{background-position:-504px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bw{background-position:-528px -18px}
+html[data-layout=nova] .nova-country-flag.flag-by{background-position:-576px -18px}
+html[data-layout=nova] .nova-country-flag.flag-bz{background-position:-600px -18px}
+html[data-layout=nova] .nova-country-flag.flag-ca{background-position:-0px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cc{background-position:-48px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cd{background-position:-72px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cf{background-position:-120px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cg{background-position:-144px -36px}
+html[data-layout=nova] .nova-country-flag.flag-ch{background-position:-168px -36px}
+html[data-layout=nova] .nova-country-flag.flag-ci{background-position:-192px -36px}
+html[data-layout=nova] .nova-country-flag.flag-ck{background-position:-240px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cl{background-position:-264px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cm{background-position:-288px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cn{background-position:-312px -36px}
+html[data-layout=nova] .nova-country-flag.flag-co{background-position:-336px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cr{background-position:-408px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cu{background-position:-480px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cv{background-position:-504px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cw{background-position:-528px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cx{background-position:-552px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cy{background-position:-576px -36px}
+html[data-layout=nova] .nova-country-flag.flag-cz{background-position:-600px -36px}
+html[data-layout=nova] .nova-country-flag.flag-de{background-position:-96px -54px}
+html[data-layout=nova] .nova-country-flag.flag-dj{background-position:-216px -54px}
+html[data-layout=nova] .nova-country-flag.flag-dk{background-position:-240px -54px}
+html[data-layout=nova] .nova-country-flag.flag-dm{background-position:-288px -54px}
+html[data-layout=nova] .nova-country-flag.flag-do{background-position:-336px -54px}
+html[data-layout=nova] .nova-country-flag.flag-dz{background-position:-600px -54px}
+html[data-layout=nova] .nova-country-flag.flag-ec{background-position:-48px -72px}
+html[data-layout=nova] .nova-country-flag.flag-ee{background-position:-96px -72px}
+html[data-layout=nova] .nova-country-flag.flag-eg{background-position:-144px -72px}
+html[data-layout=nova] .nova-country-flag.flag-eh{background-position:-168px -72px}
+html[data-layout=nova] .nova-country-flag.flag-er{background-position:-408px -72px}
+html[data-layout=nova] .nova-country-flag.flag-es{background-position:-432px -72px}
+html[data-layout=nova] .nova-country-flag.flag-et{background-position:-456px -72px}
+html[data-layout=nova] .nova-country-flag.flag-eu{background-position:-480px -72px}
+html[data-layout=nova] .nova-country-flag.flag-fi{background-position:-192px -90px}
+html[data-layout=nova] .nova-country-flag.flag-fj{background-position:-216px -90px}
+html[data-layout=nova] .nova-country-flag.flag-fk{background-position:-240px -90px}
+html[data-layout=nova] .nova-country-flag.flag-fm{background-position:-288px -90px}
+html[data-layout=nova] .nova-country-flag.flag-fo{background-position:-336px -90px}
+html[data-layout=nova] .nova-country-flag.flag-fr{background-position:-408px -90px}
+html[data-layout=nova] .nova-country-flag.flag-ga{background-position:-0px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gb{background-position:-24px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gd{background-position:-72px -108px}
+html[data-layout=nova] .nova-country-flag.flag-ge{background-position:-96px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gf{background-position:-120px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gg{background-position:-144px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gh{background-position:-168px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gi{background-position:-192px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gl{background-position:-264px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gm{background-position:-288px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gn{background-position:-312px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gp{background-position:-360px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gq{background-position:-384px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gr{background-position:-408px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gs{background-position:-432px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gt{background-position:-456px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gu{background-position:-480px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gw{background-position:-528px -108px}
+html[data-layout=nova] .nova-country-flag.flag-gy{background-position:-576px -108px}
+html[data-layout=nova] .nova-country-flag.flag-hk{background-position:-240px -126px}
+html[data-layout=nova] .nova-country-flag.flag-hm{background-position:-288px -126px}
+html[data-layout=nova] .nova-country-flag.flag-hn{background-position:-312px -126px}
+html[data-layout=nova] .nova-country-flag.flag-hr{background-position:-408px -126px}
+html[data-layout=nova] .nova-country-flag.flag-ht{background-position:-456px -126px}
+html[data-layout=nova] .nova-country-flag.flag-hu{background-position:-480px -126px}
+html[data-layout=nova] .nova-country-flag.flag-id{background-position:-72px -144px}
+html[data-layout=nova] .nova-country-flag.flag-ie{background-position:-96px -144px}
+html[data-layout=nova] .nova-country-flag.flag-il{background-position:-264px -144px}
+html[data-layout=nova] .nova-country-flag.flag-im{background-position:-288px -144px}
+html[data-layout=nova] .nova-country-flag.flag-in{background-position:-312px -144px}
+html[data-layout=nova] .nova-country-flag.flag-io{background-position:-336px -144px}
+html[data-layout=nova] .nova-country-flag.flag-iq{background-position:-384px -144px}
+html[data-layout=nova] .nova-country-flag.flag-ir{background-position:-408px -144px}
+html[data-layout=nova] .nova-country-flag.flag-is{background-position:-432px -144px}
+html[data-layout=nova] .nova-country-flag.flag-it{background-position:-456px -144px}
+html[data-layout=nova] .nova-country-flag.flag-je{background-position:-96px -162px}
+html[data-layout=nova] .nova-country-flag.flag-jm{background-position:-288px -162px}
+html[data-layout=nova] .nova-country-flag.flag-jo{background-position:-336px -162px}
+html[data-layout=nova] .nova-country-flag.flag-jp{background-position:-360px -162px}
+html[data-layout=nova] .nova-country-flag.flag-ke{background-position:-96px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kg{background-position:-144px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kh{background-position:-168px -180px}
+html[data-layout=nova] .nova-country-flag.flag-ki{background-position:-192px -180px}
+html[data-layout=nova] .nova-country-flag.flag-km{background-position:-288px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kn{background-position:-312px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kp{background-position:-360px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kr{background-position:-408px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kw{background-position:-528px -180px}
+html[data-layout=nova] .nova-country-flag.flag-ky{background-position:-576px -180px}
+html[data-layout=nova] .nova-country-flag.flag-kz{background-position:-600px -180px}
+html[data-layout=nova] .nova-country-flag.flag-la{background-position:-0px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lb{background-position:-24px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lc{background-position:-48px -198px}
+html[data-layout=nova] .nova-country-flag.flag-li{background-position:-192px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lk{background-position:-240px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lr{background-position:-408px -198px}
+html[data-layout=nova] .nova-country-flag.flag-ls{background-position:-432px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lt{background-position:-456px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lu{background-position:-480px -198px}
+html[data-layout=nova] .nova-country-flag.flag-lv{background-position:-504px -198px}
+html[data-layout=nova] .nova-country-flag.flag-ly{background-position:-576px -198px}
+html[data-layout=nova] .nova-country-flag.flag-ma{background-position:-0px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mc{background-position:-48px -216px}
+html[data-layout=nova] .nova-country-flag.flag-md{background-position:-72px -216px}
+html[data-layout=nova] .nova-country-flag.flag-me{background-position:-96px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mf{background-position:-120px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mg{background-position:-144px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mh{background-position:-168px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mk{background-position:-240px -216px}
+html[data-layout=nova] .nova-country-flag.flag-ml{background-position:-264px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mm{background-position:-288px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mn{background-position:-312px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mo{background-position:-336px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mp{background-position:-360px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mq{background-position:-384px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mr{background-position:-408px -216px}
+html[data-layout=nova] .nova-country-flag.flag-ms{background-position:-432px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mt{background-position:-456px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mu{background-position:-480px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mv{background-position:-504px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mw{background-position:-528px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mx{background-position:-552px -216px}
+html[data-layout=nova] .nova-country-flag.flag-my{background-position:-576px -216px}
+html[data-layout=nova] .nova-country-flag.flag-mz{background-position:-600px -216px}
+html[data-layout=nova] .nova-country-flag.flag-na{background-position:-0px -234px}
+html[data-layout=nova] .nova-country-flag.flag-nc{background-position:-48px -234px}
+html[data-layout=nova] .nova-country-flag.flag-ne{background-position:-96px -234px}
+html[data-layout=nova] .nova-country-flag.flag-nf{background-position:-120px -234px}
+html[data-layout=nova] .nova-country-flag.flag-ng{background-position:-144px -234px}
+html[data-layout=nova] .nova-country-flag.flag-ni{background-position:-192px -234px}
+html[data-layout=nova] .nova-country-flag.flag-nl{background-position:-264px -234px}
+html[data-layout=nova] .nova-country-flag.flag-no{background-position:-336px -234px}
+html[data-layout=nova] .nova-country-flag.flag-np{background-position:-360px -234px}
+html[data-layout=nova] .nova-country-flag.flag-nr{background-position:-408px -234px}
+html[data-layout=nova] .nova-country-flag.flag-nu{background-position:-480px -234px}
+html[data-layout=nova] .nova-country-flag.flag-nz{background-position:-600px -234px}
+html[data-layout=nova] .nova-country-flag.flag-om{background-position:-288px -252px}
+html[data-layout=nova] .nova-country-flag.flag-pa{background-position:-0px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pe{background-position:-96px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pf{background-position:-120px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pg{background-position:-144px -270px}
+html[data-layout=nova] .nova-country-flag.flag-ph{background-position:-168px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pk{background-position:-240px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pl{background-position:-264px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pm{background-position:-288px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pn{background-position:-312px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pr{background-position:-408px -270px}
+html[data-layout=nova] .nova-country-flag.flag-ps{background-position:-432px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pt{background-position:-456px -270px}
+html[data-layout=nova] .nova-country-flag.flag-pw{background-position:-528px -270px}
+html[data-layout=nova] .nova-country-flag.flag-py{background-position:-576px -270px}
+html[data-layout=nova] .nova-country-flag.flag-qa{background-position:-0px -288px}
+html[data-layout=nova] .nova-country-flag.flag-re{background-position:-96px -306px}
+html[data-layout=nova] .nova-country-flag.flag-ro{background-position:-336px -306px}
+html[data-layout=nova] .nova-country-flag.flag-rs{background-position:-432px -306px}
+html[data-layout=nova] .nova-country-flag.flag-ru{background-position:-480px -306px}
+html[data-layout=nova] .nova-country-flag.flag-rw{background-position:-528px -306px}
+html[data-layout=nova] .nova-country-flag.flag-sa{background-position:-0px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sb{background-position:-24px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sc{background-position:-48px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sd{background-position:-72px -324px}
+html[data-layout=nova] .nova-country-flag.flag-se{background-position:-96px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sg{background-position:-144px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sh{background-position:-168px -324px}
+html[data-layout=nova] .nova-country-flag.flag-si{background-position:-192px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sj{background-position:-216px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sk{background-position:-240px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sl{background-position:-264px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sm{background-position:-288px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sn{background-position:-312px -324px}
+html[data-layout=nova] .nova-country-flag.flag-so{background-position:-336px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sr{background-position:-408px -324px}
+html[data-layout=nova] .nova-country-flag.flag-ss{background-position:-432px -324px}
+html[data-layout=nova] .nova-country-flag.flag-st{background-position:-456px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sv{background-position:-504px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sx{background-position:-552px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sy{background-position:-576px -324px}
+html[data-layout=nova] .nova-country-flag.flag-sz{background-position:-600px -324px}
+html[data-layout=nova] .nova-country-flag.flag-tc{background-position:-48px -342px}
+html[data-layout=nova] .nova-country-flag.flag-td{background-position:-72px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tf{background-position:-120px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tg{background-position:-144px -342px}
+html[data-layout=nova] .nova-country-flag.flag-th{background-position:-168px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tj{background-position:-216px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tk{background-position:-240px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tl{background-position:-264px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tm{background-position:-288px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tn{background-position:-312px -342px}
+html[data-layout=nova] .nova-country-flag.flag-to{background-position:-336px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tr{background-position:-408px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tt{background-position:-456px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tv{background-position:-504px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tw{background-position:-528px -342px}
+html[data-layout=nova] .nova-country-flag.flag-tz{background-position:-600px -342px}
+html[data-layout=nova] .nova-country-flag.flag-ua{background-position:-0px -360px}
+html[data-layout=nova] .nova-country-flag.flag-ug{background-position:-144px -360px}
+html[data-layout=nova] .nova-country-flag.flag-um{background-position:-288px -360px}
+html[data-layout=nova] .nova-country-flag.flag-un{background-position:-312px -360px}
+html[data-layout=nova] .nova-country-flag.flag-us{background-position:-432px -360px}
+html[data-layout=nova] .nova-country-flag.flag-uy{background-position:-576px -360px}
+html[data-layout=nova] .nova-country-flag.flag-uz{background-position:-600px -360px}
+html[data-layout=nova] .nova-country-flag.flag-va{background-position:-0px -378px}
+html[data-layout=nova] .nova-country-flag.flag-vc{background-position:-48px -378px}
+html[data-layout=nova] .nova-country-flag.flag-ve{background-position:-96px -378px}
+html[data-layout=nova] .nova-country-flag.flag-vg{background-position:-144px -378px}
+html[data-layout=nova] .nova-country-flag.flag-vi{background-position:-192px -378px}
+html[data-layout=nova] .nova-country-flag.flag-vn{background-position:-312px -378px}
+html[data-layout=nova] .nova-country-flag.flag-vu{background-position:-480px -378px}
+html[data-layout=nova] .nova-country-flag.flag-wf{background-position:-120px -396px}
+html[data-layout=nova] .nova-country-flag.flag-ws{background-position:-432px -396px}
+html[data-layout=nova] .nova-country-flag.flag-xk{background-position:-240px -414px}
+html[data-layout=nova] .nova-country-flag.flag-ye{background-position:-96px -432px}
+html[data-layout=nova] .nova-country-flag.flag-yt{background-position:-456px -432px}
+html[data-layout=nova] .nova-country-flag.flag-za{background-position:-0px -450px}
+html[data-layout=nova] .nova-country-flag.flag-zm{background-position:-288px -450px}
+html[data-layout=nova] .nova-country-flag.flag-zw{background-position:-528px -450px}
+html[data-layout=nova] .nova-country-unknown{color:var(--ops-muted);width:24px;text-align:center}
+html[data-layout=nova] .nova-country-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
+html[data-layout=nova] .nova-country-chip{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--ops-muted);white-space:nowrap}
+html[data-layout=nova] .nova-country-chip .nova-country-flag{scale:.86;transform-origin:center}
+html[data-layout=nova] .nova-location-empty{font-size:10px;color:var(--ops-muted)}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{min-height:100px!important;grid-template-columns:minmax(0,1.4fr) minmax(150px,.8fr) auto!important;gap:12px!important;padding:12px 16px!important;background:linear-gradient(110deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 6%,var(--ops-surface)))!important;border:1px solid var(--ops-border)!important;border-radius:11px!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{height:104px;width:100%;max-width:340px;justify-self:center;overflow:hidden}
+html[data-layout=nova] .nova-sub-pass{animation:none}
+html[data-layout=nova] .nova-sub-scan{animation:nova-sub-scan 9s ease-in-out infinite}
+html[data-layout=nova] .nova-sub-cycle-ring>circle:nth-child(2){transform-origin:262px 91px;animation:nova-sub-rotate 16s linear infinite}
+@keyframes nova-sub-scan{0%,24%{transform:translateX(110px);opacity:0}32%{opacity:1}64%{transform:translateX(310px);opacity:1}72%,100%{transform:translateX(310px);opacity:0}}
+@keyframes nova-sub-rotate{to{transform:rotate(360deg)}}
+html[data-layout=nova][data-workspace-motion=calm] .nova-sub-scan{animation-duration:18s}
+html[data-layout=nova][data-workspace-motion=calm] .nova-sub-cycle-ring>circle:nth-child(2){animation-duration:32s}
+html[data-layout=nova][data-workspace-motion=off] :is(.nova-sub-scan,.nova-sub-cycle-ring>circle:nth-child(2)){animation:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] :is(.nova-sub-scan,.nova-sub-cycle-ring>circle:nth-child(2)){animation:none!important}}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(145px,.73fr) minmax(0,2.95fr) minmax(220px,1.1fr)!important;gap:12px!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-sub-filter-host button{min-height:30px!important;padding:6px 8px!important}
+html[data-layout=nova] .nova-country-filter{margin-top:12px;padding-top:12px;border-top:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-country-filter h3{margin:0 6px 8px;font-size:12px;color:var(--ops-ink)}
+html[data-layout=nova] .nova-country-filter h3 i{color:var(--ops-accent);margin-right:5px}
+html[data-layout=nova] .nova-country-options{display:grid;gap:3px;max-height:210px;overflow:auto;scrollbar-width:thin}
+html[data-layout=nova] .nova-country-options button{display:flex;justify-content:space-between;align-items:center;gap:5px;min-width:0;width:100%;padding:6px 8px;min-height:32px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ops-muted);text-align:left;font-size:12px;cursor:pointer}
+html[data-layout=nova] .nova-country-options button>span{display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-country-options button[aria-pressed=true]{background:var(--ops-selected);border-color:var(--ops-border);color:var(--ops-accent)}
+html[data-layout=nova] .nova-country-options button b{font-size:10px;background:var(--ops-inset);padding:3px 6px;border-radius:10px;flex:none}
+html[data-layout=nova][data-theme] body .subx-page :is(.nova-sub-columns,.nova-client-row){grid-template-columns:minmax(0,1.18fr) minmax(0,.72fr) minmax(0,1fr) minmax(0,.66fr) 63px!important;gap:8px!important}
+html[data-layout=nova] .nova-client-countries{min-width:0}
+html[data-layout=nova] .nova-inspector-content{gap:9px!important}
+html[data-layout=nova] .nova-inspector-status .nova-client-note{margin:7px 0!important}
+html[data-layout=nova] .nova-inspector-actions .nova-client-action{width:100%;justify-content:space-between!important}
+html[data-layout=nova][data-theme] body .subx-page #nova-client-workspace:not([hidden]){display:block!important;min-width:0}
+html[data-layout=nova] .nova-client-shell{display:grid;grid-template-columns:minmax(178px,220px) minmax(0,1fr);gap:20px;align-items:start;min-width:0}
+html[data-layout=nova] .nova-client-rail{border:1px solid var(--ops-border);background:var(--ops-surface);border-radius:11px;padding:12px;min-width:0;display:grid;gap:10px;align-content:start}
+html[data-layout=nova] .nova-client-rail .nova-client-back{min-height:37px;display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-bottom:1px solid var(--ops-border);background:transparent;color:var(--ops-accent);font:inherit;font-size:12px;font-weight:650;cursor:pointer;text-align:left;border-radius:0;box-shadow:none}
+html[data-layout=nova] .nova-client-identity{display:flex;align-items:center;gap:9px;padding:9px 3px 0;min-width:0}
+html[data-layout=nova] .nova-client-identity .nova-sub-avatar{width:44px;height:44px;font-size:17px}
+html[data-layout=nova] .nova-client-identity>div{min-width:0}
+html[data-layout=nova] .nova-client-identity h1{font-size:21px;line-height:1.2;color:var(--ops-ink);margin:0 0 3px;overflow-wrap:anywhere;letter-spacing:-.03em}
+html[data-layout=nova] .nova-client-identity p{font-size:11px;color:var(--ops-muted);margin:0}
+html[data-layout=nova] .nova-client-rail-state{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 3px 7px}
+html[data-layout=nova] .nova-client-rail .nova-client-tabs{display:grid;gap:3px;border-top:1px solid var(--ops-border);border-bottom:0;padding:9px 0 0;overflow:visible}
+html[data-layout=nova] .nova-client-rail .nova-client-tabs button{border:1px solid transparent;border-radius:7px;padding:9px;min-height:39px;font-size:12px;white-space:normal;text-align:left;gap:8px;align-items:center;min-width:0}
+html[data-layout=nova] .nova-client-rail .nova-client-tabs button[aria-current=page]{background:var(--ops-selected);color:var(--ops-accent);border-color:var(--ops-border);box-shadow:inset 2px 0 var(--ops-accent)}
+html[data-layout=nova] .nova-client-rail .nova-client-tabs .nova-tab-arrow{margin-left:auto;font-size:9px;opacity:.65}
+html[data-layout=nova] .nova-client-rail-caption{padding:12px 5px 3px;border-top:1px solid var(--ops-border);font-size:10px;color:var(--ops-muted);line-height:1.5}
+html[data-layout=nova] .nova-client-main{display:grid;gap:16px;min-width:0}
+html[data-layout=nova] .nova-client-pagehead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:3px 0 12px;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-client-pagehead>div:first-child{min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-client-path{font-size:11px;color:var(--ops-muted);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+html[data-layout=nova] .nova-client-path i{font-size:8px}
+html[data-layout=nova] .nova-client-pagehead h2{margin:6px 0 4px;font-size:clamp(22px,2.3vw,30px);line-height:1.1;letter-spacing:-.035em;color:var(--ops-ink)}
+html[data-layout=nova] .nova-client-pagehead p{font-size:12px;color:var(--ops-muted);margin:0;line-height:1.4}
+html[data-layout=nova] .nova-client-pagehead .nova-client-actions{display:flex;align-items:center;gap:7px;flex:none}
+html[data-layout=nova] .nova-overview-primary{border:1px solid var(--ops-border);background:var(--ops-surface);border-radius:11px;min-width:0;overflow:hidden}
+html[data-layout=nova] .nova-overview-primary>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 18px;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova] .nova-overview-primary>header small{font-size:10px;letter-spacing:.08em;color:var(--ops-accent);font-weight:650}
+html[data-layout=nova] .nova-overview-primary h2{font-size:17px;margin:3px 0 0;color:var(--ops-ink)}
+html[data-layout=nova] .nova-overview-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0}
+html[data-layout=nova] .nova-overview-key>div{display:grid;align-content:start;gap:7px;padding:18px;border-right:1px solid var(--ops-border);min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-overview-key>div:last-child{border-right:0}
+html[data-layout=nova] .nova-overview-key>div>small{font-size:12px;color:var(--ops-muted)}
+html[data-layout=nova] .nova-overview-key>div>small i{color:var(--ops-accent);margin-right:4px}
+html[data-layout=nova] .nova-overview-key>div>strong,html[data-layout=nova] .nova-overview-key .nova-sub-data>strong{font-size:clamp(19px,2vw,25px);line-height:1.15;color:var(--ops-ink)}
+html[data-layout=nova] .nova-overview-key>div>span{font-size:11px;color:var(--ops-muted);line-height:1.4}
+html[data-layout=nova] .nova-overview-primary>footer{display:flex;flex-wrap:wrap;gap:8px 14px;padding:11px 18px;border-top:1px solid var(--ops-border);font-size:11px;color:var(--ops-muted);background:var(--ops-inset)}
+html[data-layout=nova] .nova-overview-primary>footer i{color:var(--ops-accent);margin-right:4px}
+html[data-layout=nova] .nova-overview-pair{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px;align-items:start}
+html[data-layout=nova] .nova-config-summary-line{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:var(--ops-muted)}
+html[data-layout=nova] .nova-config-summary-line strong{color:var(--ops-ink)}
+html[data-layout=nova] .nova-limit-sheet{max-width:100%}
+html[data-layout=nova] .nova-limit-row{grid-template-columns:minmax(150px,.75fr) minmax(0,1.55fr);padding:17px 18px;gap:16px}
+html[data-layout=nova] .nova-limit-access strong{display:block;margin-bottom:7px;font-size:16px;color:var(--ops-ink)}
+html[data-layout=nova] .nova-limit-access .nova-client-note{margin:6px 0 10px}
+html[data-layout=nova] .nova-limit-usage{margin:0 0 10px;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-layout=nova] .nova-limit-usage strong{font-size:21px;line-height:1.3}
+html[data-layout=nova] .nova-limit-usage small{display:block;margin-bottom:3px}
+@container(max-width:1120px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(140px,.7fr) minmax(0,3fr)!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(130px,.7fr)!important}html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{grid-column:1/-1;grid-row:2;justify-content:flex-start!important}html[data-layout=nova] .nova-client-shell{grid-template-columns:minmax(165px,190px) minmax(0,1fr);gap:12px}}
+@container(max-width:800px){html[data-layout=nova] .nova-client-shell{grid-template-columns:minmax(0,1fr);gap:10px}html[data-layout=nova] .nova-client-rail{grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px}html[data-layout=nova] .nova-client-rail .nova-client-back{grid-column:1/-1}html[data-layout=nova] .nova-client-rail-state{justify-content:flex-end;align-content:center;max-width:125px}html[data-layout=nova] .nova-client-rail .nova-client-tabs{grid-column:1/-1;display:flex;overflow-x:auto;gap:4px;padding-top:6px}html[data-layout=nova] .nova-client-rail .nova-client-tabs button{flex:none;white-space:nowrap;min-height:40px}html[data-layout=nova] .nova-tab-arrow,html[data-layout=nova] .nova-client-rail-caption{display:none!important}html[data-layout=nova] .nova-overview-key>div{padding:12px}html[data-layout=nova] .nova-overview-pair{grid-template-columns:minmax(0,1fr)}html[data-layout=nova] .nova-client-pagehead{padding:5px 0 10px}}
+@container(max-width:680px){html[data-layout=nova][data-theme] body .subx-page .nova-sub-workspace{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(70px,.48fr)!important;min-height:0!important;padding:11px!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{height:72px}html[data-layout=nova] .nova-country-options{display:flex;max-height:none;overflow-x:auto}html[data-layout=nova] .nova-country-options button{width:auto;flex:none;white-space:nowrap;min-height:36px}html[data-layout=nova] .nova-country-options button>span{white-space:nowrap}html[data-layout=nova][data-theme] body .subx-page .nova-client-row{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) 63px!important;gap:7px!important}html[data-layout=nova] .nova-client-row .nova-client-countries{grid-column:1/-1;grid-row:3}html[data-layout=nova] .nova-client-pagehead{align-items:flex-start}html[data-layout=nova] .nova-client-pagehead .nova-client-actions{gap:4px}html[data-layout=nova] .nova-client-pagehead .nova-client-action{padding:8px!important;min-width:35px!important}html[data-layout=nova] .nova-client-pagehead .nova-client-action span{display:none}html[data-layout=nova] .nova-overview-key{grid-template-columns:minmax(0,1fr)}html[data-layout=nova] .nova-overview-key>div{border-right:0;border-bottom:1px solid var(--ops-border)}html[data-layout=nova] .nova-overview-key>div:last-child{border-bottom:0}html[data-layout=nova] .nova-overview-primary>header,html[data-layout=nova] .nova-overview-primary>footer{padding:11px 12px}html[data-layout=nova] .nova-limit-row{grid-template-columns:minmax(0,1fr);padding:13px;gap:12px}html[data-layout=nova] .nova-client-facts dd{overflow-wrap:anywhere}}
+/* Explicitly override the later Modern shell bundles on the Nova subscription page. */
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{background:linear-gradient(110deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 9%,var(--ops-surface)))!important;border:1px solid var(--ops-border)!important;border-radius:11px!important;padding:12px 16px!important;margin:0!important;min-height:110px!important;align-items:center!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign #open-sub-modal{box-shadow:none!important}
+html[data-layout=nova] .nova-sub-scope-host{border-top:1px solid var(--ops-border);padding-top:10px;margin-top:12px}
+html[data-layout=nova] .nova-sub-scope-host::before{content:'Server scope';display:block;font-size:11px;font-weight:650;color:var(--ops-muted);margin:0 6px 6px}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-scope-host .subx-scope-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px!important;border:0!important;background:none!important;box-shadow:none!important;margin:0!important;padding:0!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-scope-host button{padding:5px 6px!important;min-height:29px;font-size:11px!important;background:var(--ops-inset)!important;color:var(--ops-muted)!important;border:1px solid var(--ops-border)!important;border-radius:6px!important;box-shadow:none!important;cursor:pointer;white-space:normal!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-scope-host button[aria-pressed=true]{color:var(--ops-accent)!important;background:var(--ops-selected)!important;border-color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body .subx-page .nova-inspector-actions .nova-client-action{justify-content:center!important;gap:8px}
+@container(max-width:680px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{padding:10px!important;min-height:0!important}html[data-layout=nova][data-theme] body .subx-page .nova-sub-scope-host .subx-scope-row{display:flex!important;overflow-x:auto}html[data-layout=nova][data-theme] body .subx-page .nova-sub-scope-host button{flex:none;min-height:34px!important;white-space:nowrap!important}html[data-layout=nova] .nova-overview-key>div{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 12px}html[data-layout=nova] .nova-overview-key>div>strong,html[data-layout=nova] .nova-overview-key .nova-sub-data>strong{font-size:19px}}
+
+/* Nova 7: subscription lifecycle, editor navigation, and portal studio.
+   New navigation and headings are opt-in; existing fields and submit handlers stay shared. */
+.nova-sub-editor-nav,.nova-editor-heading,.nova-studio-viewbar,.nova-studio-section-label{display:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body .subx-page .nova-sub-lifecycle{max-width:380px;height:110px;overflow:visible}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-lifecycle-orbit,html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-lifecycle-inner{transform-origin:180px 64px;animation:nova-sub-life-turn 18s linear infinite}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-lifecycle-inner{animation-duration:26s;animation-direction:reverse}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-lifecycle-pulse{animation:nova-sub-life-pulse 5s ease-in-out infinite}
+@keyframes nova-sub-life-turn{to{transform:rotate(360deg)}}
+@keyframes nova-sub-life-pulse{0%,100%{opacity:.25}50%{opacity:1}}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-workspace-motion=calm] .nova-sub-lifecycle-orbit{animation-duration:36s}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-workspace-motion=calm] .nova-sub-lifecycle-inner{animation-duration:52s}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-workspace-motion=calm] .nova-sub-lifecycle-pulse{animation-duration:10s}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-workspace-motion=off] :is(.nova-sub-lifecycle-orbit,.nova-sub-lifecycle-inner,.nova-sub-lifecycle-pulse){animation:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova][data-layout=nova][data-layout=nova] :is(.nova-sub-lifecycle-orbit,.nova-sub-lifecycle-inner,.nova-sub-lifecycle-pulse){animation:none!important}}
+/* Strongly scoped to override the inherited Modern modal sizing and grid. */
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal.open{align-items:center!important;justify-content:center!important;padding:16px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal{width:min(1000px,calc(100vw - 32px))!important;max-width:1000px!important;max-height:min(850px,calc(100dvh - 32px))!important;height:auto!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;margin:0!important;border-radius:13px!important;background:var(--ops-bg)!important;box-shadow:0 24px 80px #0004!important;position:relative!important;inset:auto!important;transform:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #sub-form{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;max-height:min(850px,calc(100dvh - 32px))!important;overflow:hidden!important;background:var(--ops-bg)!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-head{flex:none!important;position:relative!important;padding:15px 18px!important;gap:12px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-head h2{font-size:19px!important;line-height:1.25!important;font-weight:700!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-head h2 i{color:var(--ops-accent);margin-right:4px}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-head p{font-size:12px!important;line-height:1.45!important;max-width:65ch}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-form-roadmap{display:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #subscription-profile-bar:not([hidden]){flex:none!important;margin:0!important;padding:10px 18px!important;border:0!important;border-bottom:1px solid var(--ops-border)!important;border-radius:0!important;gap:8px!important;background:var(--ops-inset)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #subscription-profile-bar .profile8-controls{gap:5px!important;min-width:0!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #subscription-profile-bar .profile8-controls button{min-height:32px!important;padding:5px 8px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-body{display:grid!important;grid-template-columns:158px minmax(0,1fr)!important;grid-template-rows:repeat(3,max-content)!important;grid-auto-rows:max-content!important;align-items:start!important;align-content:start!important;gap:12px!important;padding:14px!important;margin:0!important;flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:auto!important;overscroll-behavior:contain!important;border:0!important;background:var(--ops-bg)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .nova-sub-editor-nav{display:grid!important;grid-column:1;grid-row:1/span 3;position:sticky;top:0;align-self:start;gap:5px;padding:9px;background:var(--ops-surface);border:1px solid var(--ops-border);border-radius:9px;z-index:2;min-width:0}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-editor-kicker{font-size:10px;color:var(--ops-muted);font-weight:700;letter-spacing:.07em;padding:7px 5px}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav button{display:flex;align-items:center;gap:8px;padding:9px 7px;min-height:38px;border:1px solid transparent;background:transparent;color:var(--ops-muted);border-radius:6px;text-align:left;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav button[hidden]{display:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav button[aria-current=true]{background:var(--ops-selected);color:var(--ops-accent);border-color:var(--ops-border);box-shadow:inset 2px 0 var(--ops-accent)}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav button i{width:16px;text-align:center;color:var(--ops-accent)}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav small{border-top:1px solid var(--ops-border);margin-top:5px;padding:8px 5px 2px;font-size:10px;line-height:1.45;color:var(--ops-muted)}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal :is(.subx-client-card,.subx-edit-clean-card,.subx-inbound-card){grid-column:2;position:static!important;align-self:start!important;min-width:0!important;min-height:max-content!important;padding:16px!important;border:1px solid var(--ops-border)!important;border-radius:10px!important;background:var(--ops-surface)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-client-card .subx-form-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-client-card .subx-form-grid > :is(.two,.three,.nova-editor-heading){grid-column:1/-1!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .nova-editor-heading{display:flex!important;gap:9px;align-items:center;padding:12px 0 2px;margin-top:4px;border-top:1px solid var(--ops-border);color:var(--ops-ink)}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-editor-heading>i{color:var(--ops-accent);width:25px;height:25px;background:var(--ops-selected);border-radius:6px;display:grid;place-items:center;font-size:12px}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-editor-heading b{display:block;font-size:13px;font-weight:700}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-editor-heading small{display:block;font-size:11px;color:var(--ops-muted);margin-top:2px}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-form-grid label>span{color:var(--ops-muted)!important;font-weight:600!important;font-size:12px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .input{min-height:39px!important;border-radius:7px!important;color:var(--ops-ink)!important;-webkit-text-fill-color:var(--ops-ink)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-client-card .subx-switch{height:auto!important;min-height:42px!important;grid-column:auto!important;background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important;white-space:normal!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-switch b{white-space:normal!important;font-size:12px!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-switch input{display:block!important;position:absolute!important;opacity:0!important;width:1px!important;height:1px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-switch:focus-within{outline:2px solid var(--ops-accent);outline-offset:2px}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .nova-sub-form-summary{margin:12px 0 0!important;border-radius:7px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-inbound-card .subx-inbound-head{align-items:flex-start!important;gap:12px!important;flex-wrap:wrap!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-source-mode{background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important;border-radius:8px!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-source-mode button{min-height:39px!important;border-radius:6px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal :is(.adv8,.adv8-body,.adv8-section,.adv8-endpoint-card,.advanced-guide-fixed-card,.advanced-guide-fixed-guide,.adv8-route-editor,.subx-current-sync,.subx-selected,.subx-picker-head){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;box-shadow:none!important;border-radius:8px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8>summary{min-height:48px!important;padding:10px!important;background:var(--ops-inset)!important;animation:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8>summary:after{display:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8-body{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;padding:10px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8-section{padding:12px!important;border:1px solid var(--ops-border)!important;background:var(--ops-surface)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8-section :is(b,label>span),html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8-copy b{color:var(--ops-ink)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8-section small,html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .adv8-copy small{color:var(--ops-muted)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-foot{flex:none!important;position:relative!important;bottom:auto!important;padding:11px 16px!important;justify-content:flex-end!important;gap:8px!important;box-shadow:none!important;z-index:3!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-foot .btn{min-height:40px!important;border-radius:7px!important}
+/* Existing profile / label / existing-configuration pickers: consistent surfaces. */
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body :is(#subscription-profile-modal,.subx-current-picker-overlay) :is(.profile8-modal,.subx-current-picker){background:var(--ops-surface)!important;color:var(--ops-ink)!important;border:1px solid var(--ops-border)!important;border-radius:12px!important;box-shadow:0 18px 55px #0003!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body :is(#subscription-profile-modal,.subx-current-picker-overlay) :is(header,footer,.profile8-modal-body,.profile8-note,.profile8-groups label>span,.subx-current-picker-head,.subx-current-picker-foot,.subx-current-mini-row){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body :is(#subscription-profile-modal,.subx-current-picker-overlay) :is(h2,h3,b,label){color:var(--ops-ink)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body :is(#subscription-profile-modal,.subx-current-picker-overlay) :is(small,p){color:var(--ops-muted)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body :is(#subscription-profile-modal,.subx-current-picker-overlay) :is(.input,button){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;border-radius:7px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #subscription-profile-confirm{background:var(--ops-primary)!important;color:white!important}
+/* Portal Studio retains its real preview and nine functional tabs. */
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal{--s8-bg:var(--ops-bg);--s8-card:var(--ops-surface);--s8-text:var(--ops-ink);--s8-muted:var(--ops-muted);--s8-line:var(--ops-border)}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-modal{--s8-bg:var(--ops-bg);--s8-card:var(--ops-surface);--s8-text:var(--ops-ink);--s8-muted:var(--ops-muted);--s8-line:var(--ops-border);width:min(1440px,calc(100vw - 24px))!important;height:min(900px,calc(100dvh - 24px))!important;max-height:calc(100dvh - 24px)!important;border-radius:12px!important;grid-template-rows:auto auto minmax(0,1fr) auto!important;overflow:hidden!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-head{padding:12px 16px!important;box-shadow:none!important;gap:10px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-title-icon{background:var(--ops-selected)!important;color:var(--ops-accent)!important;border:1px solid var(--ops-border)!important;box-shadow:none!important;border-radius:8px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-title h2{font-size:18px!important;font-weight:700!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-title p{color:var(--ops-muted)!important;font-size:11px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio-profile8-bar{background:var(--ops-inset)!important;color:var(--ops-ink)!important;border:0!important;border-bottom:1px solid var(--ops-border)!important;border-radius:0!important;padding:8px 14px!important;box-shadow:none!important;margin:0!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-body{display:grid!important;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;gap:0!important;overflow:hidden!important;background:var(--ops-bg)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-editor{display:grid!important;grid-template-columns:142px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;background:var(--ops-surface)!important;border-color:var(--ops-border)!important;min-height:0!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav{display:flex!important;flex-direction:column!important;gap:5px!important;padding:10px 8px!important;min-width:0!important;overflow:auto!important;background:var(--ops-bg)!important;border-color:var(--ops-border)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav button{display:flex!important;gap:7px!important;align-items:center!important;text-align:left!important;min-height:38px!important;flex:none!important;padding:7px!important;background:transparent!important;border:1px solid transparent!important;color:var(--ops-muted)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav button.active{background:var(--ops-selected)!important;border-color:var(--ops-border)!important;color:var(--ops-accent)!important;box-shadow:inset 2px 0 var(--ops-accent)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav button i{background:transparent!important;color:var(--ops-accent)!important;width:18px!important;height:22px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav small{display:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav b{font-size:12px!important;font-weight:600!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-panels{padding:12px!important;overflow:auto!important;min-height:0!important;background:var(--ops-surface)!important;overscroll-behavior:contain}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .nova-studio-section-label{display:flex!important;gap:8px;align-items:center;font-size:15px;font-weight:700;color:var(--ops-ink);padding:5px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-studio-section-label i{color:var(--ops-accent)}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal :is(.studio8-panel,.studio8-preview,.studio8-preview-head,.studio8-preview-summary,.studio8-frame-stage){background:var(--ops-surface)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-preview{display:grid!important;min-height:0!important;grid-template-rows:auto minmax(0,1fr) auto!important;padding:10px!important;border-left:1px solid var(--ops-border)!important;overflow:hidden!important;background:var(--ops-bg)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-frame-stage{min-height:0!important;border-radius:8px!important;background:var(--ops-inset)!important;overflow:auto!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-preview-controls{flex-wrap:wrap!important;gap:5px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal :is(.studio8-choice,.studio8-bg-choice,.studio8-stat-choice,.studio8-motion-choice,.studio8-toggle-card,.studio8-segmented,.studio8-field-grid fieldset,.studio24-module,.studio24-module-head,.studio16-resetbar,.studio16-reset-toggle,.studio16-toast-preview-row,.studio15-layout-note,.studio8-preview-controls>div){background:var(--ops-inset)!important;color:var(--ops-ink)!important;border-color:var(--ops-border)!important;box-shadow:none!important;border-radius:8px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal :is(.studio8-choice,.studio8-bg-choice,.studio8-stat-choice,.studio8-motion-choice,.studio8-toggle-card,.studio8-segmented,.studio24-module,.studio16-resetbar) :is(b,legend){color:var(--ops-ink)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal :is(.studio8-choice,.studio8-bg-choice,.studio8-stat-choice,.studio8-motion-choice,.studio8-toggle-card,.studio24-module,.studio16-resetbar) small{color:var(--ops-muted)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-panel :is(input.input,select.input,textarea.input){background:var(--ops-inset)!important;color:var(--ops-ink)!important;-webkit-text-fill-color:var(--ops-ink)!important;border-color:var(--ops-border)!important;border-radius:7px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-panel :is(input.input,textarea.input)::placeholder{color:var(--ops-muted)!important;-webkit-text-fill-color:var(--ops-muted)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal :is(.studio8-choice-grid,.studio8-motion-grid,.studio8-segmented) label:has(input:checked)>span{background:var(--ops-selected)!important;color:var(--ops-accent)!important;border-color:var(--ops-accent)!important;box-shadow:none!important;outline-color:var(--ops-accent)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-toggle-card input:checked+.studio8-toggle{background:var(--ops-primary)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-preview-controls button{background:var(--ops-inset)!important;color:var(--ops-muted)!important;border-color:var(--ops-border)!important;border-radius:6px!important;box-shadow:none!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-preview-controls button.active{background:var(--ops-selected)!important;color:var(--ops-accent)!important;border-color:var(--ops-accent)!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-foot{padding:10px 14px!important;box-shadow:none!important}
+@media(max-width:1100px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-modal{grid-template-rows:auto auto auto minmax(0,1fr) auto!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .nova-studio-viewbar{display:flex!important;grid-row:3!important;gap:6px;padding:7px 12px;background:var(--ops-inset);border-bottom:1px solid var(--ops-border)}
+ html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-studio-viewbar button{flex:1;min-height:34px;border:1px solid var(--ops-border);border-radius:6px;background:var(--ops-surface);color:var(--ops-muted);font-size:12px;font-weight:600;cursor:pointer}
+ html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-studio-viewbar button[aria-pressed=true]{color:var(--ops-accent);border-color:var(--ops-accent);background:var(--ops-selected)}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-body{grid-row:4!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;overflow:hidden!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-foot{grid-row:5!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal:not([data-nova-view=preview]) .studio8-preview{display:none!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal[data-nova-view=preview] .studio8-editor{display:none!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-preview{min-height:0!important;border-left:0!important}
+}
+@media(max-width:760px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body .subx-page .nova-sub-lifecycle{height:72px;max-width:160px}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal.open,html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal.open{padding:5px!important;align-items:center!important;justify-content:center!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal,html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-modal{width:calc(100vw - 10px)!important;max-width:calc(100vw - 10px)!important;max-height:calc(100dvh - 10px)!important;border-radius:9px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #sub-form{max-height:calc(100dvh - 10px)!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-head{padding:11px 12px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-head h2{font-size:16px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal #subscription-profile-bar:not([hidden]){padding:7px 10px!important;max-height:125px;overflow:auto!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-body{grid-template-columns:minmax(0,1fr)!important;gap:9px!important;padding:8px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .nova-sub-editor-nav{display:flex!important;grid-column:1;grid-row:auto;overflow-x:auto;gap:4px;padding:5px;z-index:5;max-width:100%;top:0}
+ html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav :is(.nova-editor-kicker,small){display:none!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova] .nova-sub-editor-nav button{flex:none;white-space:nowrap;padding:8px;min-height:36px}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal :is(.subx-client-card,.subx-edit-clean-card,.subx-inbound-card){grid-column:1;padding:11px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-client-card .subx-form-grid{grid-template-columns:minmax(0,1fr)!important;gap:9px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-form-grid .two{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-form-grid .three{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-foot{padding:8px 10px max(8px,env(safe-area-inset-bottom))!important;display:flex!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-modal .subx-modal-foot .btn{width:auto!important;flex:1;min-width:0!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-modal{height:calc(100dvh - 10px)!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-head{padding:8px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-title h2{font-size:15px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-title p{display:none!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio-profile8-bar{padding:6px 8px!important;max-height:115px;overflow:auto!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-editor{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav{display:flex!important;flex-direction:row!important;overflow-x:auto!important;padding:5px!important;border-bottom:1px solid var(--ops-border)!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-nav button{white-space:nowrap;flex:none!important;min-height:36px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-panels{overflow:auto!important;padding:10px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme] body #sub-settings-modal .studio8-foot{padding:8px 10px max(8px,env(safe-area-inset-bottom))!important}
+}
+
+html[data-layout=nova][data-theme] #sub-modal .nova-config-view:not([hidden]),
+html[data-layout=nova][data-theme] .nova-config-sheet {
+  display:grid;gap:12px;min-width:0;margin:12px 0;padding:14px;
+  border:1px solid var(--ops-border);border-radius:10px;background:var(--ops-inset);color:var(--ops-ink);
+}
+html[data-layout=nova] .nova-config-sheet>header, html[data-layout=nova] .nova-config-actions {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+}
+html[data-layout=nova] .nova-config-sheet>header h3 {margin-inline-end:auto}
+html[data-layout=nova] :is(.nova-config-sheet,.nova-config-view) :is(h3,h4,p) {margin:0}
+html[data-layout=nova] .nova-config-panel {min-width:0;display:grid;gap:10px}
+html[data-layout=nova] .nova-config-panel h4 {font-size:13px;color:var(--ops-accent)}
+html[data-layout=nova] .nova-config-panel[hidden], html[data-layout=nova] .nova-config-view[hidden],
+html[data-layout=nova] #awg-subscription-fields[hidden] {display:none!important}
+html[data-layout=nova] .nova-interface-choices {display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
+html[data-layout=nova] .nova-config-choice,html[data-layout=nova] .nova-config-actions :is(a,button) {
+  display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:8px;font:inherit;font-size:12px;
+  color:var(--ops-ink);border:1px solid var(--ops-border);background:var(--ops-surface);border-radius:7px;
+  cursor:pointer;text-align:start;text-decoration:none;overflow-wrap:anywhere;
+}
+html[data-layout=nova] .nova-config-choice b {font-weight:650;color:var(--ops-muted)}
+html[data-layout=nova] .nova-config-choice[aria-pressed=true] {border-color:var(--ops-accent);background:var(--ops-selected)}
+html[data-layout=nova] .nova-config-choice[aria-pressed=true] b {color:var(--ops-accent)}
+html[data-layout=nova] .nova-config-panel .nova-client-facts {margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:1px;background:var(--ops-border);border:1px solid var(--ops-border);border-radius:7px;overflow:hidden}
+html[data-layout=nova][data-theme] body .nova-config-panel .nova-client-facts>div {display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-content:start;gap:4px;padding:9px;background:var(--ops-surface);border:0}
+html[data-layout=nova] .nova-config-panel .nova-client-facts dt {color:var(--ops-muted);font-size:11px}
+html[data-layout=nova] .nova-config-panel .nova-client-facts dd {text-align:start;margin:0;color:var(--ops-ink);font:500 13px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}
+html[data-layout=nova] .nova-config-panel .awg-fields {margin:0;max-width:100%;background:var(--ops-surface);color:var(--ops-ink);border-color:var(--ops-border)}
+html[data-layout=nova] .nova-config-panel .awg-fields-grid {grid-template-columns:repeat(auto-fit,minmax(min(100px,100%),1fr))}
+html[data-layout=nova] .nova-config-panel .awg-field {min-width:0}
+html[data-layout=nova] #sub-modal .subx-interface-card:focus-within,
+html[data-layout=nova] .nova-config-choice:focus-visible {outline:2px solid var(--ops-accent);outline-offset:2px}
+html[data-layout=nova] #nova-awg-attachment-editor {
+  box-sizing:border-box;width:min(560px,calc(100% - 24px));max-height:85vh;margin:auto;
+  padding:0;border:1px solid var(--ops-border);border-radius:14px;background:var(--ops-surface);color:var(--ops-ink);
+}
+html[data-layout=nova] #nova-awg-attachment-editor::backdrop {background:#080b1599}
+html[data-layout=nova] #nova-awg-attachment-editor form {display:grid;gap:16px;padding:20px}
+html[data-layout=nova] #nova-awg-attachment-editor :is(h2,p) {margin:0}
+html[data-layout=nova] #nova-awg-attachment-editor h2 {font-size:20px}
+html[data-layout=nova] #nova-awg-editor-target {color:var(--ops-muted);overflow-wrap:anywhere}
+html[data-layout=nova] #nova-awg-attachment-editor .awg-fields {margin:0;background:var(--ops-inset);color:var(--ops-ink);border-color:var(--ops-border)}
+html[data-layout=nova] #nova-awg-attachment-editor .awg-fields-grid {grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
+html[data-layout=nova] #nova-awg-attachment-editor .awg-field {min-width:0}
+html[data-layout=nova] #nova-awg-attachment-editor footer {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+html[data-layout=nova] #nova-awg-attachment-editor .nova-config-error {color:var(--ops-danger,var(--ops-ink))}
+
+html[data-layout=nova] .nova-config-connection {color:var(--ops-muted);font-size:12px}
+html[data-layout=nova][data-theme] #nova-awg-attachment-editor footer button[type=submit] {background:var(--ops-primary)!important;color:white!important;border-color:var(--ops-primary)!important}
+
+/* Match the balanced Nova hero art proportions, retaining the lifecycle illustration. */
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(150px,1fr) auto!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{max-width:470px;height:128px;width:100%}
+@container(max-width:1120px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(140px,1fr)!important}}
+@container(max-width:680px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr)!important;gap:9px!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{grid-column:1;grid-row:2;height:clamp(100px,32vw,140px);max-width:420px;justify-self:center}html[data-layout=nova][data-theme] body .subx-page .subx-top-actions{grid-column:1;grid-row:3}}
+
+
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(200px,.95fr) auto!important;min-height:92px!important;padding:12px 16px!important;gap:12px!important;align-items:center!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-left{align-self:center!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-title-wrap h1{font-size:clamp(22px,2.4vw,29px)!important;line-height:1.06!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-title-wrap p{margin-top:6px!important;font-size:12px!important;line-height:1.4!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-livebar{min-height:28px!important;padding:4px 10px!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{height:88px!important;max-width:480px!important;justify-self:center!important}
+@container(max-width:1120px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(160px,.86fr)!important}}
+@container(max-width:680px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr)!important;min-height:0!important;padding:10px 12px!important;gap:8px!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{grid-row:2!important;height:60px!important;max-width:300px!important;justify-self:start!important}html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-top-actions{grid-row:3!important;justify-content:flex-start!important}}

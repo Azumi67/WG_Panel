@@ -1,0 +1,92 @@
+/* Nova-only resource instrumentation and update workspace. */
+.nru-icon,.nru-only{display:none}
+html[data-layout=nova] .nru-icon{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html[data-layout=nova] .nru-only{display:grid}
+html[data-layout=nova] :is(.nx-metric-icon,.pu-logo)>i{display:none!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-metric-icon{display:grid!important;place-items:center;width:32px!important;height:32px!important;border-radius:10px!important;border:1px solid color-mix(in srgb,currentColor 18%,transparent)!important;background:color-mix(in srgb,currentColor 9%,var(--nv-card))!important}
+html[data-layout=nova][data-theme=light] #nx-dashboard .nx-metric:nth-child(1) .nx-metric-icon{color:#5f4aa8!important}
+html[data-layout=nova][data-theme=light] #nx-dashboard .nx-metric:nth-child(2) .nx-metric-icon{color:#217967!important}
+html[data-layout=nova][data-theme=light] #nx-dashboard .nx-metric:nth-child(3) .nx-metric-icon{color:#34669e!important}
+html[data-layout=nova][data-theme=light] #nx-dashboard .nx-metric:nth-child(4) .nx-metric-icon{color:#92662b!important}
+html[data-layout=nova] #nx-dashboard .nru-resource-symbol{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--nv-accent) 10%,var(--nv-card));color:var(--nv-accent);flex:none}
+html[data-layout=nova] #nx-dashboard .nova-resource-panel>header>div{min-width:0}
+html[data-layout=nova] #nx-dashboard .nova-resource-panel>header .nru-subtitle{display:block;margin:2px 0 0;font-size:11px}
+html[data-layout=nova] #nx-dashboard .nova-resource-panel>header .nru-local{white-space:nowrap;margin-left:auto}
+html[data-layout=nova] #nx-dashboard .no-gauge{--nru-tint:var(--obs-violet);color:var(--nru-tint);gap:5px;padding:10px 5px!important;min-height:0}
+html[data-layout=nova] #nx-dashboard .no-gauge[data-resource=mem]{--nru-tint:var(--obs-blue)}
+html[data-layout=nova] #nx-dashboard .no-gauge[data-resource=disk]{--nru-tint:var(--obs-mint)}
+html[data-layout=nova] #nx-dashboard .no-gauge[data-level=high]{--nru-tint:var(--nv-warn)}
+html[data-layout=nova] #nx-dashboard .no-gauge[data-level=critical]{--nru-tint:var(--nv-bad)}
+html[data-layout=nova] #nx-dashboard .no-gauge[data-level=unknown]{--nru-tint:var(--nv-muted)}
+html[data-layout=nova][data-theme=light] #nx-dashboard .no-gauge{background:color-mix(in srgb,var(--nru-tint) 9%,#fff)!important;border-color:color-mix(in srgb,var(--nru-tint) 23%,#fff)!important}
+html[data-layout=nova][data-theme=light] #nx-dashboard .no-gauge-track{stroke:color-mix(in srgb,var(--nru-tint) 18%,#fff)}
+html[data-layout=nova] #nx-dashboard .nru-gauge-icon{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:color-mix(in srgb,var(--nru-tint) 12%,var(--nv-card));border:1px solid color-mix(in srgb,var(--nru-tint) 23%,transparent)}
+html[data-layout=nova] #nx-dashboard .nru-gauge-icon svg{width:19px;height:19px}
+html[data-layout=nova] #nx-dashboard .no-gauge-ring{width:min(100%,94px)}
+html[data-layout=nova] #nx-dashboard .no-gauge[data-level=high] small,html[data-layout=nova] #nx-dashboard .no-gauge[data-level=critical] small{color:var(--nru-tint);font-weight:600}
+html[data-layout=nova] #nx-dashboard .no-gauge .nova-delta:not([hidden]){padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--nru-tint) 7%,var(--nv-card))}
+html[data-layout=nova][data-theme] #nx-dashboard .no-network{--nru-rx:var(--nv-info);--nru-tx:var(--nv-accent);margin-top:0!important;padding:12px!important;border:1px solid var(--nv-line);border-radius:13px;background:var(--nv-field);gap:8px;flex:1}
+html[data-layout=nova][data-theme=light] #nx-dashboard .no-network{background:#f0f4f8}
+html[data-layout=nova] #nx-dashboard .nru-network-head{gap:7px}
+html[data-layout=nova] #nx-dashboard .nru-network-head .nru-resource-symbol{width:28px;height:28px;color:var(--nv-good);background:color-mix(in srgb,var(--nv-good) 11%,var(--nv-card))}
+html[data-layout=nova] #nx-dashboard .nru-network-head svg{width:18px!important;height:18px!important;stroke:currentColor!important;margin:0!important}
+html[data-layout=nova] #nx-dashboard .nru-directions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+html[data-layout=nova] #nx-dashboard .nru-directions>div{min-width:0;display:grid;gap:4px;padding:7px 9px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px;background:color-mix(in srgb,currentColor 7%,var(--nv-card));font-size:11px}
+html[data-layout=nova] #nx-dashboard .nru-rx{color:var(--nru-rx)}
+html[data-layout=nova] #nx-dashboard .nru-tx{color:var(--nru-tx)}
+html[data-layout=nova] #nx-dashboard .nru-directions b{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+html[data-layout=nova] #nx-dashboard .nru-chart{display:grid;gap:3px;min-width:0;color:var(--nru-rx)}
+html[data-layout=nova] #nx-dashboard .nru-chart>span{font-size:10px;color:var(--nv-muted)}
+html[data-layout=nova][data-theme] #nx-dashboard .nru-chart svg{height:clamp(52px,5vw,78px)!important;margin:0!important;stroke:none;overflow:hidden}
+html[data-layout=nova] #nx-dashboard .nru-grid{stroke:var(--nv-control);stroke-opacity:.3;stroke-dasharray:3 5;fill:none;vector-effect:non-scaling-stroke}
+html[data-layout=nova] #nx-dashboard :is(.nru-rx-line,.nru-tx-line){fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+html[data-layout=nova] #nx-dashboard .nru-rx-line{stroke:var(--nru-rx)}
+html[data-layout=nova] #nx-dashboard .nru-tx-line{stroke:var(--nru-tx);stroke-dasharray:5 3}
+html[data-layout=nova] #nx-dashboard .nru-time{display:flex;justify-content:space-between;color:var(--nv-muted);font-size:10px}
+/* Update center: fixed header / summary and footer, independent scroll area. */
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-dialog{width:min(960px,calc(100vw - 32px))!important;border-radius:20px!important;max-height:calc(100dvh - 40px)!important;background:var(--nv-bg)!important;box-shadow:var(--nv-shadow)!important}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-head{padding:18px 22px!important;gap:12px;flex:none;min-width:0}
+html[data-layout=nova][data-theme=light] body #panel-update-modal .pu-head{background:linear-gradient(110deg,#f8f6ff,#eae4f9 60%,#e5f2f0)!important}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-logo{width:44px!important;height:44px!important;flex:none;background:var(--nv-selected)!important;color:var(--nv-accent)!important;border:1px solid var(--nv-line);border-radius:13px!important}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-head h2{font-size:23px!important;letter-spacing:-.035em}
+html[data-layout=nova][data-theme] body #panel-update-modal .nova-update-art{width:210px;height:76px;flex:0 1 210px;min-width:0}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-close{flex:none;width:36px;height:36px}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-summary{padding:10px 20px!important;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,.65fr) auto;flex:none}
+html[data-layout=nova] #panel-update-modal .pu-summary>div{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+html[data-layout=nova] #panel-update-modal .pu-summary strong{font-size:14px;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-body{display:grid;gap:12px;align-content:start;padding:16px 20px!important;background:var(--nv-bg);min-height:0}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-local{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0;border:none!important;background:transparent!important;min-width:0}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-local>.pu-target-main{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto 1fr auto;align-items:start;gap:10px;padding:16px!important;border-radius:13px;border:1px solid var(--nv-line);background:var(--nv-card);min-width:0}
+html[data-layout=nova] #panel-update-modal .pu-local .pu-target-icon{width:40px;height:40px;border-radius:11px}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-local .pu-target-main:first-child .pu-target-icon{color:var(--nv-accent)!important;background:var(--nv-selected)!important}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-major-card .pu-target-icon{color:var(--nv-info)!important;background:color-mix(in srgb,var(--nv-info) 10%,var(--nv-card))!important}
+html[data-layout=nova] #panel-update-modal .pu-local .pu-target-copy{min-width:0;grid-column:2;overflow-wrap:anywhere}
+html[data-layout=nova] #panel-update-modal .pu-target-title{flex-wrap:wrap;gap:6px}
+html[data-layout=nova] #panel-update-modal .pu-target-copy>strong,html[data-layout=nova] #panel-update-modal .pu-target-title strong{font-size:15px!important;line-height:1.35}
+html[data-layout=nova] #panel-update-modal .pu-versions{flex-wrap:wrap;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova] #panel-update-modal .pu-local .pu-update-btn{grid-column:1/-1;grid-row:3;min-height:40px;white-space:normal;max-width:100%;padding:8px 12px}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-major-card .pu-update-btn{background:var(--nv-field)!important;color:var(--nv-accent)!important;border-color:var(--nv-control)!important}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-local-progress,html[data-layout=nova][data-theme] body #panel-update-modal #pu-local-progress{grid-column:1/-1;padding:12px 14px!important;border:1px solid var(--nv-line);border-radius:12px;background:var(--nv-card)}
+html[data-layout=nova] #panel-update-modal .pu-progress-top span{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-revert{margin:0!important;padding:16px!important;border-radius:13px!important;background:var(--nv-card)!important;border-color:var(--nv-line)!important;gap:8px}
+html[data-layout=nova] #panel-update-modal .pu-revert strong{font-size:15px}
+html[data-layout=nova] #panel-update-modal .pu-revert strong i{color:var(--nv-accent);margin-right:5px}
+html[data-layout=nova] #panel-update-modal .pu-revert-actions{margin:0;gap:8px}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-revert select{background:var(--nv-field)!important;color:var(--nv-text)!important;border-color:var(--nv-control)!important;min-width:0}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-revert :is(button,a){border-color:var(--nv-control)!important}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-section-title{margin:2px 0 -3px!important;align-items:center}
+html[data-layout=nova] #panel-update-modal .pu-section-title strong{font-size:15px}
+html[data-layout=nova] #panel-update-modal .pu-section-title strong i{display:inline-block;color:var(--nv-info);margin-right:5px}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-node .pu-target-main{grid-template-columns:38px minmax(0,1fr) auto;min-width:0}
+html[data-layout=nova] #panel-update-modal .pu-node-error{overflow-wrap:anywhere;color:var(--nv-muted);font-size:12px}
+html[data-layout=nova][data-theme] body #panel-update-modal .pu-foot{flex:none;gap:10px}
+html[data-layout=nova] #panel-update-modal .pu-log-drawer{flex:none}
+html[data-layout=nova] #panel-update-modal #pu-log-output{height:min(170px,24dvh)}
+html[data-layout=nova] #panel-update-modal [hidden]{display:none!important}
+@keyframes nru-halo{50%{opacity:.85;stroke-dashoffset:8}}
+html[data-layout=nova]:not([data-workspace-motion=off]):not([data-workspace-motion=calm]) #panel-update-modal:not([hidden]) .nru-transfer-halo{animation:nru-halo 5s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] #panel-update-modal .nova-update-art *{animation:none!important}}
+@media(max-width:760px),(max-height:480px) and (max-width:960px){html[data-layout=nova][data-theme] body #panel-update-modal .pu-dialog{width:100%!important;max-height:100%!important;border-radius:0!important}html[data-layout=nova][data-theme] body #panel-update-modal .pu-head{padding:12px!important}html[data-layout=nova][data-theme] body #panel-update-modal .nova-update-art{display:none!important}html[data-layout=nova][data-theme] body #panel-update-modal .pu-body{padding:12px!important}html[data-layout=nova][data-theme] body #panel-update-modal .pu-local{grid-template-columns:minmax(0,1fr)}html[data-layout=nova][data-theme] body #panel-update-modal .pu-local>.pu-target-main{grid-template-rows:auto auto;padding:12px!important}html[data-layout=nova] #panel-update-modal .pu-local .pu-update-btn{grid-row:2}html[data-layout=nova][data-theme] body #panel-update-modal .pu-node .pu-target-main{grid-template-columns:34px minmax(0,1fr)}html[data-layout=nova] #panel-update-modal .pu-node .pu-update-btn{grid-column:1/-1}html[data-layout=nova] #panel-update-modal .pu-section-title{align-items:stretch!important}}
+@media(max-width:400px){html[data-layout=nova] #nx-dashboard .nova-resource-panel>header .nru-local{white-space:normal;text-align:right}html[data-layout=nova] #nx-dashboard .no-gauges{gap:5px}html[data-layout=nova] #nx-dashboard .no-gauge{padding:8px 3px!important}html[data-layout=nova] #nx-dashboard .nru-directions>div{padding:6px}html[data-layout=nova] #nx-dashboard .nru-directions b{font-size:12px}}
+
+html[data-layout=nova] #panel-update-modal .pu-local>.pu-target-main:first-child .pu-target-icon>i{display:none!important}

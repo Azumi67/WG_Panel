@@ -1,0 +1,72 @@
+/* Shared Nova presentation. The toast engine and inbox APIs remain layout-neutral. */
+html[data-layout=nova]{--nn-bg:var(--nv-card,#171e2d);--nn-inset:var(--nv-field,#20293a);--nn-border:var(--nv-line,#343e53);--nn-text:var(--nv-text,#eef1f9);--nn-muted:var(--nv-muted,#aebbd0);--nn-accent:var(--nv-accent,#b8a0f3);--nn-success:var(--nv-good,#77d0b2);--nn-warning:var(--nv-warn,#edc37d);--nn-error:var(--nv-bad,#ef98a7);--nn-shadow:var(--nv-shadow,0 12px 32px #0004)}
+html[data-layout=nova][data-theme=light]{--nn-bg:var(--nv-card,#fff);--nn-inset:var(--nv-field,#f2f0f9);--nn-border:var(--nv-line,#dcd9e9);--nn-text:var(--nv-text,#25233c);--nn-muted:var(--nv-muted,#59647b);--nn-accent:var(--nv-accent,#6945b7);--nn-success:var(--nv-good,#187a60);--nn-warning:var(--nv-warn,#956116);--nn-error:var(--nv-bad,#b83e58);--nn-shadow:var(--nv-shadow,0 12px 32px #2523441a)}
+html[data-layout=nova] body #ui-toast-container{top:76px!important;right:20px!important;width:min(390px,calc(100vw - 28px))!important;gap:8px!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification{--toast-accent:var(--nn-accent)!important;grid-template-columns:36px minmax(0,1fr) 28px!important;align-items:start!important;gap:11px!important;padding:12px 12px 14px!important;border:1px solid var(--nn-border)!important;border-left:3px solid var(--toast-accent)!important;border-radius:11px!important;background:var(--nn-bg)!important;color:var(--nn-text)!important;box-shadow:var(--nn-shadow)!important;backdrop-filter:none!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.success{--toast-accent:var(--nn-success)!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.warn{--toast-accent:var(--nn-warning)!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.error{--toast-accent:var(--nn-error)!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-icon{border:0!important;border-radius:8px!important;background:color-mix(in srgb,var(--toast-accent) 13%,var(--nn-bg))!important;color:var(--toast-accent)!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-title{color:var(--nn-text)!important;font-size:13px!important;font-weight:700!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-message{color:var(--nn-muted)!important;font-size:12px!important;font-weight:500!important;line-height:1.5!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-close{width:28px!important;height:28px!important;border:1px solid var(--nn-border)!important;border-radius:7px!important;background:var(--nn-inset)!important;color:var(--nn-muted)!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-close:hover{color:var(--nn-text)!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-progress{height:2px!important;opacity:.8!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification .ui-toast-action{color:var(--nn-accent)!important;background:var(--nn-inset)!important;border:1px solid var(--nn-border)!important;border-radius:7px!important;padding:8px!important;text-align:left!important;cursor:pointer!important}
+html[data-layout=nova][data-workspace-motion=off] #ui-toast-container .ui-toast-notification,html[data-layout=nova][data-workspace-motion=off] #ui-toast-container .ui-toast-notification *{animation:none!important;transition:none!important}
+/* Bell keeps the original Font Awesome icon in every other layout. */
+.nova-bell-art{display:none!important}
+html[data-layout=nova][data-theme] :is(#panel-notifications>button,#rp-bell){width:44px!important;min-width:44px!important;height:44px!important;border-radius:11px!important;border:1px solid var(--nn-border)!important;background:var(--nn-inset)!important;color:var(--nn-muted)!important;box-shadow:none!important;position:relative!important;justify-content:center!important}
+html[data-layout=nova][data-theme] :is(#panel-notifications>button,#rp-bell)>i.fa-bell{display:none!important}
+html[data-layout=nova][data-theme] :is(#panel-notifications>button,#rp-bell)>.nova-bell-art{display:block!important;flex:none}
+html[data-layout=nova][data-theme] :is(#panel-notifications>button,#rp-bell):is(:hover,[aria-expanded=true]){color:var(--nn-accent)!important;border-color:var(--nn-accent)!important;background:color-mix(in srgb,var(--nn-accent) 10%,var(--nn-bg))!important}
+html[data-layout=nova] :is(#panel-notifications>button,#rp-bell):focus-visible{outline:2px solid var(--nn-accent)!important;outline-offset:3px}
+html[data-layout=nova] :is(#panel-notifications [data-review-count],#rp-unread):not([hidden]){position:absolute!important;top:-5px!important;right:-5px!important;min-width:18px!important;height:18px!important;padding:0 4px!important;display:grid!important;place-items:center;background:#7655c3!important;color:#fff!important;border:2px solid var(--nn-bg)!important;border-radius:999px!important;font:700 10px/1 system-ui!important;box-sizing:content-box}
+html[data-layout=nova] :is(#panel-notifications [data-review-count],#rp-unread)[hidden]{display:none!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu){background:var(--nn-bg)!important;color:var(--nn-text)!important;border:1px solid var(--nn-border)!important;border-radius:14px!important;box-shadow:var(--nn-shadow)!important;width:min(400px,calc(100vw - 28px))!important;max-height:min(620px,calc(100dvh - 90px))!important;overflow:auto!important;overscroll-behavior:contain;top:54px!important;right:0!important;left:auto!important;z-index:1200!important;text-align:start}
+html[data-layout=nova] :is(#panel-alert-menu,#rp-notification-menu)[hidden]{display:none!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu)>:is(header,footer){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;padding:13px 14px!important;background:var(--nn-inset)!important;border:0!important;border-bottom:1px solid var(--nn-border)!important;color:var(--nn-text)!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu)>footer{border-top:1px solid var(--nn-border)!important;border-bottom:0!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu)>header>b{font-size:15px!important;font-weight:700!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu) :is(button,footer a){border:1px solid var(--nn-border)!important;background:var(--nn-bg)!important;color:var(--nn-accent)!important;border-radius:8px!important;min-height:36px!important;padding:7px 10px!important;font-size:12px!important;text-decoration:none!important}
+html[data-layout=nova] :is(#panel-alert-menu,#rp-notification-menu) button:disabled{opacity:.45;cursor:default}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu [data-alert-list],#panel-alert-menu [data-purchase-list],#rp-notification-list){padding:10px 12px!important;color:var(--nn-muted)!important;border-color:var(--nn-border)!important;line-height:1.5!important;font-size:13px!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu .panel-alert-item,#rp-notification-list article){position:relative!important;display:block;padding:12px!important;margin:0 0 6px!important;border:1px solid var(--nn-border)!important;border-radius:9px!important;background:var(--nn-bg)!important;color:var(--nn-text)!important;text-decoration:none!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] #rp-notification-list article{display:grid!important;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start}
+html[data-layout=nova][data-theme] #rp-notification-list article>i{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--nn-inset);color:var(--nn-accent)}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu .panel-alert-item,#rp-notification-list article).unread{background:color-mix(in srgb,var(--nn-accent) 8%,var(--nn-bg))!important;border-inline-start:3px solid var(--nn-accent)!important}
+html[data-layout=nova][data-theme] :is(#panel-alert-menu .panel-alert-item,#rp-notification-list article) :is(p,time){color:var(--nn-muted)!important;font-size:12px!important;margin:4px 0 0!important}
+html[data-layout=nova][data-theme] #panel-alert-menu .panel-alert-state{color:var(--nn-muted)!important;border-color:var(--nn-border)!important;border-radius:5px!important;background:var(--nn-inset)!important}
+html[data-layout=nova][data-theme] #panel-alert-menu .unread .panel-alert-state{color:var(--nn-accent)!important}
+@media(max-width:760px){html[data-layout=nova] body #ui-toast-container{top:max(10px,env(safe-area-inset-top))!important;right:10px!important;width:calc(100vw - 20px)!important}html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu){position:fixed!important;top:max(70px,calc(env(safe-area-inset-top) + 56px))!important;left:12px!important;right:12px!important;width:auto!important;max-height:calc(100dvh - 90px)!important}html[data-layout=nova][data-theme] :is(#panel-alert-menu,#rp-notification-menu) :is(button,footer a){min-height:44px!important}}
+html[data-layout=nova] #ui-toast-container .ui-toast-notification :is(.ui-toast-icon,.ui-toast-close)>i{display:none!important}
+html[data-layout=nova] #ui-toast-container .ui-toast-notification .nova-toast-symbol{display:block!important}
+html[data-layout=nova] #ui-toast-container .ui-toast-notification.loading .ui-toast-icon .nova-toast-symbol{animation:wgToastSpin .9s linear infinite}
+html[data-layout=nova][data-workspace-motion=off] #ui-toast-container .ui-toast-notification.loading .nova-toast-symbol{animation:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] #ui-toast-container .ui-toast-notification.loading .nova-toast-symbol{animation:none!important}}
+
+/* Section receipts share one stack and keep message text and actions selectable. */
+html[data-layout=nova][data-theme] body #ui-toast-container {
+  top:auto!important;bottom:max(18px,env(safe-area-inset-bottom))!important;right:max(18px,env(safe-area-inset-right))!important;
+  width:min(360px,calc(100vw - 28px))!important;
+}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification {
+  align-items:center!important;grid-template-columns:38px minmax(0,1fr) 28px!important;padding:12px!important;
+  border:1px solid var(--nn-border)!important;border-radius:13px!important;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--toast-accent) 9%,var(--nn-bg)),var(--nn-bg) 55%)!important;
+  transform:translateY(8px);transition:transform .18s ease-out,opacity .18s ease-out;
+}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.show {transform:translateY(0)}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-notification.hide {transform:translateY(5px)}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-icon {
+  width:36px;height:36px;border-radius:50%!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--toast-accent) 48%,transparent)!important;
+}
+html[data-layout=nova] .nova-toast-origin {
+  display:block;color:var(--nn-muted);font-size:10px;line-height:1.3;font-weight:650;letter-spacing:.06em;text-transform:uppercase;
+}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-message {overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-close {background:transparent!important;border-color:transparent!important}
+html[data-layout=nova][data-theme] body #ui-toast-container .ui-toast-progress {inset-inline:11px!important;bottom:2px!important;border-radius:3px}
+@media(max-width:600px){
+  html[data-layout=nova][data-theme] body #ui-toast-container {bottom:max(10px,env(safe-area-inset-bottom))!important;right:10px!important;width:calc(100vw - 20px)!important}
+}

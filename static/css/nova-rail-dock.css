@@ -1,0 +1,67 @@
+/* Nova only. Load after the shared Modern shell and all earlier Nova overrides. */
+.nova-dock-appearance{display:none!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2{
+ --dock-bg:var(--nv-card,var(--ops-surface,var(--ns-bg)));--dock-line:var(--nv-line,var(--ops-border,var(--ns-border)));
+ --dock-inset:var(--nv-field,var(--ops-inset,var(--ns-surface)));--dock-text:var(--nv-text,var(--ops-ink,var(--ns-text)));
+ --dock-muted:var(--nv-muted,var(--ops-muted,var(--ns-muted)));--dock-accent:var(--nv-accent,var(--ops-accent,var(--ns-accent)));
+ --dock-selected:var(--nv-selected,var(--ops-selected,var(--ns-active)));
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-bottom{
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;
+ padding:8px 9px!important;background:var(--dock-bg)!important;border-top:1px solid var(--dock-line)!important;box-shadow:none!important;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .nova-side-pref{
+ display:flex!important;order:0!important;padding:0 3px!important;font-size:9px!important;letter-spacing:.09em;color:var(--dock-muted)!important;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) :is(.theme-switcher.theme-switcher-compact,.design-switch#nova-rail-design){
+ display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important;grid-template-columns:none!important;
+ width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;padding:3px!important;gap:3px!important;
+ border:1px solid var(--dock-line)!important;border-radius:9px!important;background:var(--dock-inset)!important;box-shadow:none!important;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) :is(.theme-switcher,.design-switch) button{
+ display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;max-width:none!important;
+ height:29px!important;min-height:29px!important;line-height:1.1!important;padding:3px 2px!important;margin:0!important;
+ border:1px solid transparent!important;border-radius:6px!important;background:transparent!important;color:var(--dock-muted)!important;box-shadow:none!important;font-size:11px!important;white-space:nowrap!important;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .theme-switcher button i{font-size:13px!important;color:inherit!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) :is(.theme-switcher,.design-switch) button[aria-pressed=true]{background:var(--dock-selected)!important;border-color:color-mix(in srgb,var(--dock-accent) 56%,var(--dock-line))!important;color:var(--dock-accent)!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) :is(.sb2-update-card,.sb2-account-mini){background:var(--dock-inset)!important;border:1px solid var(--dock-line)!important;border-radius:9px!important;min-height:43px!important;box-shadow:none!important;margin:0!important;width:100%!important;box-sizing:border-box!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .sb2-update-card{grid-template-columns:30px minmax(0,1fr) auto!important;gap:8px!important;padding:5px 7px!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .sb2-account-mini{display:flex!important;align-items:center!important;gap:8px!important;padding:5px 7px!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .sb2-account-avatar{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;margin:0!important;flex:none!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar .sb2-account-logout{width:30px!important;height:30px!important;flex:none!important;display:grid!important;place-items:center!important;color:var(--dock-muted)!important;background:transparent!important;margin:0!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .sb2-footer-actions{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:6px!important;padding:5px 0 0!important;
+ background:transparent!important;border-top:1px solid var(--dock-line)!important;margin:0!important;align-items:stretch!important;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar :is(.sb2-footer-icon,.sb2-pin-ctl,.nova-dock-appearance){
+ align-items:center!important;justify-content:center!important;gap:6px!important;border:1px solid var(--dock-line)!important;border-radius:8px!important;
+ background:var(--dock-inset)!important;color:var(--dock-muted)!important;box-shadow:none!important;text-decoration:none!important;cursor:pointer;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) :is(.sb2-footer-icon,.sb2-pin-ctl){display:flex!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:34px!important;height:34px!important;padding:3px 5px!important;margin:0!important;font-size:11px!important;line-height:1.1!important;white-space:normal!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar :is(.sb2-footer-icon,.sb2-pin-ctl,.nova-dock-appearance) i{color:inherit!important;font-size:14px!important;margin:0!important;flex:none!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar :is(.sb2-footer-icon,.sb2-pin-ctl,.nova-dock-appearance,.sb2-account-logout):hover{color:var(--dock-accent)!important;border-color:var(--dock-accent)!important;background:var(--dock-selected)!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar :is(button,a):focus-visible{outline:2px solid var(--dock-accent)!important;outline-offset:1px!important}
+/* Collapsed rail: a single aligned column, no clipped layout labels. */
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2.is-collapsed .sb2-bottom{align-items:center!important;gap:5px!important;padding:7px 4px!important;max-width:100%!important;box-sizing:border-box!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed :is(.nova-side-pref,.theme-switcher,.design-switch,.sb2-account-copy,.sb2-account-logout,.sb2-pin-ctl span){display:none!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .nova-dock-appearance{display:grid!important;order:1!important;font-size:14px!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-update-card{order:3!important;position:relative!important;display:grid!important;place-items:center!important;overflow:visible!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-update-icon{width:28px!important;height:28px!important;min-width:28px!important;margin:0!important;background:transparent!important;border:0!important;color:var(--dock-accent)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-update-card:has(.sb2-update-state.update)::after{content:'';position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--ops-warn,var(--dock-accent))}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-account-mini{order:4!important;display:grid!important;place-items:center!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-account-avatar{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;margin:0!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-footer-actions{display:flex!important;flex-direction:column!important;align-items:center!important;gap:5px!important;width:100%!important;background:transparent!important;border-top:1px solid var(--dock-line)!important;padding-top:5px!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed :is(.nova-dock-appearance,.sb2-update-card,.sb2-account-mini,.sb2-footer-icon,.sb2-pin-ctl){
+ width:42px!important;min-width:42px!important;max-width:42px!important;height:38px!important;min-height:38px!important;max-height:38px!important;flex:none!important;padding:0!important;margin:0!important;border:1px solid var(--dock-line)!important;border-radius:9px!important;background:var(--dock-inset)!important;box-sizing:border-box!important;box-shadow:none!important;
+}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-pin-ctl{color:var(--dock-accent)!important;background:var(--dock-selected)!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .nx-nav .sb2-link{width:44px!important;min-width:44px!important;max-width:44px!important;min-height:34px!important;height:34px!important;margin:2px auto!important;padding:0!important;justify-content:center!important;box-sizing:border-box!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .nx-nav .sb2-link.active::before{left:0!important;top:7px!important;bottom:7px!important;width:2px!important}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .nx-nav .sb2-link.active::after{right:4px!important;width:4px!important;height:4px!important}
+/* Native titles handle collapsed hover without competing with the activity dot. */
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .nx-nav .sb2-link:not(.active):hover::after,html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .sb2-pin-ctl:hover::after{content:none!important;display:none!important}
+@media(max-height:760px) and (min-width:761px){html[data-layout=nova][data-theme][data-design] body #panel-sidebar .sb2-bottom{gap:4px!important;padding-block:5px!important}html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .nova-side-pref{display:none!important}html[data-layout=nova][data-theme][data-design] body #panel-sidebar.is-collapsed .nx-nav .sb2-link{height:30px!important;min-height:30px!important;margin:1px auto!important}}
+@media(max-width:760px){html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .sb2-footer-actions{grid-template-columns:1fr!important}html[data-layout=nova][data-theme][data-design] body #panel-sidebar .sb2-pin-ctl{display:none!important}}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar button.sb2-account-avatar:empty::before{content:'\f007';font-family:'Font Awesome 7 Free','Font Awesome 6 Free';font-weight:900;font-size:15px;color:var(--dock-accent);display:grid;place-items:center;width:100%;height:100%}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar:not(.is-collapsed) .sb2-pin-ctl span{font-size:11px!important;font-weight:600!important}

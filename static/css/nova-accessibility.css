@@ -1,0 +1,121 @@
+/* Shared accessibility contract. Keep workspace palettes and room
+   geometry in their existing layers; only target actual interactive surfaces. */
+html:is([data-layout=nova],[data-design=nova],[data-public-nova])[data-theme=light] {
+  --nv-focus:#6942ad;
+  color-scheme:light;
+}
+html:is([data-layout=nova],[data-design=nova],[data-public-nova])[data-theme=dark] {
+  --nv-focus:#d0bbff;
+  color-scheme:dark;
+}
+html:is([data-layout=nova],[data-design=nova],[data-public-nova]) body :is(
+  a[href],button,input:not([type=hidden]),textarea,select,summary,[tabindex]
+):focus-visible {
+  outline:2px solid var(--nv-focus,#6942ad)!important;
+  outline-offset:2px!important;
+}
+/* Do not override status colors, QR/image backgrounds, custom color selectors,
+   or the intentionally different Modern and Legacy appearance. */
+html:is([data-layout=nova],[data-design=nova]) body :is(
+  .modal-content,.panel-dialog,.auth-card
+) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range]),textarea,select) {
+  min-inline-size:0;
+  max-inline-size:100%;
+}
+html[data-layout=nova][data-theme] body :is(.modal-content,.panel-dialog) :is(
+  select option,select optgroup
+) {color:var(--nv-text);background:var(--nv-field)}
+html[data-layout=nova] body .wg-managed-dialog:focus-visible {
+  outline:2px solid var(--nv-focus,#6942ad);
+  outline-offset:-3px;
+}
+/* The skip link is invisible until keyboard focus, in every workspace layout. */
+.wg-skip-link {
+  position:fixed;inset-block-start:.5rem;inset-inline-start:.5rem;
+  z-index:2147483001;
+  padding:.65rem 1rem;border-radius:.5rem;
+  color:#fff;background:#54388c;
+  text-decoration:underline;
+  transform:translateY(calc(-100% - 1rem));
+}
+.wg-skip-link:focus {
+  transform:none;outline:2px solid #fff;outline-offset:2px;
+}
+#main-content:focus {outline-offset:-3px}
+html:is([data-layout=nova],[data-design=nova],[data-public-nova]) :is(
+  [dir=auto],bdi
+) {overflow-wrap:anywhere;min-inline-size:0}
+html:is([data-layout=nova],[data-design=nova],[data-public-nova]) :is(input[dir=auto],textarea[dir=auto]) {text-align:start}
+html:is([data-layout=nova],[data-design=nova],[data-public-nova]) :is(
+  input[dir=ltr],textarea[dir=ltr],#peer-address,#peer-endpoint
+) {direction:ltr;unicode-bidi:isolate;text-align:left}
+html[data-layout=nova] :is(.rp-message-card-fa textarea[lang=fa],.rp-message-bubble[lang=fa]) {
+  direction:rtl;text-align:start;overflow-wrap:anywhere;
+}
+@media (max-width:600px) {
+  html:is([data-layout=nova],[data-design=nova],[data-public-nova]) body :is(
+    .panel-dialog,.modal-content,.auth-card,.ui-toast-notification
+  ) {min-inline-size:0;max-inline-size:100%}
+  html[data-layout=nova] body .wg-managed-dialog {
+    max-block-size:calc(100vh - 24px);
+    max-block-size:calc(100dvh - 24px);
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  html[data-layout=nova] body .panel-dialog footer {
+    flex-wrap:wrap;
+  }
+  html[data-layout=nova] body .panel-dialog footer button {
+    min-block-size:44px;min-inline-size:44px;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  html[data-layout=nova] body .ui-toast-notification :is(.ui-toast-action,.ui-toast-close) {
+    min-block-size:36px;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html:is([data-layout=nova],[data-design=nova],[data-public-nova]) {
+    scroll-behavior:auto!important;
+  }
+  html:is([data-layout=nova],[data-design=nova],[data-public-nova]) :is(
+    .nova-pan-visual,.nova-login-room-art,.nova-auth-scene,.public-nova-room,
+    .nova-section-art,.nova-room-header-art,.nova-partner-art,.nova-obs-art,.nova-console-art
+  ),html:is([data-layout=nova],[data-design=nova],[data-public-nova]) :is(
+    .nova-pan-visual,.nova-login-room-art,.nova-auth-scene,.public-nova-room,
+    .nova-section-art,.nova-room-header-art,.nova-partner-art,.nova-obs-art,.nova-console-art
+  ) * {animation:none!important;transition:none!important}
+  /* Do not disable operation spinners or alter timed completion handlers. */
+}
+@media (forced-colors:active) {
+  html:is([data-layout=nova],[data-design=nova],[data-public-nova]) body :is(
+    a[href],button,input,textarea,select,summary,[tabindex]
+  ):focus-visible {outline-color:Highlight!important}
+  .wg-skip-link:focus {color:LinkText;background:Canvas;outline-color:Highlight}
+}
+
+/* Keep the complete Nova desktop header usable in the narrow tablet
+   interval before the existing mobile navigation breakpoint. Do not hide
+   tools, search, alerts or profile; wrap within the available main column. */
+@media (min-width:761px) and (max-width:900px) {
+  html[data-layout=nova][data-theme] body .main>.nx-topbar {
+    flex-wrap:wrap;
+    height:auto;
+    min-height:65px;
+    padding-block:8px;
+    gap:8px;
+  }
+  html[data-layout=nova][data-theme] body .nx-topbar .nx-breadcrumb {
+    flex:1 1 12rem;
+    min-inline-size:0;
+    white-space:normal;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  html[data-layout=nova][data-theme] body .nx-topbar .nx-topbar-actions {
+    flex:0 1 auto;
+    min-inline-size:0;
+    max-inline-size:100%;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:8px;
+  }
+}

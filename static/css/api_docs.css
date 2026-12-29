@@ -125,3 +125,99 @@ html[data-design][data-theme] body .api-docs .quick-card h3{grid-column:2;grid-r
 html[data-design][data-theme] body .api-docs .quick-card p{grid-column:1/-1;margin:0!important;font-size:12px!important;line-height:1.5!important;overflow-wrap:anywhere}
 html[data-design][data-theme] body .api-docs .quick-card code{white-space:normal!important;overflow-wrap:anywhere}
 html[data-design][data-theme] body .api-docs .api-side-links a .api-nav-text{flex:1 1 0!important;white-space:normal!important;overflow-wrap:anywhere!important}
+
+/* Developer Studio: Nova and Modern share structure, not the room artwork. */
+.api-studio-kicker{display:none}.api-tool-glyph{width:17px;height:17px;flex:0 0 17px;color:var(--api-accent)}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-studio-kicker{display:block;color:var(--api-accent);font-size:11px;letter-spacing:.12em;font-weight:650;margin:0 0 7px}
+html[data-layout=nova][data-theme=light] .api-docs{--api-panel:#f8f7fb;--api-bg:#eeedf4;--api-text:#292c3c;--api-muted:#555d71;--api-line:#d5d1df;--api-accent:#65508f}
+html[data-layout=nova][data-theme=dark] .api-docs{--api-panel:#1c1e30;--api-bg:#24263a;--api-text:#eef0fa;--api-muted:#b8bdd1;--api-line:#3b3c52;--api-accent:#b9a5e9}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content #top.api-docs .api-hero{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;margin:0 0 12px!important}
+html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-side{border:1px solid var(--api-line)!important;background:var(--api-panel)!important;padding:12px!important;border-radius:14px!important}
+html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-side-links a{min-width:0!important;min-height:40px!important;padding:9px!important;white-space:normal!important}
+html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .doc-section{border:1px solid var(--api-line)!important;background:var(--api-panel)!important;border-radius:14px!important;padding:16px!important;margin-bottom:14px!important;min-width:0!important}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-start-grid>div{background:var(--api-bg);border-color:var(--api-line);border-radius:10px;min-height:86px}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-session-help{background:var(--api-panel);border-radius:12px;margin:0 0 12px;padding:12px 14px}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-copy-help{margin:8px 2px 12px;font-size:12px}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-toolbar{margin:0 0 8px;gap:8px}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .route-main{min-width:0;overflow-wrap:anywhere}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .route-main:focus-visible,html:is([data-layout=nova],[data-layout=modern]) .api-docs a:focus-visible{outline:2px solid var(--api-accent);outline-offset:-2px}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .detail-card{border:1px solid var(--api-line)}
+html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-request-example pre{background:var(--api-bg);color:var(--api-text);font-size:12px;line-height:1.6;max-width:100%;overflow:auto}
+html[data-layout=modern] .api-docs .api-hero{padding:20px!important}html[data-layout=modern] .api-docs .api-hero-inner{gap:12px;align-items:flex-start}html[data-layout=modern] .api-docs .nova-api-art{display:none!important}
+@media(max-width:900px){html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-layout{display:grid!important;grid-template-columns:minmax(0,1fr)!important}html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-side{position:static!important;margin:0 0 12px!important}html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-side-head{display:block!important}html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-side-links{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:250px!important;overflow:auto!important;gap:4px!important}html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .api-side-links a{min-width:0!important;max-width:none!important;min-height:44px!important}html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-actions{display:grid;grid-template-columns:1fr;gap:6px;width:100%}html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-actions button{width:100%;white-space:normal;min-height:44px}html:is([data-layout=nova],[data-layout=modern]) .api-docs .api-start-grid{grid-template-columns:1fr!important}html:is([data-layout=nova],[data-layout=modern])[data-theme][data-design] body #main-content .api-docs .doc-section{padding:12px!important}}
+
+/* Nova Developer Studio — explicit existing SVG assets. */
+.nv-api-glyph,.nv-qos-rail{display:none}
+html[data-layout=nova] .api-docs .api-icon-fallback{display:none!important}
+html[data-layout=nova] .api-docs .nv-api-glyph{display:inline-block;width:18px;height:18px;flex:0 0 18px;background:currentColor;mask:var(--nv-api-icon) center/contain no-repeat;-webkit-mask:var(--nv-api-icon) center/contain no-repeat;vertical-align:middle}
+.nv-api-action-backup-restore{--nv-api-icon:url("../img/nova-glyphs/action-backup-restore.svg")}
+.nv-api-action-log-admin-bot{--nv-api-icon:url("../img/nova-glyphs/action-log-admin-bot.svg")}
+.nv-api-amneziawg{--nv-api-icon:url("../img/nova-glyphs/amneziawg.svg")}
+.nv-api-box-archive{--nv-api-icon:url("../img/nova-glyphs/box-archive.svg")}
+.nv-api-boxes-stacked{--nv-api-icon:url("../img/nova-glyphs/boxes-stacked.svg")}
+.nv-api-database{--nv-api-icon:url("../img/nova-glyphs/database.svg")}
+.nv-api-file-shield{--nv-api-icon:url("../img/nova-glyphs/file-shield.svg")}
+.nv-api-gauge{--nv-api-icon:url("../img/nova-glyphs/gauge.svg")}
+.nv-api-gear{--nv-api-icon:url("../img/nova-glyphs/gear.svg")}
+.nv-api-layer-group{--nv-api-icon:url("../img/nova-glyphs/layer-group.svg")}
+.nv-api-link{--nv-api-icon:url("../img/nova-glyphs/link.svg")}
+.nv-api-list-check{--nv-api-icon:url("../img/nova-glyphs/list-check.svg")}
+.nv-api-microchip{--nv-api-icon:url("../img/nova-glyphs/microchip.svg")}
+.nv-api-network-wired{--nv-api-icon:url("../img/nova-glyphs/network-wired.svg")}
+.nv-api-robot{--nv-api-icon:url("../img/nova-glyphs/robot.svg")}
+.nv-api-route{--nv-api-icon:url("../img/nova-glyphs/route.svg")}
+.nv-api-server{--nv-api-icon:url("../img/nova-glyphs/server.svg")}
+.nv-api-table-list{--nv-api-icon:url("../img/nova-glyphs/table-list.svg")}
+.nv-api-telegram{--nv-api-icon:url("../img/nova-glyphs/telegram.svg")}
+.nv-api-user-circle{--nv-api-icon:url("../img/nova-glyphs/user-circle.svg")}
+.nv-api-user-lock{--nv-api-icon:url("../img/nova-glyphs/user-lock.svg")}
+.nv-api-users{--nv-api-icon:url("../img/nova-glyphs/users.svg")}
+.nv-api-users-gear{--nv-api-icon:url("../img/nova-glyphs/users-gear.svg")}
+.nv-api-users-slash{--nv-api-icon:url("../img/nova-glyphs/users-slash.svg")}
+.nv-api-wallet{--nv-api-icon:url("../img/nova-glyphs/wallet.svg")}
+.nv-api-window-maximize{--nv-api-icon:url("../img/nova-glyphs/window-maximize.svg")}
+.nv-api-workflow-network{--nv-api-icon:url("../img/nova-glyphs/workflow-network.svg")}
+.nv-api-workflow-profile{--nv-api-icon:url("../img/nova-glyphs/workflow-profile.svg")}
+html[data-layout=nova] .api-docs .api-nav-icon{display:grid!important;place-items:center;min-width:28px;height:28px;border:1px solid var(--api-line);border-radius:8px;background:var(--api-bg);color:var(--api-accent);flex:0 0 28px!important}
+html[data-layout=nova] .api-docs .api-side-links a{gap:9px!important;min-height:43px!important}
+html[data-layout=nova] .api-docs .api-side-links a.active .api-nav-icon{background:color-mix(in srgb,var(--api-accent) 16%,var(--api-panel));border-color:var(--api-accent)}
+html[data-layout=nova] .api-docs .nv-qos-rail{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 12px}
+html[data-layout=nova] .api-docs .nv-qos-rail span{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:8px;border:1px solid var(--api-line);background:var(--api-bg);color:var(--api-accent);font-size:12px}
+.api-docs .nv-qos-footnote{font-size:12px;color:var(--api-muted);margin:12px 0 0;line-height:1.6}
+html[data-layout=nova] .api-docs .detail-title i{margin-right:5px;color:var(--api-accent)}
+@media(max-width:600px){html[data-layout=nova] .api-docs .detail-grid{grid-template-columns:minmax(0,1fr)}html[data-layout=nova] .api-docs .api-side-links a{padding:5px!important;gap:5px!important}html[data-layout=nova] .api-docs .api-nav-icon{min-width:24px;flex-basis:24px!important;height:24px}}
+
+.nv-api-code{--nv-api-icon:url("../img/nova-glyphs/api-documentation.svg")}
+html[data-layout=nova] .api-docs .badge-logo .nv-api-glyph{width:24px;height:24px}
+html[data-layout=nova] .api-docs .nv-api-heading-glyph{margin-inline-end:8px;color:var(--api-accent)}
+html[data-layout=nova] .api-docs .api-side-links a .api-nav-text{white-space:normal!important;overflow-wrap:anywhere!important;flex:1 1 0!important;min-width:0!important}
+.api-docs .nv-qos-examples{margin-top:16px}
+
+.api-docs .badge-logo .nv-api-code{display:inline-block!important;width:24px;height:24px;flex:0 0 24px;background:currentColor;mask:var(--nv-api-icon) center/contain no-repeat;-webkit-mask:var(--nv-api-icon) center/contain no-repeat}.api-docs .badge-logo:has(.nv-api-code) .api-icon-fallback{display:none!important}
+
+/* API reference: consistent controls at desktop, tablet and narrow widths. */
+html[data-layout=nova][data-theme=light] .api-docs{--api-panel:#fff;--api-bg:#f1f3f7;--api-text:#192334;--api-muted:#465369;--api-line:#b4bdcc;--api-accent:#60399c}
+html[data-layout=nova] .api-docs .badge-logo .wg-api-doc-icon{display:block;width:25px;height:25px;flex:none;overflow:visible;stroke:currentColor;background:transparent;border:0;padding:0}
+html[data-layout=nova] .api-docs .hero-title{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
+html[data-layout=nova] .api-docs .hero-title .badge-logo{flex:none}
+html[data-layout=nova] .api-docs .api-layout{grid-template-columns:minmax(210px,230px) minmax(0,1fr);gap:14px}
+html[data-layout=nova] .api-docs .api-side-links a{display:flex!important;gap:8px!important;align-items:center!important;padding:7px 8px!important}
+html[data-layout=nova] .api-docs .api-side-links a .api-nav-text{white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;min-width:0!important;flex:1 1 auto!important}
+html[data-layout=nova] .api-docs .api-side-links a b{margin-inline-start:auto!important;margin-left:0!important;flex:0 0 auto!important}
+html[data-layout=nova] .api-docs .api-toolbar{min-width:0;flex-wrap:wrap}
+html[data-layout=nova] .api-docs .api-actions{min-width:0;flex-wrap:wrap}
+@media(max-width:900px){html[data-layout=nova] .api-docs .api-layout{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova] .api-docs .api-side-links{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:580px){html[data-layout=nova] .api-docs .api-side-links{grid-template-columns:minmax(0,1fr)!important}html[data-layout=nova] .api-docs .api-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%}html[data-layout=nova] .api-docs .api-actions button{width:100%;min-width:0;white-space:normal}}
+html[data-layout=nova] .api-docs .badge-logo .wg-api-doc-icon{mask:none!important;-webkit-mask:none!important;}
+
+.api-reference-mark{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:12px;color:var(--api-accent);background:color-mix(in srgb,var(--api-accent) 12%,transparent);border:1px solid currentColor}
+.api-reference-mark svg{width:26px;height:26px;stroke:currentColor;mask:none!important;-webkit-mask:none!important}
+html[data-layout=nova] .api-docs .api-spec-downloads{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,480px)}
+html[data-layout=nova] .api-docs .api-spec-downloads .api-download{width:100%;min-width:0;justify-content:flex-start;min-height:44px;white-space:normal;text-align:start}
+@media(max-width:480px){html[data-layout=nova] .api-docs .api-spec-downloads{grid-template-columns:1fr}}
+
+html[data-layout=nova] .api-docs .detail-grid{align-items:stretch}
+html[data-layout=nova] .api-docs .detail-card{display:flex;flex-direction:column;min-width:0;gap:8px}
+html[data-layout=nova] .api-docs .detail-card pre{box-sizing:border-box;min-width:0;max-width:100%;margin:0;overflow:auto;align-self:stretch}
+html[data-layout=nova] .api-docs .detail-card .detail-title{margin:0;min-height:22px}
+html[data-layout=nova] .api-docs .detail-card pre code{white-space:pre}

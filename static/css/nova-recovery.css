@@ -1,0 +1,10 @@
+.recovery-nova-mark,.recovery-nova-tag{display:none}
+html[data-design=nova] .recovery-modern-mark{display:none}
+html[data-design=nova] .recovery-nova-mark{display:inline-block}
+html[data-design=nova] .recovery-nova-tag{display:inline-block;font-size:11px;padding:3px 7px;border-radius:6px;border:1px solid var(--nv-line);background:var(--nv-selected);color:var(--nv-accent)}
+html[data-design=nova] body.nova-recovery{background:radial-gradient(ellipse at 18% 24%,#a88be920,transparent 50%),radial-gradient(ellipse at 85% 70%,#78b8df12,transparent 50%),var(--nv-bg);color:var(--nv-text);font-family:var(--nv-font)}
+html[data-design=nova] body.nova-recovery main{background:var(--nv-art);border:1px solid var(--nv-line);border-radius:var(--nv-dialog-radius);box-shadow:var(--nv-shadow)}
+html[data-design=nova] body.nova-recovery :is(p,small){color:var(--nv-muted)}
+html[data-design=nova] body.nova-recovery a{background:var(--nv-primary);color:var(--nv-on-primary);border-radius:var(--nv-control-radius)}
+html[data-design=nova] body.nova-recovery a:focus-visible{outline-color:var(--nv-accent)}
+html[data-design=nova][data-workspace-lighting=none] body.nova-recovery{background:var(--nv-bg)}

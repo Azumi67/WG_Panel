@@ -1,0 +1,137 @@
+/* Nova System Workshop / Plan Studio. Loaded after existing Nova layers. */
+.nsr-only,.nsr-glyph,.nsr-room,.nsr-empty-peer-art{display:none!important}
+html[data-layout=nova][data-theme]{--nsr-surface:var(--nv-card,#fdfbff);--nsr-inset:var(--nv-field,#f0edf7);--nsr-border:var(--nv-line,#dcd5e7);--nsr-text:var(--nv-text,#292638);--nsr-muted:var(--nv-muted,#625e75);--nsr-accent:var(--nv-accent,#7553b5);--nsr-primary:var(--nv-primary,#7553b5);--nsr-mint:var(--nv-good,#237c70);--nsr-amber:var(--nv-warn,#956219);--nsr-red:var(--nv-bad,#b94b63)}
+html[data-layout=nova][data-theme=dark]{--nsr-surface:var(--nv-card,#191d2a);--nsr-inset:var(--nv-field,#222635);--nsr-border:var(--nv-line,#35394b);--nsr-text:var(--nv-text,#efedf8);--nsr-muted:var(--nv-muted,#aeb7cd);--nsr-accent:var(--nv-accent,#baa5ef);--nsr-primary:var(--nv-primary,#7958bf);--nsr-mint:var(--nv-good,#83d9c4);--nsr-amber:var(--nv-warn,#e7bd82);--nsr-red:var(--nv-bad,#ec9cae)}
+html[data-layout=nova][data-theme] .nsr-only{display:inline-flex!important;align-items:center;gap:5px}
+html[data-layout=nova][data-theme] .nsr-kicker{color:var(--nsr-accent);font-size:10px;font-weight:750;letter-spacing:.13em;line-height:1.3}
+html[data-layout=nova][data-theme] .nsr-room{display:block!important;width:100%;max-width:100%;height:var(--nuh-art,112px);min-width:0;max-height:100%;align-self:center;justify-self:center;pointer-events:none}
+html[data-layout=nova][data-theme] .nsr-glyph{display:block!important;width:44px;height:38px;flex:none;color:var(--nsr-accent)}
+html[data-layout=nova][data-theme] .nsr-glyph-traffic,html[data-layout=nova][data-theme] .nsr-glyph-healthy{color:var(--nsr-mint)}
+html[data-layout=nova][data-theme] .nsr-glyph-time,html[data-layout=nova][data-theme] .nsr-glyph-advisories{color:var(--nsr-amber)}
+html[data-layout=nova][data-theme] .nsr-glyph-problems{color:var(--nsr-red)}
+/* Identical desktop header contract; responsive based on actual workspace width. */
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace,html[data-layout=nova][data-theme] body #main-content .rp-billing{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;display:grid!important;gap:12px!important;container-type:inline-size;color:var(--nsr-text)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero,html[data-layout=nova][data-theme] body #main-content .rp-billing .bill-heading{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) auto!important;grid-template-areas:'copy art actions';align-items:center!important;align-content:center!important;gap:12px!important;box-sizing:border-box!important;height:var(--nuh-height,144px)!important;min-height:var(--nuh-height,144px)!important;max-height:none!important;padding:var(--nuh-pad,16px)!important;border:1px solid var(--nsr-border)!important;border-radius:16px!important;background:linear-gradient(110deg,var(--nsr-surface),var(--nsr-inset))!important;box-shadow:none!important;margin:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero-title,html[data-layout=nova][data-theme] body .rp-billing .nsr-bill-title{grid-area:copy;min-width:0;display:block!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero-icon{display:none!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero h1,html[data-layout=nova][data-theme] body .rp-billing .bill-heading h1{font-size:var(--nuh-title,28px)!important;line-height:1.12!important;letter-spacing:-.035em!important;margin:3px 0!important;color:var(--nsr-text)!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero p,html[data-layout=nova][data-theme] body .rp-billing .nsr-subtitle{display:block!important;font-size:12px!important;line-height:1.4!important;margin:3px 0!important;color:var(--nsr-muted)!important}
+html[data-layout=nova][data-theme] :is(.ops2-hero,.bill-heading)>.nsr-room{grid-area:art}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero-actions,html[data-layout=nova][data-theme] body .rp-billing .nsr-bill-actions{grid-area:actions;display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;justify-content:flex-end!important;max-width:100%!important;width:auto!important;margin:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero-actions .btn,html[data-layout=nova][data-theme] body .rp-billing :is(.nsr-bill-jump,.bill-open-order){display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:var(--nuh-button,38px)!important;height:auto!important;width:auto!important;max-width:100%;padding:7px 10px!important;font-size:12px!important;line-height:1.25!important;border-radius:9px!important;white-space:normal!important;text-decoration:none;background:var(--nsr-surface);border:1px solid var(--nsr-border);color:var(--nsr-accent)}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace #ops-scan,html[data-layout=nova][data-theme] body .rp-billing :is(.nsr-bill-jump,.bill-primary){background:var(--nsr-primary)!important;color:white!important;border-color:var(--nsr-primary)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace #ops-export{width:var(--nuh-button,38px)!important;flex:none;padding:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace #ops-export span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Diagnostic content: compact status, summary cards and balanced workspace. */
+html[data-layout=nova][data-theme] body.operations-page{--of-bg:var(--nv-bg,var(--nsr-surface));--of-surface:var(--nv-card,var(--nsr-surface));--of-surface-2:var(--nv-field,var(--nsr-inset));--of-line:var(--nv-line,var(--nsr-border));--of-text:var(--nv-text,var(--nsr-text));--of-muted:var(--nv-muted,var(--nsr-muted));--of-blue:var(--nv-accent,var(--nsr-accent));--of-shadow:var(--nv-shadow,none)}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops-host-details{margin:0!important;border:1px solid var(--nsr-border)!important;background:var(--nsr-surface)!important;border-radius:12px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops-host-details>summary{padding:10px 13px!important;line-height:1.5!important;font-size:13px!important;color:var(--nsr-text)!important}
+html[data-layout=nova][data-theme] .nsr-chip{float:inline-end;border:1px solid var(--nsr-border);border-radius:999px;padding:3px 8px;color:var(--nsr-mint);font-size:10px;font-weight:600}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace #ops-status{margin:0!important;padding:8px 12px!important;min-height:32px!important;border-radius:9px!important;font-size:12px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary>button{position:relative;display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;gap:8px!important;min-height:84px!important;padding:11px 12px!important;background:var(--nsr-surface)!important;border:1px solid var(--nsr-border)!important;border-radius:14px!important;text-align:start!important;box-shadow:none!important;opacity:1!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary>button.is-active{border-color:var(--nsr-accent)!important;box-shadow:inset 0 0 0 1px var(--nsr-accent)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary-icon{display:none!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary-copy{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;min-width:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary-copy strong{order:-1;font-size:12px!important;line-height:1.3!important;color:var(--nsr-muted)!important;font-weight:600!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary-copy b{font-size:23px!important;color:var(--nsr-text)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary-copy small{display:block!important;font-size:10px!important;line-height:1.3!important;color:var(--nsr-muted)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary>button:disabled .nsr-glyph{opacity:.5}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr)!important;gap:12px!important;align-items:start!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-findings,.ops2-resolution,.ops2-history){width:100%!important;min-width:0!important;border:1px solid var(--nsr-border)!important;background:var(--nsr-surface)!important;border-radius:14px!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-section-head,.ops2-resolution-head){min-height:54px!important;padding:10px 13px!important;background:var(--nsr-surface)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-section-head,.ops2-resolution-head) h2{font-size:15px!important;line-height:1.3!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-resolution-close{margin-inline-start:auto!important;flex:none!important;color:var(--nsr-accent)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-resolution:has(.ops2-resolution-empty) .ops2-resolution-close{display:none!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-empty,.ops2-resolution-empty){min-height:174px!important;padding:18px 14px!important;gap:5px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-empty,.ops2-resolution-empty) strong{font-size:13px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-empty,.ops2-resolution-empty) p{font-size:12px!important;line-height:1.5!important;max-width:48ch!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace :is(.ops2-empty>span,.ops2-resolution-empty-icon){width:40px!important;height:40px!important;background:var(--nsr-inset)!important;color:var(--nsr-accent)!important;border:1px solid var(--nsr-border)!important;border-radius:12px!important;margin-bottom:4px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-findings-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr)!important;gap:7px!important;padding:10px!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-status-tabs{grid-column:1/-1!important;display:flex!important;flex-wrap:wrap!important;gap:5px!important;min-width:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-findings-toolbar>label{min-width:0!important;width:100%!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-findings-toolbar :is(input,select){width:100%!important;max-width:100%!important;min-width:0!important;font-size:12px!important;background:var(--nsr-inset)!important;color:var(--nsr-text)!important;border-color:var(--nsr-border)!important}
+/* Billing: preserve existing forms and receipt workflow, restyle all states. */
+html[data-layout=nova][data-theme] body #main-content .rp-billing{--rp-text:var(--nv-text,var(--nsr-text));--rp-muted:var(--nv-muted,var(--nsr-muted));--rp-card:var(--nv-card,var(--nsr-surface));--rp-soft:var(--nv-field,var(--nsr-inset));--rp-line:var(--nv-line,var(--nsr-border));--rp-accent:var(--nv-accent,var(--nsr-accent))}
+html[data-layout=nova][data-theme] .rp-billing .bill-card{border-radius:14px!important;background:var(--nsr-surface)!important;border-color:var(--nsr-border)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-card>header{padding:12px 14px!important;min-height:48px;gap:10px;flex-wrap:wrap}
+html[data-layout=nova][data-theme] .rp-billing .bill-card h2{font-size:16px!important;color:var(--nsr-text)}
+html[data-layout=nova][data-theme] .rp-billing .bill-current h2{font-size:21px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-summary{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,3fr)!important;gap:10px!important;padding:10px 12px 12px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-metrics{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+html[data-layout=nova][data-theme] .rp-billing :is(.bill-traffic,.bill-metrics>div){position:relative;display:grid!important;align-content:start;gap:6px!important;padding:12px 54px 12px 12px!important;border:1px solid var(--nsr-border)!important;border-radius:11px!important;background:var(--nsr-inset)!important;min-height:84px;min-width:0;overflow-wrap:normal}
+html[data-layout=nova][data-theme] .rp-billing .bill-summary .nsr-glyph{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:32px}
+html[data-layout=nova][data-theme] .rp-billing .bill-traffic>div{display:grid!important;gap:5px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-traffic strong,html[data-layout=nova][data-theme] .rp-billing .bill-metrics dd{font-size:17px!important;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] .rp-billing .bill-metrics>div:first-child dd{font-size:13px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-traffic progress{margin-top:3px!important;height:5px!important;background:var(--nsr-border)}
+html[data-layout=nova][data-theme] .rp-billing .bill-traffic progress::-webkit-progress-bar{background:var(--nsr-border)}
+html[data-layout=nova][data-theme] .rp-billing .bill-columns{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;gap:12px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-plan{margin:10px 12px!important;padding:12px!important;border:1px solid var(--nsr-border)!important;border-radius:11px!important;background:var(--nsr-inset)!important;grid-template-columns:minmax(0,1fr) auto!important;gap:9px 12px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-plan>div{grid-row:span 2!important;display:grid;gap:8px}
+html[data-layout=nova][data-theme] .rp-billing .bill-plan h3{font-size:16px!important}
+html[data-layout=nova][data-theme] .rp-billing .nsr-plan-original{display:none!important}
+html[data-layout=nova][data-theme] .rp-billing .nsr-plan-chips{display:flex!important;flex-wrap:wrap;gap:5px}
+html[data-layout=nova][data-theme] .rp-billing .nsr-plan-chips span{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--nsr-border);border-radius:7px;padding:3px 6px;background:var(--nsr-surface);color:var(--nsr-muted);font-size:11px}
+html[data-layout=nova][data-theme] .rp-billing .nsr-plan-chips i,html[data-layout=nova][data-theme] .rp-billing .bill-card h2>i{color:var(--nsr-accent)}
+html[data-layout=nova][data-theme] .rp-billing .bill-history{margin:8px 12px!important;padding:12px!important;border:1px solid var(--nsr-border)!important;border-radius:10px!important;background:var(--nsr-inset)!important;flex-wrap:wrap;gap:8px}
+html[data-layout=nova][data-theme] .rp-billing .bill-order-state{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--nsr-border);padding:3px 7px;border-radius:999px;color:var(--nsr-muted);font-size:11px!important}
+html[data-layout=nova][data-theme] .rp-billing :is(.bill-order-state[data-state=approved],.bill-access[data-state=active]){color:var(--nsr-mint)}
+html[data-layout=nova][data-theme] .rp-billing .bill-order-state[data-state=pending]{color:var(--nsr-amber)}
+html[data-layout=nova][data-theme] .rp-billing .bill-order-state[data-state=rejected]{color:var(--nsr-red)}
+html[data-layout=nova][data-theme] .rp-billing :is(.bill-checkout,.bill-result,.bill-order-footer,.bill-note,.bill-card nav,.bill-empty){padding:12px 14px!important}
+html[data-layout=nova][data-theme] .rp-billing .bill-checkout{gap:12px!important}
+html[data-layout=nova][data-theme] .rp-billing :is(.bill-payment-note,.bill-proof-form){border:1px solid var(--nsr-border);border-radius:10px;padding:12px;background:var(--nsr-inset)}
+/* Shared Peers empty state; no action added that could bypass reseller permission. */
+html[data-layout=nova][data-theme] body.peers-page .empty-peers.empty-peers-pro{display:flex!important;align-items:center!important;justify-content:center!important;gap:14px!important;min-height:96px!important;padding:14px!important;margin:8px!important;width:auto!important;grid-column:1/-1!important;border:1px dashed var(--nsr-border)!important;border-radius:12px!important;background:var(--nsr-inset)!important;color:var(--nsr-text)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body.peers-page .empty-peers-pro .empty-peers-icon{width:64px!important;height:54px!important;flex:0 0 64px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--nsr-accent)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body.peers-page .empty-peers-pro .empty-peers-icon i{display:none!important}
+html[data-layout=nova][data-theme] body.peers-page .empty-peers-pro .nsr-empty-peer-art{display:block!important;width:64px;height:48px}
+html[data-layout=nova][data-theme] body.peers-page .empty-peers-pro .empty-peers-copy strong{font-size:14px!important;color:var(--nsr-text)!important;font-weight:700!important}
+html[data-layout=nova][data-theme] body.peers-page .empty-peers-pro .empty-peers-copy small{font-size:12px!important;color:var(--nsr-muted)!important;font-weight:450!important;line-height:1.45!important}
+/* Workspace-responsive layouts, not viewport-only. */
+@container(max-width:1050px){
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero,html[data-layout=nova][data-theme] body #main-content .rp-billing .bill-heading{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:'copy art' 'actions actions';height:auto!important;min-height:calc(var(--nuh-height,144px) + 42px)!important;padding:12px 16px!important;gap:8px!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero-actions,html[data-layout=nova][data-theme] body .rp-billing .nsr-bill-actions{justify-content:flex-start!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-workspace{grid-template-columns:minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] .rp-billing .bill-summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] .rp-billing .bill-metrics{display:contents!important}
+ html[data-layout=nova][data-theme] .rp-billing .bill-columns{grid-template-columns:minmax(0,1fr)!important}
+}
+@container(max-width:640px){
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero,html[data-layout=nova][data-theme] body #main-content .rp-billing .bill-heading{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions';min-height:258px!important;padding:12px!important;gap:8px!important}
+ html[data-layout=nova][data-theme] :is(.ops2-hero,.bill-heading)>.nsr-room{height:80px!important;max-width:360px!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero h1,html[data-layout=nova][data-theme] body .rp-billing .bill-heading h1{font-size:24px!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-hero-actions .btn,html[data-layout=nova][data-theme] body .rp-billing .nsr-bill-actions a{min-height:44px!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary>button{grid-template-columns:minmax(0,1fr) 28px!important;padding:8px!important;gap:4px!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-summary .nsr-glyph{width:28px;height:28px}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-findings-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-findings-toolbar>label:has(input){grid-column:1/-1!important}
+ html[data-layout=nova][data-theme] .rp-billing :is(.bill-traffic,.bill-metrics>div){padding:10px!important;min-height:78px}
+ html[data-layout=nova][data-theme] .rp-billing .bill-summary .nsr-glyph{position:static;transform:none;width:28px;height:24px;grid-row:1;justify-self:end;margin-bottom:-26px;opacity:.65}
+ html[data-layout=nova][data-theme] .rp-billing :is(.bill-traffic>div,.bill-metrics dt){padding-inline-end:29px}
+ html[data-layout=nova][data-theme] .rp-billing .bill-checkout{grid-template-columns:minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] .rp-billing .bill-plan{grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important}
+ html[data-layout=nova][data-theme] .rp-billing .bill-plan>div{grid-row:auto!important;grid-column:1/-1!important}
+ html[data-layout=nova][data-theme] .rp-billing .bill-plan>form{justify-self:end!important}
+}
+@media(max-width:480px){html[data-layout=nova][data-theme] body.peers-page .empty-peers.empty-peers-pro{flex-direction:column;text-align:center;gap:6px!important;padding:12px!important}}
+@keyframes nsr-flow{to{stroke-dashoffset:-100}}
+@keyframes nsr-pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes nsr-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nsr-flow{animation:nsr-flow 6s linear infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nsr-pulse{animation:nsr-pulse 4s ease-in-out infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .nsr-spin{transform-box:fill-box;transform-origin:center;animation:nsr-spin 16s linear infinite}
+ html[data-layout=nova][data-workspace-motion=calm] .nsr-flow{animation-duration:16s}
+ html[data-layout=nova][data-workspace-motion=calm] :is(.nsr-pulse,.nsr-spin){animation:none!important}
+}
+/* Respect the pre-existing hidden workflow and size the empty results area. */
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-journey[hidden]{display:none!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace #ops-export{min-width:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace #ops-results:has(.ops2-empty){min-height:0!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-resolution-head small{color:var(--nsr-muted)!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+html[data-layout=nova][data-theme] body.operations-page #operations-workspace .ops2-status-tab.is-active{border-color:var(--nsr-accent)!important;color:var(--nsr-accent)!important;background:var(--nsr-inset)!important}
+@container(max-width:640px){html[data-layout=nova][data-theme] .rp-billing .bill-metrics dt{position:relative}html[data-layout=nova][data-theme] .rp-billing .bill-metrics dt .nsr-glyph{position:absolute;right:0;top:0;margin:0;transform:none}}

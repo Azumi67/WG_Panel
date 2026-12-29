@@ -1,0 +1,141 @@
+/* Nova authentication: isolated, centered composition. No Modern scene or legacy canvas. */
+.nova-auth-scene,.nova-auth-heading,.nova-auth-controls{display:none}
+html[data-design=nova]{--na-bg:#101221;--na-card:#191b2c;--na-field:#202337;--na-line:#36384e;--na-ink:#edf0fa;--na-muted:#aeb5ce;--na-a:#a88be9;--na-b:#78b8df;--na-tile:#20233b;--na-button:#7556b8;--na-shadow:rgba(4,6,16,.45);--na-focus:#b7a0ef;--auth-bg:var(--na-bg);--auth-bg2:var(--na-bg);--auth-card:var(--na-card);--auth-soft:var(--na-field);--auth-line:var(--na-line);--auth-ink:var(--na-ink);--auth-muted:var(--na-muted);--auth-field-bg:var(--na-field);--auth-field-text:var(--na-ink);--auth-field-line:var(--na-line);--auth-field-muted:var(--na-muted);--card-bg:var(--na-card);--text:var(--na-ink);--muted:var(--na-muted);--line:var(--na-line);--chip:var(--na-field);--chip-border:var(--na-line);--accent:var(--na-a);color-scheme:dark;background:var(--na-bg)!important;min-height:100%}
+html[data-design=nova][data-theme=light]{--na-bg:#f0f2f6;--na-card:#ffffff;--na-field:#ffffff;--na-line:#cdd2df;--na-ink:#202436;--na-muted:#4b5569;--na-a:#6942ad;--na-b:#397ea5;--na-tile:#f0eff9;--na-shadow:rgba(51,48,91,.15);--na-focus:#6942ad;color-scheme:light}
+html[data-design=nova][data-theme] body{margin:0!important;padding:0!important;min-height:100dvh!important;height:auto!important;display:block!important;overflow-x:hidden!important;overflow-y:auto!important;background:var(--na-bg)!important;color:var(--na-ink)!important;isolation:isolate}
+html[data-design=nova][data-theme] body::before,html[data-design=nova][data-theme] body::after,html[data-design=nova] .bg-glow::before,html[data-design=nova] .bg-glow::after{content:none!important;display:none!important}
+html[data-design=nova][data-theme] body :is(#bg-canvas,div.bg-glow,.auth-intro,.auth-live-scene,.auth-page-header,.auth-card>.brand,.auth-card>.brand-badge){display:none!important}
+html[data-design=nova][data-theme] body :is(.auth-wrap,.auth-center){position:relative!important;isolation:isolate;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;place-items:center!important;align-content:center!important;min-height:100dvh!important;height:auto!important;max-height:none!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:28px 16px!important;gap:0!important;overflow:visible!important;background:transparent!important;transform:none!important}
+html[data-design=nova][data-theme] body .nova-auth-scene{display:block!important;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--na-a) 10%,transparent),transparent 55%),var(--na-bg)}
+
+
+html[data-design=nova][data-theme] body .auth-card{position:relative!important;display:block!important;z-index:1!important;grid-column:1!important;grid-row:1!important;width:min(100%,460px)!important;max-width:460px!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;margin:0 auto!important;padding:24px 28px 20px!important;overflow:visible!important;border:1px solid color-mix(in srgb,var(--na-a) 42%,var(--na-line))!important;border-radius:22px!important;background:linear-gradient(155deg,color-mix(in srgb,var(--na-a) 5%,var(--na-card)),var(--na-card) 40%)!important;color:var(--na-ink)!important;box-shadow:0 22px 65px var(--na-shadow),0 0 0 1px color-mix(in srgb,var(--na-a) 6%,transparent)!important;backdrop-filter:none!important;transform:none!important}
+html[data-design=nova][data-auth-page=register][data-theme] body .auth-card{width:min(100%,500px)!important;max-width:500px!important}
+html[data-design=nova][data-theme] body .auth-card::before,html[data-design=nova][data-theme] body .auth-card::after{display:none!important;content:none!important}
+html[data-design=nova] .nova-auth-heading{display:grid;justify-items:center;gap:14px;margin:0 0 14px}
+.nova-auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;font-size:17px;color:var(--na-ink)}
+html[data-design=nova] .nova-auth-brand img{display:block!important;width:29px!important;height:29px!important;max-width:29px!important;flex:none}
+.nova-auth-brand strong{font-weight:750;letter-spacing:-.025em}.nova-auth-brand span{font-size:11px;font-weight:650;line-height:1;border:1px solid var(--na-line);border-radius:6px;padding:5px 8px;color:var(--na-a);background:color-mix(in srgb,var(--na-a) 9%,var(--na-card))}
+.nova-auth-emblem{width:58px;height:58px;display:grid;place-items:center;background:linear-gradient(150deg,color-mix(in srgb,var(--na-a) 19%,var(--na-card)),var(--na-field));border:1px solid color-mix(in srgb,var(--na-a) 44%,var(--na-line));border-radius:16px;box-shadow:0 6px 24px color-mix(in srgb,var(--na-a) 12%,transparent)}
+html[data-design=nova][data-theme] body .auth-card .auth-header{margin:0 0 20px!important;padding:0!important;border:0!important;text-align:center!important}
+html[data-design=nova][data-theme] body .auth-card h2{font-size:25px!important;line-height:1.16!important;letter-spacing:-.025em;color:var(--na-ink)!important;text-align:center!important;margin:0 0 6px!important}
+html[data-design=nova][data-theme] body .auth-card :is(.hint,.muted,.twofa-sub){color:var(--na-muted)!important;font-size:12px!important;line-height:1.45!important}
+html[data-design=nova][data-theme] body .auth-card>p.hint{text-align:center!important;margin:0 0 18px!important}
+html[data-design=nova][data-theme] body .auth-card :is(form,.form-grid,.form-group,.form-row){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+html[data-design=nova][data-theme] body .auth-card>form{margin:0!important;padding:0!important;display:grid!important;gap:12px!important}
+html[data-design=nova][data-theme] body .auth-card .form-grid{display:grid!important;gap:13px!important;margin:0!important;padding:0!important}
+html[data-design=nova][data-theme] body .auth-card .form-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:11px!important;margin:0!important}
+html[data-design=nova][data-theme] body .auth-card .form-group{margin:0!important;padding:0!important;display:grid!important;gap:5px!important;min-width:0!important}
+html[data-design=nova][data-theme] body .auth-card label{display:block;color:var(--na-ink)!important;font-weight:650!important;font-size:12px!important;margin:0!important}
+html[data-design=nova][data-theme] body .auth-card input:not([type=checkbox]):not([type=hidden]){--login-field-bg:var(--na-field);--login-field-ink:var(--na-ink);display:block;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;height:43px!important;min-height:43px!important;border:1px solid var(--na-line)!important;border-radius:10px!important;background:var(--na-field)!important;color:var(--na-ink)!important;-webkit-text-fill-color:var(--na-ink)!important;caret-color:var(--na-ink)!important;padding:9px 12px!important;font-size:14px!important;outline:none!important;box-shadow:none!important}
+html[data-design=nova][data-theme] body .auth-card input:not([type=checkbox]):not([type=hidden]):focus{border-color:var(--na-focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--na-a) 18%,transparent)!important}
+html[data-design=nova][data-theme] body .auth-card input:not([type=checkbox]):not([type=hidden]):-webkit-autofill{box-shadow:0 0 0 1000px var(--na-field) inset!important;-webkit-text-fill-color:var(--na-ink)!important}
+html[data-design=nova][data-theme] body .auth-card input::placeholder{color:var(--na-muted)!important;-webkit-text-fill-color:var(--na-muted)!important;opacity:.84}
+html[data-design=nova] .nova-password-wrap,html[data-design=nova] .field.has-icon{position:relative;min-width:0}
+html[data-design=nova][data-theme] body .auth-card :is(.nova-password-wrap,.field.has-icon) input{padding-right:65px!important}
+html[data-design=nova] :is(.nova-password-toggle,.pwd-toggle){position:absolute;top:50%;right:6px;transform:translateY(-50%);min-width:42px;height:32px;display:grid;place-items:center;background:transparent!important;border:1px solid transparent!important;color:var(--na-muted)!important;border-radius:7px;font-size:11px;font-weight:650;cursor:pointer}
+html[data-design=nova] :is(.nova-password-toggle,.pwd-toggle):hover{background:var(--na-card)!important;border-color:var(--na-line)!important;color:var(--na-ink)!important}
+html[data-design=nova] .nova-caps-hint{color:#d8ab68;font-size:11px}
+html[data-design=nova][data-theme] body .auth-card :is(.row-actions,.actions){display:flex!important;flex-direction:column!important;gap:8px!important;margin:3px 0 0!important;padding:0!important;align-items:stretch!important}
+html[data-design=nova][data-theme] body .auth-card :is(#submit-btn,.actions>button[type=submit]){width:100%!important;min-height:44px!important;height:44px!important;padding:10px 14px!important;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--na-a) 64%,var(--na-button))!important;border-radius:10px!important;background:linear-gradient(110deg,#7253b8,#8563c5)!important;color:#fff!important;font-weight:700!important;font-size:14px!important;box-shadow:0 6px 18px color-mix(in srgb,var(--na-a) 14%,transparent)!important;cursor:pointer}
+html[data-design=nova][data-theme] body .auth-card :is(#submit-btn,.actions>button[type=submit]):disabled{opacity:.65;cursor:wait}
+html[data-design=nova][data-theme] body .auth-card .actions>a.ghost{display:flex!important;align-items:center;justify-content:center;min-height:34px!important;border:0!important;background:transparent!important;color:var(--na-a)!important;box-shadow:none!important;font-size:12px!important;text-decoration:none}
+html[data-design=nova][data-theme] body .auth-card .twofa-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important;border:1px solid var(--na-line)!important;border-radius:10px!important;background:var(--na-field)!important;padding:10px 11px!important;margin:0!important}
+html[data-design=nova] .twofa-row-left{flex:1 1 170px;min-width:0}html[data-design=nova] .twofa-row-right{flex-wrap:wrap}
+html[data-design=nova][data-theme] body .auth-card :is(.twofa-row .btn,.modal-card .btn,.modal-card .icon-btn){background:var(--na-field)!important;border:1px solid var(--na-line)!important;color:var(--na-ink)!important;border-radius:8px!important;min-height:34px}
+html[data-design=nova][data-theme] body .auth-card .flash{border-radius:9px!important;overflow-wrap:anywhere;color:var(--na-ink);border-color:var(--na-line);background:var(--na-field)}
+html[data-design=nova] .nova-auth-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:17px;padding-top:13px;border-top:1px solid var(--na-line)}
+.nova-auth-controls>div{display:flex;border:1px solid var(--na-line);border-radius:8px;padding:2px;gap:2px;background:var(--na-field)}
+.nova-auth-controls button{appearance:none;background:transparent;border:1px solid transparent;color:var(--na-muted);min-height:30px;padding:4px 9px;font:inherit;font-size:11px;font-weight:650;border-radius:6px;cursor:pointer}
+.nova-auth-controls button[aria-pressed=true]{color:var(--na-ink);background:color-mix(in srgb,var(--na-a) 20%,var(--na-field));border-color:color-mix(in srgb,var(--na-a) 25%,var(--na-line))}
+.nova-auth-controls>[data-auth-motion]{border-color:var(--na-line);background:var(--na-field)}
+html[data-design=nova] button:focus-visible,html[data-design=nova] a:focus-visible{outline:2px solid var(--na-focus)!important;outline-offset:2px!important}
+html[data-design=nova][data-theme] body #twofa-modal[open]{background:var(--na-card)!important;color:var(--na-ink)!important;border-color:var(--na-line)!important;max-height:calc(100dvh - 24px)!important;overflow:auto!important}
+html[data-design=nova][data-theme] body .modal-card{background:var(--na-card)!important;color:var(--na-ink)!important;border-color:var(--na-line)!important}
+html[data-design=nova][data-theme] body :is(.wiz-card,.key-row,.qr-box,.recovery-list){background:var(--na-field)!important;border-color:var(--na-line)!important;color:var(--na-ink)!important}
+html[data-design=nova][data-auth-paused=true] .nova-auth-scene *,html[data-design=nova][data-auth-modal=open] .nova-auth-scene *{animation-play-state:paused!important}
+@media(max-width:640px){html[data-design=nova][data-theme] body :is(.auth-wrap,.auth-center){padding:16px 12px!important}html[data-design=nova][data-theme] body .auth-card{padding:20px 18px 16px!important;border-radius:18px!important}html[data-design=nova][data-theme] body .auth-card input:not([type=checkbox]):not([type=hidden]){font-size:16px!important}.nova-auth-heading{gap:10px;margin-bottom:12px}.nova-auth-emblem{width:48px;height:48px;border-radius:13px}.nova-auth-emblem svg{width:34px;height:34px}.na-orbit-nodes{display:none}.na-globe-grid{opacity:.55}.nova-auth-orbit{opacity:.72}}
+@media(max-height:760px){html[data-design=nova][data-theme] body :is(.auth-wrap,.auth-center){padding-block:14px!important}html[data-design=nova] .nova-auth-heading{gap:8px;margin-bottom:10px}.nova-auth-emblem{width:46px;height:46px;border-radius:12px}.nova-auth-emblem svg{width:32px;height:32px}html[data-design=nova][data-theme] body .auth-card .auth-header{margin-bottom:13px!important}}
+@media(max-height:600px){html[data-design=nova][data-theme] body :is(.auth-wrap,.auth-center){align-content:start!important;align-items:start!important}.nova-auth-emblem{display:none}}
+
+/* Keep existing status semantics, but use the Nova palette. */
+html[data-design=nova][data-theme] body .auth-card :is(#submit-btn,.actions>button[type=submit]){display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important}
+html[data-design=nova] #twofa-status-pill.pill--off{background:var(--na-card)!important;border:1px solid var(--na-line)!important;color:var(--na-muted)!important}
+html[data-design=nova] #twofa-status-pill.pill--on{background:color-mix(in srgb,#429f85 12%,var(--na-card))!important;border:1px solid color-mix(in srgb,#429f85 45%,var(--na-line))!important;color:var(--na-ink)!important}
+html[data-design=nova][data-theme] body .auth-card .twofa-row-right{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;width:auto!important}
+html[data-design=nova][data-theme] body .auth-card .twofa-row-right .btn{width:auto!important;box-shadow:none!important}
+
+
+/* Nova Room: illustrated, ambient and deliberately quiet. */
+html[data-design=nova]{
+ --nr-wall-top:#22243b;--nr-wall-bottom:#3b3449;--nr-floor-top:#302a3b;--nr-floor-bottom:#1a1e31;
+ --nr-trim:#25263a;--nr-line:#565068;--nr-wood:#72566a;--nr-wood-light:#a47a77;--nr-metal:#81849d;
+ --nr-sky-top:#202f57;--nr-sky-bottom:#897397;--nr-hill-far:#535e82;--nr-hill-near:#394b68;--nr-horizon:#283e51;
+ --nr-cloud:#a99abf;--nr-curtain:#685977;--nr-rug:#57506e;--nr-chair:#68617f;--nr-device:#303449;
+ --na-bg:#242639;--na-card:#202237;--na-field:#292c41;--na-line:#454961;--na-muted:#bfc5da;--na-a:#bda6f5;
+}
+html[data-design=nova][data-theme=light]{
+ --nr-wall-top:#eee5db;--nr-wall-bottom:#d6c6c6;--nr-floor-top:#c2a18c;--nr-floor-bottom:#a48579;
+ --nr-trim:#b4a3ae;--nr-line:#aa9296;--nr-wood:#ae8270;--nr-wood-light:#d7ae8e;--nr-metal:#6f7085;
+ --nr-sky-top:#91b9d8;--nr-sky-bottom:#f8e1c0;--nr-hill-far:#a4b5c2;--nr-hill-near:#799c9e;--nr-horizon:#648b82;
+ --nr-cloud:#fff3df;--nr-curtain:#c4aabd;--nr-rug:#b49eb8;--nr-chair:#a094b5;--nr-device:#5a6075;
+ --na-bg:#e7dcd5;--na-card:#fffaf5;--na-field:#f6f1ef;--na-line:#d8cbd4;--na-muted:#655d70;--na-a:#7556b8;
+}
+html[data-design=nova][data-theme] body .nova-auth-scene{background:var(--na-bg)}
+.nova-room{width:100%;height:100%;display:block}
+.nr-sun{display:none}.nr-steam{fill:none;stroke:#ead5e8;stroke-width:2;stroke-linecap:round;opacity:.55}
+html[data-theme=light] .nr-sun{display:block}html[data-theme=light] :is(.nr-moon,.nr-stars,.nr-rain){display:none}
+html[data-theme=light] .nr-vignette{opacity:.25}html[data-theme=light] .nr-lamp-glow{opacity:.42}
+html[data-theme=light] .nr-steam{stroke:#7f687f}
+html[data-design=nova][data-theme] body .auth-card{border-radius:24px!important;border-color:color-mix(in srgb,var(--na-a) 35%,var(--na-line))!important;box-shadow:0 28px 85px var(--na-shadow),0 2px 9px #10122124, inset 0 1px 0 #ffffff14!important;background:linear-gradient(150deg,color-mix(in srgb,var(--na-card) 94%,var(--na-a)),var(--na-card) 48%)!important}
+html[data-design=nova] .nova-auth-heading{gap:7px;margin:0 0 13px}
+html[data-design=nova] .nova-auth-emblem.na-room-mark{width:58px;height:58px;border:0;background:none;box-shadow:none;border-radius:16px}
+.nova-auth-brand{font-size:18px;letter-spacing:-.025em}
+html[data-design=nova][data-theme] body .auth-card :is(#submit-btn,.actions>button[type=submit]):hover:not(:disabled){background:linear-gradient(110deg,#8060ca,#9273d4)!important;box-shadow:0 8px 20px #7556b836!important}
+html[data-design=nova][data-theme] body .auth-card:focus-within{border-color:color-mix(in srgb,var(--na-a) 52%,var(--na-line))!important}
+@keyframes nr-lamp{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes nr-cloud-drift{0%,100%{transform:translateX(-7px)}50%{transform:translateX(13px)}}
+@keyframes nr-steam-rise{0%{opacity:0;transform:translateY(5px)}35%{opacity:.65}100%{opacity:0;transform:translateY(-15px)}}
+@keyframes nr-led-blink{0%,100%{opacity:.45}45%,70%{opacity:1}}
+@keyframes nr-signal{0%,100%{opacity:.28}45%{opacity:.9}}
+@keyframes nr-traffic{to{stroke-dashoffset:-100}}
+@keyframes nr-graph-draw{0%,100%{stroke-dasharray:100 0;opacity:.7}50%{stroke-dasharray:100 0;opacity:1}}
+@keyframes nr-rainfall{0%{transform:translateY(-10px);opacity:.12}50%{opacity:.27}100%{transform:translateY(12px);opacity:.12}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-lamp-glow{animation:nr-lamp 9s ease-in-out infinite}
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-cloud{animation:nr-cloud-drift 22s ease-in-out infinite}
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-steam{animation:nr-steam-rise 5s ease-out infinite}
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-steam-two{animation-delay:-2.3s}
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-rain{animation:nr-rainfall 3s linear infinite}
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-graph{animation:nr-graph-draw 6s ease-in-out infinite}
+ html[data-design=nova]:is([data-workspace-motion=dynamic],[data-workspace-motion=calm]) .nr-led{animation:nr-led-blink 4s ease-in-out infinite}
+ html[data-design=nova] .nr-led:nth-child(2){animation-delay:-1s}html[data-design=nova] .nr-led:nth-child(3){animation-delay:-2.4s}html[data-design=nova] .nr-led:nth-child(4){animation-delay:-3.1s}
+ html[data-design=nova][data-workspace-motion=dynamic] .nr-wifi{animation:nr-signal 4.5s ease-in-out infinite}
+ html[data-design=nova] .nr-wifi-2{animation-delay:-.35s}html[data-design=nova] .nr-wifi-3{animation-delay:-.7s}
+ html[data-design=nova]:is([data-workspace-motion=dynamic],[data-workspace-motion=calm]) .nr-cable-packet{animation:nr-traffic 7s linear infinite}
+ html[data-design=nova][data-workspace-motion=calm] :is(.nr-led,.nr-cable-packet){animation-duration:18s}
+}
+/* On portrait devices show a miniature full-width room above the real form, not an empty center crop. */
+@media(max-aspect-ratio:5/4){
+ html[data-design=nova][data-theme] body .nova-auth-scene{position:absolute;inset:0 0 auto;height:clamp(190px,62vw,520px);overflow:hidden;mask-image:linear-gradient(#000 0%,#000 72%,transparent 100%)}
+ .nova-room{object-fit:contain;height:100%;width:100%}
+ html[data-design=nova][data-theme] body :is(.auth-wrap,.auth-center){padding-top:clamp(115px,32vw,250px)!important;align-content:start!important}
+}
+@media(max-width:640px){html[data-design=nova] .nova-auth-emblem.na-room-mark{width:50px;height:50px}.nova-auth-heading .nova-brand-mark{width:100%;height:100%}}
+@media(max-height:600px) and (min-aspect-ratio:5/4){html[data-design=nova] .nova-auth-emblem.na-room-mark{width:42px;height:42px}}
+/* Keep account creation compact on desktop while preserving the mobile field order. */
+@media(min-width:720px){
+ html[data-design=nova][data-auth-page=register][data-theme] body .auth-card .form-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+ html[data-design=nova][data-auth-page=register][data-theme] body .auth-card .form-row input{padding-inline-start:10px!important}
+}
+.nr-graph-pulse{opacity:.9;stroke-dasharray:12 88}
+@media(prefers-reduced-motion:no-preference){html[data-design=nova][data-workspace-motion=dynamic] .nr-graph-pulse{animation:nr-traffic 6s linear infinite}}
+
+/* Nova login appearance controls, including keyboard focus. */
+html[data-design=nova] .nova-auth-controls button {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:34px;}
+html[data-design=nova][data-theme=light] .nova-auth-controls>div {background:#f6f5fa;border-color:#aaa6bb;}
+html[data-design=nova][data-theme=light] .nova-auth-controls button {color:#454b60;}
+html[data-design=nova][data-theme=light] .nova-auth-controls button[aria-pressed=true] {color:#534174;background:#e9e5f1;border-color:#cfc5dc;box-shadow:none;}
+html[data-design=nova][data-theme=light] .nova-auth-controls>[data-auth-motion] {color:#41465a;background:#f6f5fa;border-color:#aaa6bb;}
+html[data-design=nova] .nova-auth-controls button:focus-visible {outline:2px solid var(--na-a);outline-offset:2px;}
+@media(max-width:640px){html[data-design=nova] .nova-auth-controls button {min-height:44px;min-width:44px;}}

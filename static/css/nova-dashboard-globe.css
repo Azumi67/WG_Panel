@@ -1,0 +1,32 @@
+/* Nova only: full-width data currents. Decorative lines are not measured traffic. */
+.nova-dashboard-globe,.nd-live-rates{display:none!important}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{
+ position:relative!important;isolation:isolate;overflow:hidden!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:20px!important;min-height:150px!important;padding:22px 24px!important;
+ --nd-violet:#ae94ee;--nd-blue:#77b7e5;--nd-pill:#1c2335;--nd-pill-line:#42465e;--nd-pill-text:#e3e7f7;
+ background:linear-gradient(112deg,#191d2b 0%,#1d2032 55%,#242740 100%)!important;
+}
+html[data-layout=nova][data-theme=light] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{
+ --nd-violet:#7754bc;--nd-blue:#3983b5;--nd-pill:#f7f5ff;--nd-pill-line:#d5cde8;--nd-pill-text:#3e3a58;
+ background:linear-gradient(112deg,#faf9ff,#f0effb 55%,#e8effa)!important;
+}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero::before,
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero::after{content:none!important;display:none!important;background:none!important;animation:none!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-copy,html[data-layout=nova][data-theme] #nx-dashboard .nova-globe-hero .nx-page-actions{position:relative;z-index:1;min-width:0;background:none}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px;font-variant-numeric:tabular-nums}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates>span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--nd-pill-line);background:var(--nd-pill);color:var(--nd-pill-text);font-size:11px;font-weight:650;padding:4px 9px;border-radius:6px;min-width:86px}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates>span:first-child i{color:var(--nd-blue)}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates>span:last-child i{color:var(--nd-violet)}
+@media (max-width:760px) {
+  html[data-layout=nova][data-theme] #nx-dashboard .nx-page-actions {flex-wrap:wrap;gap:8px}
+}
+
+
+/* v10 narrow dashboard hero and distinct observatory motion */
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{min-height:116px!important;padding:14px 18px!important;gap:14px!important}
+html[data-layout=nova][data-theme] #nx-dashboard .nd-live-rates{margin-top:8px!important}
+html[data-layout=nova] #nx-dashboard .nova-section-art.nova-observatory{max-width:430px!important;height:92px!important;justify-self:start!important}
+@media (max-width:760px){html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{min-height:0!important;padding:11px 12px!important;gap:8px!important}html[data-layout=nova] #nx-dashboard .nova-section-art.nova-observatory{height:60px!important;max-width:260px!important}}
+@keyframes nova-observatory-sweep{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(8deg)}}
+@keyframes nova-observatory-ping{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(1.34)}}
+@keyframes nova-observatory-bars{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:no-preference){html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-sweep{transform-origin:86px 56px;animation:nova-observatory-sweep 4.8s ease-in-out infinite}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-ping{transform-origin:86px 56px;animation:nova-observatory-ping 2.6s ease-out infinite}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-ping-delay{animation-delay:1.2s}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-flow{animation:nova-packet-flow 5s linear infinite}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-flow-delay{animation-delay:-2.4s}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-bars rect{animation:nova-observatory-bars 2.2s ease-in-out infinite}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-bars rect:nth-child(2){animation-delay:-.5s}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-observatory .observatory-bars rect:nth-child(3){animation-delay:-1s}}

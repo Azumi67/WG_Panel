@@ -1,0 +1,878 @@
+/* Nova v4: compact hero and independent command workspaces. Loaded after shell styles. */
+.nova-awg-side-stack{display:contents}
+html[data-layout=nova][data-theme] body :is(.nodes-page,.awg-workspace,.subx-page,#nx-dashboard,.nova-peer-workspace){container-type:inline-size;min-width:0}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace>.peer-page-hero,
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading,
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{
+ box-sizing:border-box!important;min-height:0!important;height:auto!important;padding:12px 18px!important;gap:12px!important;align-items:center!important;align-content:center!important;grid-template-areas:'copy art actions';grid-template-columns:minmax(0,1.15fr) minmax(140px,.95fr) auto!important;border-radius:12px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading{grid-template-areas:'copy art';grid-template-columns:minmax(0,1.05fr) minmax(160px,1fr)!important}
+html[data-layout=nova][data-theme] body .nova-section-art,
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero>.nova-handshake,
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{width:100%!important;height:94px!important;max-width:385px!important;justify-self:start!important;align-self:center!important;grid-area:art!important;margin:0!important;position:static!important}
+html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-left{grid-area:copy!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-top-actions{grid-area:actions!important}
+html[data-layout=nova][data-theme] body :is(.nova-fleet-workspace,.nova-awg-interface-workspace) :is(.nodes-header,.awg-heading) h1{font-size:clamp(23px,2.1vw,30px)!important;margin:3px 0!important}
+html[data-layout=nova][data-theme] body :is(.nova-fleet-workspace,.nova-awg-interface-workspace) :is(.nodes-header,.awg-heading) p{font-size:12px!important;line-height:1.4!important;margin:4px 0!important}
+/* Fleet — value/icon horizontal, independent cards, persistent inspection rail. */
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important;padding:0!important;border:0!important;background:transparent!important;align-items:stretch!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card{display:grid!important;grid-template-columns:40px minmax(0,1fr)!important;grid-template-rows:auto!important;align-content:center!important;align-items:center!important;text-align:start!important;justify-items:start!important;justify-content:start!important;min-height:0!important;padding:12px!important;gap:10px!important;border:1px solid var(--ops-border)!important;border-radius:10px!important;background:linear-gradient(120deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__icon{display:grid!important;grid-column:1!important;grid-row:1!important;place-items:center!important;align-self:start!important;justify-self:start!important;width:40px!important;height:40px!important;margin:0!important;font-size:16px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__body{grid-column:2!important;grid-row:1!important;text-align:start!important;justify-self:stretch!important;min-width:0!important;margin:0!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top{display:flex!important;flex-direction:column-reverse!important;align-items:flex-start!important;justify-content:flex-start!important;gap:2px!important;margin:0!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top strong{font-size:25px!important;line-height:1.05!important;margin:0!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top span{font-size:12px!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__body :is(p,.nodes-summary__sentence){font-size:11px!important;line-height:1.35!important;margin:3px 0 0!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace:not(.nova-node-detail){display:grid!important;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)!important;grid-template-rows:auto auto!important;gap:12px!important;align-items:start!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-directory{display:flex!important;flex-direction:column!important;gap:10px!important;grid-column:1!important;grid-row:1!important;min-width:0;padding:13px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace__head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:0!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace__head>div:first-child{min-width:0}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-directory-actions{display:flex!important;flex:none}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-toolbar{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-filters{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:3px!important;padding:0!important;border:0!important;background:transparent!important;justify-content:flex-start!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-filters button{flex:0 0 auto!important;min-height:32px!important;padding:5px 8px!important;font-size:11px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace .nodes-empty:not([hidden]){display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-height:156px!important;padding:14px!important;gap:6px!important;background:var(--ops-inset)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-empty__icon{width:42px!important;height:42px!important;margin:0!important;font-size:17px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-empty h3{margin:0!important;font-size:15px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-empty p{margin:0!important;font-size:12px!important;max-width:340px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row{grid-template-columns:minmax(0,1.8fr) minmax(65px,.8fr) 42px 53px auto!important;border:1px solid var(--ops-border)!important;border-radius:9px!important;gap:6px!important;padding:8px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row.is-selected{border-color:var(--ops-accent)!important;background:var(--ops-selected)!important;box-shadow:none!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions{display:flex;gap:4px;justify-content:flex-end;grid-column:auto;grid-row:auto}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions button{width:29px!important;height:32px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-select .node-card__avatar{width:35px;height:35px;font-size:15px}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace:not(.nova-node-detail) .nova-node-inspector:not([hidden]){grid-column:2!important;grid-row:1/3!important;min-width:0}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-insights{grid-column:1!important;grid-row:2!important;padding:13px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-facts{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-facts>div{padding:9px!important;gap:4px!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector{border:1px solid var(--ops-border);border-radius:11px;background:var(--ops-surface);overflow:hidden}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector header{display:flex;align-items:center;gap:10px;padding:13px;background:var(--ops-art);border-bottom:1px solid var(--ops-border)}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector h2{font-size:17px;margin:0}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector p{font-size:11px;color:var(--ops-muted);margin:4px 0 0;line-height:1.45}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector-body{display:grid;gap:9px;padding:12px}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-empty-inspector-grid strong{font-size:22px}
+/* AWG — real split between runtime and selected tunnel profile. */
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace:has(.protocol-preparation){grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)!important;gap:11px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar{grid-template-columns:auto minmax(125px,290px) 1fr auto auto!important;gap:9px!important;padding:8px 12px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-toolbar-tools{display:flex!important;align-items:center;gap:7px;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar .btn{min-height:36px!important;white-space:nowrap!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-summary>div.nova-awg-metric{grid-template-columns:34px minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;align-content:center!important;gap:3px 10px!important;min-height:0!important;padding:11px!important;background:linear-gradient(120deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric-icon{grid-column:1!important;grid-row:1/4!important;width:34px!important;height:34px!important;align-self:start!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric>:is(span,strong,small){grid-column:2!important;overflow-wrap:anywhere!important;min-width:0!important;text-align:start!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric>strong{font-size:16px!important;line-height:1.22!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric>small{font-size:10px!important;line-height:1.35!important;margin:2px 0 0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-side-stack{display:grid!important;grid-area:runtime;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-line{grid-area:auto!important;gap:10px!important;padding:12px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile{display:block!important;grid-area:auto!important;background:var(--ops-surface)!important;border:1px solid var(--ops-border)!important;border-radius:12px!important;padding:13px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2{font-size:17px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile-tile small i{display:block;color:var(--ops-accent);margin-bottom:5px;font-size:15px}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile-tile{background:var(--ops-inset);padding:9px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job{display:grid!important;grid-template-columns:34px minmax(0,1fr)!important;gap:3px 9px!important;padding:10px!important;align-items:center!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-job-icon{display:grid!important;place-items:center;grid-column:1;grid-row:1/3;width:32px;height:32px;border-radius:50%;background:var(--ops-selected);color:var(--ops-accent);font-size:15px}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job[data-result=good] .nova-job-icon{color:var(--ops-teal);background:color-mix(in srgb,var(--ops-teal) 14%,var(--ops-inset))}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job[data-result=bad] .nova-job-icon{color:var(--ops-danger)}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job :is([data-job-stage],[data-job-message]){grid-column:2!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-progress{grid-column:1/-1}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interfaces{padding:13px!important;gap:8px!important;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){padding:10px!important;gap:8px!important;grid-template-areas:'icon identity health' 'network network network' 'disclosure actions actions'!important;grid-template-columns:36px minmax(0,1fr) auto!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{display:flex!important;grid-area:actions!important;flex-wrap:wrap!important;justify-content:flex-end!important;padding:0!important;gap:5px!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn{flex:0 1 auto!important;min-height:33px!important;font-size:11px!important;padding:5px 8px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions>:not(.nova-awg-quick){display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row.nova-if-expanded{grid-template-areas:'icon identity health' 'network network network' 'disclosure disclosure disclosure' 'actions actions actions'!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-expand{min-width:36px!important;min-height:33px!important;justify-content:center!important;padding:5px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .nova-awg-expand span{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-facts{padding:8px 0!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+/* Content-width queries account for the sidebar, not only viewport width. */
+@container (max-width:1050px){
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+ html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace>.peer-page-hero,
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header,
+ html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(140px,.85fr)!important;grid-template-areas:'copy art' 'actions actions'!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row{grid-template-columns:minmax(0,1fr) minmax(65px,auto) auto!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-select{grid-column:1;grid-row:1}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row .node-status{grid-column:2;grid-row:1}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions{grid-column:3;grid-row:1}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-count{grid-row:2;flex-direction:row-reverse;justify-content:flex-end}
+}
+@container (max-width:760px){
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace:not(.nova-node-detail){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace:not(.nova-node-detail) .nova-node-inspector:not([hidden]){grid-column:1!important;grid-row:2!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-insights{grid-column:1!important;grid-row:3!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary,
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar{grid-template-columns:auto minmax(0,1fr) auto!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar .awg-pill{grid-column:auto!important;justify-self:start!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-toolbar-tools{grid-column:2/-1;justify-content:flex-end}
+}
+/* A grid container cannot query its own width; AWG outer grid uses viewport breakpoint. */
+@media(max-width:1100px){html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace:has(.protocol-preparation){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'hero' 'target' 'metrics' 'inventory' 'runtime'!important}}
+@container (max-width:520px){
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+ html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace>.peer-page-hero,
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header,
+ html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:6px!important;padding:10px 12px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art'!important;gap:6px!important;padding:10px 12px!important}
+ html[data-layout=nova][data-theme] body .nova-section-art,
+ html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero>.nova-handshake,
+ html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-cycle-art{height:88px!important;max-width:320px!important;justify-self:center!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__actions{justify-content:flex-start!important;gap:5px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__actions .nodes-btn{flex:1 1 auto!important;padding:6px 8px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card{grid-template-columns:28px minmax(0,1fr)!important;padding:9px!important;gap:7px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__icon{width:28px!important;height:28px!important;font-size:13px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top strong{font-size:20px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top span{font-size:11px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-directory-actions .nodes-btn{font-size:11px!important;padding:5px 7px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar{grid-template-columns:minmax(0,1fr) auto!important;gap:7px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar :is(label,select){grid-column:1/-1!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-toolbar-tools{grid-column:1/-1!important;justify-content:stretch!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-toolbar-tools .btn{flex:1}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-summary>div.nova-awg-metric{grid-template-columns:27px minmax(0,1fr)!important;gap:3px 6px!important;padding:8px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric-icon{width:27px!important;height:27px!important;font-size:12px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric>strong{font-size:13px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric>span{font-size:10px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){grid-template-columns:30px minmax(0,1fr) auto!important;grid-template-areas:'icon identity health' 'network network network' 'disclosure disclosure disclosure' 'actions actions actions'!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .nova-awg-expand span{display:inline!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn{flex:1 1 80px!important;min-height:38px!important}
+}
+/* Final density rules: preserve readable SVG aspect ratios and avoid excess mobile rows. */
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{display:grid!important;grid-auto-rows:min-content!important;padding:10px 16px!important}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nova-globe-copy h1{font-size:clamp(23px,2.1vw,30px)!important;margin:3px 0!important;line-height:1.15!important}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nova-globe-copy p{font-size:12px!important;margin:4px 0!important;line-height:1.4!important}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nd-live-rates{margin-top:5px!important}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nd-live-rates>span{padding:3px 7px!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading{grid-template-columns:minmax(0,.92fr) minmax(160px,1.08fr)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-pagination>div{flex:0 1 auto!important;flex-wrap:nowrap!important;width:auto!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-pagination select{width:auto!important;max-width:100px!important;flex:0 0 auto!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-fleet-pagination button{width:32px!important;min-width:32px!important;padding:0!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions{align-items:center}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-select{width:100%!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row.is-selected .node-card__avatar{background:color-mix(in srgb,var(--ops-teal) 14%,var(--ops-surface))!important;color:var(--ops-teal)!important}
+@container(max-width:520px){
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading{grid-template-columns:minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__actions .nodes-sync{position:absolute!important;top:11px;right:12px;width:auto!important;min-height:25px!important;font-size:10px!important;padding:4px 7px!important;max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__actions .nodes-sync-dot{width:6px;height:6px;flex:none}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__identity .nodes-kicker{display:block;max-width:54%}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace__head{align-items:flex-start!important;text-align:start!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-workspace__head h2{font-size:16px!important;gap:6px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-directory-icon{width:26px!important;height:26px!important;font-size:12px!important}
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero{padding:10px 12px!important;gap:6px!important}
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-actions{display:flex!important;flex-direction:row!important;gap:6px!important;width:100%!important}
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-actions>*{flex:1 1 0!important;min-width:0!important;justify-content:center!important;white-space:nowrap!important;font-size:12px!important;padding:6px!important}
+}
+
+
+/* Nova v5 refinements — compact subscription art, stronger node summary, redesigned node/AWG dialogs. */
+html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-panel{
+  grid-template-columns:minmax(0,1.18fr) minmax(180px,.84fr) auto!important;
+}
+html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art{
+  max-width:348px!important;
+  height:86px!important;
+  justify-self:center!important;
+  transform:translateX(-10px);
+}
+@container (max-width: 1120px){
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(150px,.9fr) auto!important}
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art{max-width:312px!important;height:80px!important;transform:none}
+}
+@container (max-width: 720px){
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:10px!important}
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art{height:104px!important;max-width:320px!important;justify-self:center!important}
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-top-actions{justify-self:stretch!important;display:grid!important;grid-template-columns:1fr 1fr!important;width:100%}
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-top-actions>.btn{width:100%!important}
+}
+
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states{
+  display:flex!important;flex-wrap:wrap!important;gap:5px!important;margin-top:8px!important
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states span{
+  display:inline-flex!important;align-items:center!important;gap:6px!important;padding:4px 8px!important;border-radius:999px!important;
+  border:1px solid var(--ops-border)!important;background:color-mix(in srgb,var(--ops-surface) 84%, transparent)!important;font-size:10.5px!important;color:var(--ops-muted)!important;line-height:1!important
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states span b{font-size:11px!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states span i{width:7px!important;height:7px!important;border-radius:50%!important;background:var(--ops-muted)!important;display:block!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states .is-online i{background:#5eead4!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states .is-offline i{background:#fb7185!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states .is-disabled i{background:#c4b5fd!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states .is-amber i{background:#fbbf24!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states .is-blue i{background:#7dd3fc!important}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-health-track{margin-top:8px!important}
+
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__card{
+  width:min(760px,calc(100vw - 28px))!important;
+  border-radius:20px!important;
+  border:1px solid var(--ops-border)!important;
+  background:linear-gradient(180deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important;
+  box-shadow:0 28px 90px rgba(2,6,23,.42)!important;
+  overflow:hidden!important;
+}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head{
+  padding:16px 18px!important;
+  border-bottom:1px solid var(--ops-border)!important;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--ops-accent) 9%,var(--ops-surface)),var(--ops-surface))!important;
+}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__icon{
+  width:48px!important;height:48px!important;border-radius:15px!important;border:1px solid var(--ops-border)!important;
+  background:color-mix(in srgb,var(--ops-accent) 14%,var(--ops-inset))!important;display:grid!important;place-items:center!important;font-size:18px!important
+}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__title-wrap{display:flex!important;gap:12px!important;align-items:flex-start!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head h2{margin:2px 0 4px!important;font-size:28px!important;line-height:1.05!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head p{margin:0!important;color:var(--ops-muted)!important;max-width:46ch!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__body{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;padding:16px 18px 10px!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__body>.nodes-field:nth-child(3){grid-column:1/-1}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-field>span{font-size:12px!important;font-weight:800!important;letter-spacing:.02em!important;color:var(--ops-ink)!important;margin-bottom:6px!important;display:block!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-field small{display:block!important;margin-top:6px!important;color:var(--ops-muted)!important;line-height:1.4!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input,
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input-wrap{
+  min-height:48px!important;border-radius:14px!important;border:1px solid var(--ops-border)!important;background:var(--ops-inset)!important
+}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input{background:transparent!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input-wrap{display:flex!important;align-items:center!important;padding-inline:12px!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-field-action{width:36px!important;height:36px!important;border-radius:10px!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__note{margin:0 18px 0!important;padding:12px 14px!important;border:1px solid var(--ops-border)!important;border-radius:14px!important;background:color-mix(in srgb,var(--ops-accent) 8%,var(--ops-inset))!important;color:var(--ops-muted)!important;display:flex!important;align-items:flex-start!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__footer{padding:14px 18px 18px!important;border-top:1px solid var(--ops-border)!important;display:flex!important;justify-content:flex-end!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__footer .nodes-btn{min-height:44px!important;padding-inline:16px!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal{
+  width:min(760px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important;border-radius:20px!important;border:1px solid var(--ops-border)!important;
+  background:linear-gradient(180deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important;box-shadow:0 28px 90px rgba(2,6,23,.42)!important;overflow:hidden!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal::backdrop{background:rgba(2,6,23,.68)!important;backdrop-filter:blur(6px)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal>header,
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal form>header{
+  padding:16px 18px!important;border-bottom:1px solid var(--ops-border)!important;background:linear-gradient(120deg,color-mix(in srgb,var(--ops-accent) 10%,var(--ops-surface)),var(--ops-surface))!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-dialog-body{padding:16px 18px!important;gap:14px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal footer{padding:14px 18px 18px!important;border-top:1px solid var(--ops-border)!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal footer .btn{min-height:44px!important;padding-inline:16px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-dialog-note{
+  display:flex!important;align-items:flex-start!important;gap:10px!important;padding:12px 14px!important;border-radius:14px!important;
+  border:1px solid var(--ops-border)!important;background:color-mix(in srgb,var(--ops-accent) 8%,var(--ops-inset))!important;color:var(--ops-muted)!important;line-height:1.5!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-dialog-note i{margin-top:2px;color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-form-group{
+  border:1px solid var(--ops-border)!important;background:var(--ops-inset)!important;border-radius:16px!important;padding:14px!important;display:grid!important;gap:12px!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-form-group__head{display:grid!important;gap:3px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-form-group__head h3{margin:0!important;font-size:16px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-form-group__head p,
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-dialog-detail{margin:0!important;color:var(--ops-muted)!important;line-height:1.45!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-field{display:grid!important;gap:6px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-field small{color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .input,
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal select{
+  min-height:46px!important;border-radius:14px!important;border:1px solid var(--ops-border)!important;background:var(--ops-surface)!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices label{
+  display:flex!important;align-items:center!important;gap:8px!important;padding:12px!important;border-radius:14px!important;border:1px solid var(--ops-border)!important;background:var(--ops-inset)!important;font-weight:700!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices label:has(input:checked){border-color:color-mix(in srgb,var(--ops-accent) 52%,var(--ops-border))!important;background:color-mix(in srgb,var(--ops-accent) 11%,var(--ops-inset))!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--ops-accent) 30%,transparent)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-release-details{border:1px solid var(--ops-border)!important;border-radius:14px!important;background:var(--ops-inset)!important;padding:2px 12px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-release-details summary{cursor:pointer!important;padding:10px 0!important;font-weight:800!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-version-grid{display:grid!important;gap:10px!important;padding:0 0 12px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-version-grid>div{border:1px solid var(--ops-border)!important;border-radius:12px!important;background:var(--ops-surface)!important;padding:10px 12px!important;display:grid!important;gap:4px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-result,
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal pre,
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal [data-awg-diagnostic-results]{border:1px solid var(--ops-border)!important;border-radius:14px!important;background:var(--ops-inset)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-result{padding:12px 14px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal pre{padding:12px 14px!important;white-space:pre-wrap!important;overflow:auto!important;max-height:320px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))!important;gap:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-item{border:1px solid var(--ops-border)!important;border-radius:14px!important;background:var(--ops-inset)!important;padding:11px 12px!important;display:grid!important;gap:4px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-item span{font-size:12px!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-item strong{font-size:13px!important;line-height:1.45!important;overflow-wrap:anywhere!important}
+
+@container (max-width: 820px){
+  html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@container (max-width: 640px){
+  html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{grid-template-columns:minmax(0,1fr)!important}
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__body{grid-template-columns:minmax(0,1fr)!important;padding:14px 14px 8px!important}
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head,
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__footer,
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__note,
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal>header,
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal form>header,
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-dialog-body,
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal footer{padding-left:14px!important;padding-right:14px!important}
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__title-wrap{align-items:flex-start!important}
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head h2{font-size:24px!important}
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices,
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-grid,
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-if-fields{grid-template-columns:minmax(0,1fr)!important}
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal footer{display:grid!important;grid-template-columns:1fr 1fr!important}
+  html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal footer .btn,
+  html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__footer .nodes-btn{width:100%!important}
+}
+
+/* Nova v6: phone density and state-aware operation dialogs. */
+html[data-layout=nova][data-theme] body :is(.nodes-page,.nodes-modal,.awg-workspace) [hidden],
+html[data-layout=nova][data-theme] body .awg-workspace dialog:not([open]){display:none!important}
+html:not([data-layout=nova]) body :is(.nova-awg-dialog-note,.nova-awg-form-group__head,.nova-node-save-status){display:none!important}
+html:not([data-layout=nova]) body .nova-awg-form-group:not([hidden]){display:contents}
+html[data-layout=nova][data-theme] body .nodes-modal__card{max-height:calc(100dvh - 24px);display:flex;flex-direction:column;min-height:0}
+html[data-layout=nova][data-theme] body #node-form{display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+html[data-layout=nova][data-theme] body .nodes-modal__head{flex:none}
+html[data-layout=nova][data-theme] body .nodes-modal__footer{position:sticky;bottom:0;flex:none;background:var(--ops-surface);z-index:2}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-field{min-width:0}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input-wrap{padding:0!important;min-width:0}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input-wrap .nodes-input{border:0!important;min-width:0;max-width:100%;box-sizing:border-box}
+html[data-layout=nova][data-theme] body .nodes-modal .nodes-input-wrap:focus-within{outline:2px solid var(--ops-accent);outline-offset:1px}
+html[data-layout=nova][data-theme] body .nova-node-save-status{padding:8px 14px;margin:8px 14px;color:var(--ops-ink);background:var(--ops-inset);border:1px solid var(--ops-border);border-radius:9px;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .awg-workspace dialog.nova-awg-modal{max-height:calc(100dvh - 24px)!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace dialog.nova-awg-modal .awg-dialog-body{min-height:0;overflow-y:auto!important;overscroll-behavior:contain}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-field{min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .input{min-width:0;box-sizing:border-box}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices label>span{min-width:0;display:grid;gap:4px}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices small{font-weight:400;color:var(--ops-muted);line-height:1.35;font-size:11px}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-context{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-context>div{display:grid;gap:5px;align-content:start;padding:10px;background:var(--ops-inset);border:1px solid var(--ops-border);border-radius:10px;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-context small{font-size:11px;color:var(--ops-muted)}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-context strong{font-size:13px;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-job:not([hidden]){display:grid!important;gap:10px;padding:14px;border:1px solid var(--ops-border);border-radius:12px;background:var(--ops-inset);overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-job[data-result=good]{border-color:var(--ops-teal)}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-job[data-result=bad]{border-color:#e18a99}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-progress{height:5px;overflow:hidden;border-radius:8px;background:var(--ops-border)}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-progress i{display:block;width:35%;height:100%;border-radius:8px;background:var(--ops-accent);animation:nova6-pending 1.8s ease-in-out infinite alternate}
+@keyframes nova6-pending{from{transform:translateX(0)}to{transform:translateX(185%)}}
+@media(prefers-reduced-motion:reduce){.nova-runtime-progress i{animation:none!important}}
+html[data-workspace-motion=off] .nova-runtime-progress i{animation:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-diagnostic-toolbar{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-diagnostic-toolbar>span{margin-right:auto;font-size:12px;color:var(--ops-muted);min-width:0;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .awg-workspace .awg-diagnostic-item[data-tone=good]{border-inline-start:3px solid var(--ops-teal)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .awg-diagnostic-item[data-tone=warn]{border-inline-start:3px solid #e3ae68!important}
+html[data-layout=nova][data-theme] body .awg-workspace .awg-diagnostic-item[data-tone=unknown]{border-inline-start:3px solid var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal[data-action=create] .awg-if-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal[data-action=create] .awg-if-fields>label:nth-child(2){grid-column:1/-1;grid-row:2}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal:not([data-action=create]) .nova-awg-dialog-note{display:none!important}
+/* Mobile: use viewport for the node modal, which lives outside the page container. */
+@media(max-width:640px){
+ html[data-layout=nova][data-theme] body .nodes-modal{padding:8px!important;box-sizing:border-box}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__card{width:100%!important;max-width:100%;max-height:calc(100dvh - 16px);border-radius:14px!important}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__body{grid-template-columns:minmax(0,1fr)!important;padding:12px!important;gap:10px!important}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head{padding:12px!important}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__head h2{font-size:21px!important}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__note{margin:0 12px 8px!important;padding:9px!important}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-modal__footer{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;padding:10px 12px!important}
+ html[data-layout=nova][data-theme] body .nodes-modal .nodes-input,
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .input{font-size:16px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace dialog.nova-awg-modal{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;border-radius:14px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-dialog-body{padding:11px!important;gap:10px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal[data-action=create] .awg-if-fields{grid-template-columns:minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal[data-action=create] .awg-if-fields>label:nth-child(2){grid-column:auto;grid-row:auto}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-context{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-runtime-context>div:last-child{grid-column:1/-1}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .btn{min-height:42px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .awg-diagnostic-grid{grid-template-columns:minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] body .awg-workspace .nova-diagnostic-toolbar>span{flex:1 0 100%}
+}
+@container(max-width:640px){
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card{grid-template-columns:minmax(0,1fr)!important;align-content:start!important;gap:5px!important;padding:9px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__body{grid-column:1!important;grid-row:2!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__states span{padding:3px 5px!important;white-space:normal;line-height:1.15!important;max-width:100%;overflow-wrap:anywhere}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__body :is(p,.nodes-summary__sentence){display:none!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row{grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions{grid-column:2!important;grid-row:3!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row .node-status{grid-column:2!important;grid-row:1!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row .nova-node-count{grid-row:2!important;justify-content:flex-start!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row-actions button{min-width:40px!important;min-height:40px!important}
+ html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art{height:90px!important;width:100%!important;max-width:340px!important;transform:none!important}
+ html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-top-actions>.btn{min-width:0!important;min-height:42px!important;white-space:normal!important}
+}
+/* The hidden attribute must win over the older modal and field display overrides. */
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-modal [hidden][hidden],
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-modal form[hidden],
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace [hidden][hidden]{display:none!important}
+html[data-layout=nova][data-theme] body .nodes-modal .nova-node-save-status:not([hidden]){display:block!important}
+html[data-layout=nova][data-theme] body .awg-workspace .nova-awg-modal .protocol-choices label small.nova-infra-only{display:block!important}
+/* Avoid a blank second action row on phones and reserve the width for the title. */
+@container(max-width:640px){
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-header__actions .nodes-btn{min-height:40px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-filters button{min-height:36px!important}
+ html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nova-node-row .nova-node-count{font-size:11px!important}
+}
+
+
+/* Nova v7 refinements — fuller subscription art, tighter node summary, stronger AWG runtime/profile/interface fit. */
+html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-panel,
+html[data-layout=nova][data-theme] body .subx-page .subx-hero-panel{
+  grid-template-columns:minmax(0,1fr) minmax(200px,1.12fr) auto!important;
+}
+html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art,
+html[data-layout=nova][data-theme] body .subx-page .nova-sub-cycle-art{
+  max-width:430px!important;
+  height:112px!important;
+  justify-self:center!important;
+  transform:translateX(-10px) scale(1.03)!important;
+  filter:drop-shadow(0 12px 26px rgba(66, 212, 193, .08));
+}
+html[data-layout=nova][data-theme] body .subx-page .subx-hero-panel .nova-sub-cycle-art svg,
+html[data-layout=nova][data-theme] body .subx-page .subx-hero-panel .nova-sub-cycle-art .nova-sub-lifecycle{
+  opacity:.98!important;
+}
+
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{
+  gap:10px!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card{
+  padding:10px 11px!important;
+  gap:8px!important;
+  border-radius:12px!important;
+  min-height:0!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__icon{
+  width:34px!important;height:34px!important;border-radius:11px!important;font-size:14px!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top strong{
+  font-size:23px!important;line-height:1!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__top span,
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__body p{
+  font-size:11px!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states{
+  gap:4px!important;margin-top:6px!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states span{
+  padding:3px 7px!important;font-size:10px!important;border-radius:999px!important;
+}
+html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary__card .nodes-summary__states span b{font-size:10px!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-line{
+  gap:12px!important;
+  padding:14px!important;
+  border-radius:16px!important;
+  background:linear-gradient(160deg, color-mix(in srgb,var(--ops-accent) 4%,var(--ops-surface)), var(--ops-surface))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-head,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2{
+  display:flex!important;align-items:center!important;gap:10px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-head i,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2 i{
+  width:38px!important;height:38px!important;border-radius:12px!important;display:grid!important;place-items:center!important;
+  background:color-mix(in srgb,var(--ops-accent) 13%,var(--ops-inset))!important;border:1px solid var(--ops-border)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job{
+  border-radius:14px!important;padding:13px 14px!important;border:1px solid var(--ops-border)!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ops-accent) 7%,var(--ops-inset)),var(--ops-inset))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job strong{font-size:18px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions{
+  display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions .btn{
+  min-height:42px!important;border-radius:12px!important;justify-content:center!important;background:var(--ops-inset)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-note{
+  margin:0!important;padding:11px 12px!important;border-radius:13px!important;border:1px solid var(--ops-border)!important;background:var(--ops-inset)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile{
+  padding:14px!important;border-radius:16px!important;background:linear-gradient(160deg, color-mix(in srgb,var(--ops-accent) 4%,var(--ops-surface)), var(--ops-surface))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile>p{margin:0 0 12px!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace [data-nova-profile-values]{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile-tile{
+  border-radius:14px!important;padding:11px 12px!important;border:1px solid var(--ops-border)!important;
+  background:linear-gradient(180deg,var(--ops-inset),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-inset)))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile-tile strong{
+  display:block!important;margin-top:4px!important;line-height:1.45!important;font-size:14px!important;overflow-wrap:anywhere!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-diagnostic-toolbar{
+  padding:10px 12px!important;border:1px solid var(--ops-border)!important;border-radius:14px!important;background:var(--ops-inset)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-diagnostic-toolbar .btn{min-height:38px!important;border-radius:11px!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){
+  padding:11px!important;
+  border-radius:16px!important;
+  grid-template-areas:'icon identity health' 'network network network' 'disclosure disclosure disclosure' 'actions actions actions'!important;
+  grid-template-columns:38px minmax(0,1fr) auto!important;
+  gap:9px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-identity{
+  gap:4px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-if-name{
+  font-size:17px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{
+  align-items:flex-end!important;gap:4px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;border-radius:14px!important;overflow:hidden!important;
+  border:1px solid var(--ops-border)!important;background:linear-gradient(180deg,var(--ops-inset),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-inset)))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact{
+  padding:10px 12px!important;min-height:74px!important;display:grid!important;align-content:start!important;gap:5px!important;position:relative;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:not(:last-child)::after{
+  content:'';position:absolute;right:0;top:12px;bottom:12px;width:1px;background:var(--ops-border);
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact small{font-size:11px!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact strong{font-size:14px!important;line-height:1.35!important;overflow-wrap:anywhere!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-expand{
+  border-radius:12px!important;min-height:40px!important;background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))!important;gap:8px!important;align-items:stretch!important;
+  padding-top:10px!important;border-top:1px solid var(--ops-border)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions>:not(.nova-awg-quick){display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{grid-template-columns:repeat(3,minmax(90px,auto))!important;justify-content:end!important;border-top:0!important;padding-top:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn{
+  min-height:40px!important;padding:8px 10px!important;border-radius:12px!important;justify-content:center!important;background:var(--ops-inset)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn.awg-danger{background:color-mix(in srgb,#fb7185 10%,var(--ops-inset))!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-if-counts{
+  grid-column:1/-1!important;padding:0 0 2px!important;color:var(--ops-muted)!important;font-size:12px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row.nova-if-expanded .awg-if-actions .btn{
+  min-height:42px!important;
+}
+
+@container (max-width: 1120px){
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-panel,
+  html[data-layout=nova][data-theme] body .subx-page .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(165px,1fr)!important}
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art,
+  html[data-layout=nova][data-theme] body .subx-page .nova-sub-cycle-art{max-width:360px!important;height:96px!important;transform:none!important}
+}
+@container (max-width: 860px){
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace [data-nova-profile-values]{grid-template-columns:minmax(0,1fr)!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@container (max-width: 720px){
+  html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions{grid-template-columns:minmax(0,1fr)!important}
+}
+@container (max-width: 680px){
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .subx-hero-panel,
+  html[data-layout=nova][data-theme] body .subx-page .subx-hero-panel{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:10px!important}
+  html[data-layout=nova][data-theme] body .subx-page.subx-redesign .nova-sub-cycle-art,
+  html[data-layout=nova][data-theme] body .subx-page .nova-sub-cycle-art{grid-column:1!important;height:110px!important;max-width:350px!important}
+}
+@container (max-width: 640px){
+  html[data-layout=nova][data-theme] body .nodes-page.nova-fleet-workspace .nodes-summary{grid-template-columns:minmax(0,1fr)!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-template-columns:minmax(0,1fr)!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:not(:last-child)::after{display:none!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact{min-height:0!important;border-bottom:1px solid var(--ops-border)!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:last-child{border-bottom:0!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){grid-template-columns:34px minmax(0,1fr)!important;grid-template-areas:'icon identity' 'health health' 'network network' 'disclosure disclosure' 'actions actions'!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{align-items:flex-start!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@container (max-width: 420px){
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions,
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{grid-template-columns:minmax(0,1fr)!important}
+}
+
+
+
+/* Nova v9 — full-width tunnel directory; no disclosure or oversized parameter cards. */
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace:has(.protocol-preparation){
+ grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'hero' 'target' 'metrics' 'inventory' 'runtime'!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-side-stack{
+ grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)!important;align-items:start!important;gap:12px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace [data-awg-if-list]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){
+ display:grid!important;grid-template-columns:30px minmax(100px,.95fr) minmax(270px,2.4fr) minmax(62px,auto) auto!important;
+ grid-template-areas:'icon identity network health actions'!important;grid-template-rows:auto!important;
+ align-items:center!important;align-content:center!important;gap:8px!important;padding:8px 10px!important;min-height:0!important;border-radius:9px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-tunnel-icon{width:30px;height:30px;align-self:center;font-size:13px;border-radius:7px}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-identity{min-width:0!important;align-self:center!important;gap:2px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-if-name{font-size:14px!important;line-height:1.2!important;padding:0!important;text-align:left!important;overflow-wrap:anywhere;min-width:0;max-width:100%}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-identity small{font-size:10px!important;line-height:1.25!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-if-counts{display:block!important;font-size:10px!important;margin:0!important;padding:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{align-self:center!important;justify-self:start!important;text-align:left!important;gap:3px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health>small{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{
+ grid-area:network!important;grid-template-columns:minmax(92px,1.45fr) minmax(65px,1fr) minmax(53px,.8fr) minmax(53px,.8fr)!important;
+ border:0!important;background:transparent!important;padding:0!important;border-radius:0!important;gap:0!important;align-self:center!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact{
+ padding:0 6px!important;min-height:0!important;gap:2px!important;align-content:center!important;border:0!important;border-inline-end:1px solid var(--ops-border)!important;background:none!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:last-child{border:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact::after{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact small{font-size:10px!important;line-height:1.2!important;white-space:nowrap!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact small i{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact strong{font-size:12px!important;line-height:1.3!important;overflow-wrap:normal!important;word-break:normal!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:nth-child(3) strong{overflow-wrap:anywhere!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{
+ grid-area:actions!important;display:flex!important;flex-wrap:wrap!important;gap:4px!important;justify-content:flex-end!important;align-items:center!important;padding:0!important;border:0!important;min-width:0!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions>.btn{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:32px!important;min-height:32px!important;padding:0!important;border-radius:7px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn span{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn i{margin:0!important;font-size:13px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-expand{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interface-filter{margin:3px 0 4px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-inventory-note{font-size:11px!important;margin:3px 0 0!important}
+/* Compact parameter definition lines; long ranges never force adjacent cells taller. */
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile{padding:10px 12px!important;border-radius:10px!important;background:var(--ops-surface)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2{font-size:16px!important;gap:7px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2 i{width:28px!important;height:28px!important;font-size:13px!important;border-radius:7px!important;margin:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile>p{margin:3px 0 6px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace [data-nova-profile-values]{display:block!important;border-top:1px solid var(--ops-border);min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:start;gap:8px;padding:7px 0;border-bottom:1px solid var(--ops-border);min-width:0;font-size:11px;line-height:1.4}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line:last-child{border-bottom:0;padding-bottom:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-label{display:flex;align-items:center;gap:7px;color:var(--ops-muted);font-weight:600;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-label i{color:var(--ops-accent);width:14px;text-align:center;flex:none}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-parameters{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param{display:flex;align-items:baseline;gap:5px;max-width:100%;min-width:0;font-variant-numeric:tabular-nums}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param span{color:var(--ops-muted);font-size:10px;flex:none}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param strong{font-size:11px;font-weight:650;color:var(--ops-ink);overflow-wrap:anywhere;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-line{padding:10px 12px!important;gap:8px!important;border-radius:10px!important;background:var(--ops-surface)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job{padding:8px 10px!important;border-radius:8px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job strong{font-size:14px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-note{padding:5px 0!important;background:none!important;border:0!important;font-size:11px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions .btn{min-height:34px!important;border-radius:7px!important}
+@container(max-width:900px){
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){grid-template-columns:30px minmax(0,1fr) auto auto!important;grid-template-areas:'icon identity health actions' 'network network network network'!important;gap:6px 8px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-template-columns:repeat(4,minmax(0,1fr))!important;padding:5px 0 0!important;border-top:1px solid var(--ops-border)!important}
+}
+@container(max-width:670px){
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-side-stack{grid-template-columns:minmax(0,1fr)!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){grid-template-columns:30px minmax(0,1fr) auto!important;grid-template-areas:'icon identity health' 'network network network' 'actions actions actions'!important;gap:6px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{justify-content:flex-start!important;gap:5px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions>.btn{flex:0 0 40px!important;width:40px!important;min-width:40px!important;min-height:40px!important;height:40px!important}
+}
+@container(max-width:420px){
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:6px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:nth-child(2){border:0!important}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line{grid-template-columns:minmax(0,1fr);gap:3px}
+ html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-parameters{padding-left:21px}
+}
+/* Broad horizontal lifecycle artwork. Do not retain the old circular art size limits. */
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(0,1.12fr) auto!important;grid-template-areas:'copy art actions'!important;gap:12px!important;min-height:0!important;padding:12px 18px!important}
+html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-flow-art{display:block!important;grid-area:art!important;width:100%!important;max-width:none!important;height:94px!important;transform:none!important;justify-self:stretch!important;overflow:visible!important;margin:0!important}
+html[data-layout=nova] .sub9-flow{animation:sub9-travel 6s linear infinite}
+html[data-layout=nova] .sub9-delay{animation-delay:-3s}
+html[data-layout=nova] .sub9-orbit{transform-origin:240px 53px;animation:sub9-spin 18s linear infinite}
+@keyframes sub9-travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+@keyframes sub9-spin{to{transform:rotate(360deg)}}
+html[data-workspace-motion=calm] .sub9-flow{animation-duration:12s}
+html[data-workspace-motion=calm] .sub9-orbit{animation-duration:36s}
+html[data-workspace-motion=off] :is(.sub9-flow,.sub9-orbit){animation:none!important}
+@media(prefers-reduced-motion:reduce){.sub9-flow,.sub9-orbit{animation:none!important}}
+@container(max-width:1050px){html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)!important;grid-template-areas:'copy art' 'actions actions'!important}}
+@container(max-width:640px){
+ html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .subx-hero-panel{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:8px!important;padding:11px!important}
+ html[data-layout=nova][data-theme] body[data-page] .subx-page.subx-redesign .nova-sub-flow-art{height:clamp(62px,20cqw,94px)!important;width:100%!important;max-width:460px!important;justify-self:center!important}
+}
+/* The original mobile AWG sheet uses column-oriented actions. Override explicitly. */
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{flex-direction:row!important;align-content:center!important;align-self:center!important;width:auto!important}
+@container(max-width:670px){html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not(.nova-if-expanded) .awg-if-actions{align-self:start!important;justify-self:stretch!important}}
+
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){display:grid!important;grid-template-columns:40px minmax(170px,1.25fr) minmax(300px,2fr) auto auto!important;grid-template-areas:"icon identity facts health actions"!important;align-items:center!important;gap:10px!important;padding:9px 12px!important;min-height:72px!important;border-radius:12px!important;background:linear-gradient(115deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-identity{display:grid!important;gap:2px!important;min-width:0}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-interface-name,html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-if-name{font-size:16px!important;line-height:1.1!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-identity small{font-size:11px!important;line-height:1.35!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-area:facts!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;border:1px solid var(--ops-border)!important;border-radius:10px!important;overflow:hidden!important;background:color-mix(in srgb,var(--ops-surface) 78%,var(--ops-accent) 4%)!important;padding:0!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact{padding:10px 12px!important;border-right:1px solid var(--ops-border)!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact:last-child{border-right:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact small{font-size:10px!important;text-transform:uppercase!important;letter-spacing:.04em!important;gap:5px!important;margin-bottom:4px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact strong{font-size:13px!important;line-height:1.2!important;overflow-wrap:anywhere!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{display:flex!important;align-items:center!important;gap:8px!important;justify-content:flex-end!important;min-width:120px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{display:flex!important;flex-wrap:nowrap!important;gap:6px!important;align-items:center!important;justify-content:flex-end!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn{width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;border-radius:10px!important;justify-content:center!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn span{display:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn i{margin:0!important;font-size:13px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile{padding:12px 14px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace [data-nova-profile-values]{display:grid!important;gap:8px!important;margin-top:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line{display:grid!important;grid-template-columns:154px minmax(0,1fr)!important;gap:10px!important;align-items:start!important;padding:10px 0!important;border-top:1px solid var(--ops-border)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line:first-child{border-top:0!important;padding-top:4px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-label{display:flex!important;align-items:center!important;gap:8px!important;font-weight:650!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-parameters{display:flex!important;flex-wrap:wrap!important;gap:7px 10px!important;min-width:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param{display:inline-flex!important;align-items:baseline!important;gap:6px!important;padding:4px 9px!important;border-radius:999px!important;background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important;max-width:100%!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param span{font-size:10px!important;text-transform:uppercase!important;letter-spacing:.04em!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param strong{font-size:13px!important;line-height:1.25!important;overflow-wrap:anywhere!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-line{padding:12px!important}
+@media (max-width:1200px){html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){grid-template-columns:40px minmax(0,1fr)!important;grid-template-areas:"icon identity health" "facts facts facts" "actions actions actions"!important}html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{justify-content:flex-start!important}html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{justify-content:flex-start!important;flex-wrap:wrap!important}}
+@media (max-width:720px){html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){padding:8px 10px!important;gap:8px!important;min-height:0!important}html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line{grid-template-columns:minmax(0,1fr)!important;gap:6px!important}html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+
+/* v11 AmneziaWG refresh + Nova auth integration */
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading{
+  min-height:88px!important;
+  padding:12px 16px!important;
+  gap:10px!important;
+  align-items:center!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading .nova-section-art,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-section-art.nova-constellation{
+  max-width:350px!important;
+  height:78px!important;
+  justify-self:end!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading-copy .awg-kicker{font-size:11px!important;letter-spacing:.16em!important;color:var(--ops-accent)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading-copy h1{font-size:clamp(24px,2.3vw,30px)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading-copy p{max-width:58ch!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-preparation{
+  background:transparent!important;
+  border:0!important;
+  padding:0!important;
+  gap:10px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar{
+  background:var(--ops-surface)!important;
+  border:1px solid var(--ops-border)!important;
+  border-radius:14px!important;
+  padding:10px 12px!important;
+  min-height:0!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar .btn{min-height:36px!important;border-radius:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-summary{
+  gap:10px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric{
+  min-height:92px!important;
+  padding:14px 14px 12px!important;
+  border-radius:14px!important;
+  background:linear-gradient(180deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric strong{font-size:15px!important;line-height:1.2!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric .nova-awg-metric-note,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric .awg-muted{font-size:11px!important;line-height:1.35!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-panel{
+  border-radius:14px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interfaces{
+  padding:14px!important;
+  background:var(--ops-surface)!important;
+  border:1px solid var(--ops-border)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interfaces .awg-section-head{margin-bottom:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interface-filter{
+  grid-template-columns:auto minmax(0,1fr) minmax(146px,auto) auto!important;
+  align-items:center!important;
+  gap:8px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interface-filter .input{min-height:40px!important;border-radius:10px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-inventory-stats span{padding:7px 10px!important;border-radius:10px!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){
+  grid-template-columns:44px minmax(170px,1.25fr) minmax(300px,2.1fr) minmax(92px,.5fr) auto!important;
+  grid-template-areas:"icon identity facts health actions"!important;
+  gap:10px!important;
+  padding:10px 12px!important;
+  min-height:76px!important;
+  border-radius:14px!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ops-surface) 86%,var(--ops-accent) 5%),var(--ops-surface))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.02)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-identity{gap:3px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-interface-name,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-if-name{font-size:17px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{
+  border-radius:12px!important;
+  background:color-mix(in srgb,var(--ops-inset) 92%,var(--ops-accent) 5%)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact{padding:10px 11px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-fact strong{font-size:13px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{min-width:96px!important;justify-content:center!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{gap:7px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn{
+  width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;border-radius:11px!important;
+  background:color-mix(in srgb,var(--ops-inset) 92%,var(--ops-accent) 4%)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn.btn-danger,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions .btn[data-action="delete"]{background:rgba(111,38,56,.36)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-inventory-note{margin-top:8px!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-side-stack{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-line,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile{
+  height:100%!important;
+  padding:14px!important;
+  border:1px solid var(--ops-border)!important;
+  border-radius:14px!important;
+  background:linear-gradient(180deg,var(--ops-surface),color-mix(in srgb,var(--ops-accent) 3%,var(--ops-surface)))!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-head,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2{
+  display:flex!important;align-items:center!important;gap:10px!important;margin:0!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-head i,
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile h2 i{
+  width:30px!important;height:30px!important;display:grid!important;place-items:center!important;border-radius:9px!important;
+  background:var(--ops-selected)!important;border:1px solid var(--ops-border)!important;color:var(--ops-accent)!important;margin:0!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .protocol-job{
+  padding:12px 13px!important;border-radius:12px!important;background:var(--ops-inset)!important;border:1px solid var(--ops-border)!important
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-runtime-actions .btn{min-height:42px!important;border-radius:11px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-ops-note{margin-top:10px!important;padding-top:10px!important;border-top:1px solid var(--ops-border)!important}
+
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-profile>p{margin:4px 0 12px!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace [data-nova-profile-values]{display:grid!important;gap:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line{
+  display:grid!important;
+  grid-template-columns:160px minmax(0,1fr)!important;
+  gap:12px!important;
+  padding:12px 0!important;
+  border-top:1px solid var(--ops-border)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line:first-child{padding-top:6px!important;border-top:0!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-label{display:flex!important;align-items:flex-start!important;gap:8px!important;font-weight:700!important;color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-label i{color:var(--ops-accent)!important;margin-top:2px!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-parameters{
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(106px,1fr))!important;
+  gap:8px!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:2px!important;
+  align-content:start!important;
+  padding:8px 10px!important;
+  min-height:52px!important;
+  border-radius:12px!important;
+  background:var(--ops-inset)!important;
+  border:1px solid var(--ops-border)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param span{font-size:10px!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-param strong{font-size:14px!important;line-height:1.22!important;overflow-wrap:anywhere!important}
+
+@media (max-width: 1180px){
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-side-stack{grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width: 920px){
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading .nova-section-art{max-width:280px!important;height:64px!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-interface-filter{grid-template-columns:minmax(0,1fr)!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row:not([hidden]){grid-template-columns:44px minmax(0,1fr)!important;grid-template-areas:"icon identity health" "facts facts facts" "actions actions actions"!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-health{justify-content:flex-start!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .awg-if-actions{justify-content:flex-start!important;flex-wrap:wrap!important}
+}
+@media (max-width: 640px){
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading{padding:10px 12px!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-heading .nova-section-art{height:56px!important;max-width:220px!important;justify-self:start!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-toolbar{padding:10px!important;grid-template-columns:minmax(0,1fr) auto!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-summary{grid-template-columns:1fr!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-awg-metric{min-height:0!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .awg-if-row .nova-awg-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-line{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  html[data-layout=nova][data-theme] body .awg-workspace.nova-awg-interface-workspace .nova-profile-parameters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}

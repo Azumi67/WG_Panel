@@ -1,0 +1,38 @@
+/* Accessible preference controls and narrow/short viewport containment. */
+.n4-pref-field{display:contents}.n4-choice-grid[hidden],.n4-pref-field select[hidden]{display:none!important}.n4-motion-note{display:none}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-pref-field{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;max-width:100%;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-pref-field>label{display:block!important;margin:0!important;min-width:0;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-pref-title{font-size:12px;font-weight:550;color:var(--nc-text);line-height:1.4;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) label.n4-choice{display:block!important;position:relative;min-width:0;margin:0!important;padding:0!important;cursor:pointer;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice input{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;min-height:0!important;min-width:0!important;inset:8px auto auto 8px;padding:0!important;margin:0!important;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice-surface{display:flex;align-items:center;gap:6px;padding:7px 8px;min-height:38px;height:100%;box-sizing:border-box;border:1px solid var(--nc-line);border-radius:8px;background:var(--nc-surface);color:var(--nc-muted);font-size:11px;line-height:1.35;overflow-wrap:anywhere;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice-icon{width:17px;height:17px;flex:0 0 17px;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice input:checked+.n4-choice-surface{background:color-mix(in srgb,var(--nc-accent) 12%,var(--nc-surface));border-color:var(--nc-accent);color:var(--nc-accent);font-weight:600;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice input:focus-visible+.n4-choice-surface{outline:2px solid var(--nc-focus);outline-offset:2px;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice input:disabled+.n4-choice-surface{opacity:.45;cursor:not-allowed;}
+html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-motion-note{display:block;color:var(--nc-muted);font-size:11px;line-height:1.4;margin:2px 0 0;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance)[open]{position:fixed!important;inset:0!important;margin:auto!important;max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 24px)!important;overflow:hidden!important;box-sizing:border-box;}
+html[data-layout=nova][data-theme][data-design] body #account-profile-form{display:flex;flex-direction:column;max-height:calc(100dvh - 26px)!important;min-height:0!important;overflow:hidden;}
+html[data-layout=nova][data-theme][data-design] body #np-appearance[open]{display:flex!important;flex-direction:column;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog .account-content,#np-appearance .np-appearance-body){flex:1 1 auto;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:var(--nc-scroll) var(--nc-inset)!important;scrollbar-width:thin!important;padding-bottom:18px!important;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) :is(header,footer){flex:0 0 auto!important;min-width:0;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) header>div{flex:1;min-width:0;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) header :is([data-account-close],[data-np-close]){flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:40px!important;padding:0!important;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) footer{display:flex;flex-wrap:wrap;gap:8px!important;}
+html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) footer :is(a,button){min-height:40px;max-width:100%;white-space:normal;}
+/* Local native menu color where the OS honors color-scheme. Never replace long/dynamic selects. */
+html[data-layout=nova][data-theme=dark] select{color-scheme:dark;}html[data-layout=nova][data-theme=light] select{color-scheme:light;}
+html[data-layout=nova][data-theme] select option{background-color:var(--nc-surface);color:var(--nc-text);}
+@media(max-width:760px){
+ html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance)[open]{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;}
+ html[data-layout=nova][data-theme][data-design] body #account-profile-form{max-height:calc(100dvh - 18px)!important;}
+ html[data-layout=nova][data-theme][data-design] body #account-dialog .account-content{grid-template-columns:minmax(0,1fr)!important;gap:12px!important;padding:12px!important;}
+ html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) header{padding:12px!important;}
+ html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) footer{padding:8px 12px!important;}
+ html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice-surface{min-height:44px;}
+ html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) footer :is(a,button){min-height:44px;flex:1 1 125px;justify-content:center;text-align:center;}
+ html[data-layout=nova][data-theme][data-design] body #account-dialog .account-presets{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+}
+@media(max-height:520px){html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) header{padding:7px 12px!important;}html[data-layout=nova][data-theme][data-design] body #account-dialog .account-subtitle{display:none!important;}html[data-layout=nova][data-theme][data-design] body :is(#account-dialog,#np-appearance) footer{padding:6px 10px!important;}}
+@media(forced-colors:active){html[data-layout=nova][data-theme] body :is(#account-dialog,#np-appearance) .n4-choice input:checked+.n4-choice-surface{outline:2px solid Highlight;}}

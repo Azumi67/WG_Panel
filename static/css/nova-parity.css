@@ -1,0 +1,167 @@
+/* Seasonal D: late, Nova-scoped workspace corrections. Native controls retain their behavior. */
+html[data-layout=nova][data-theme][data-design] body #main-content :is(.rp-billing,.wallet-page,.rb-page,.rp-security-page,.wg-feature-page,.rp-telegram-page,.rp-wrap,.rp-desk){min-width:0;max-width:100%;box-sizing:border-box}
+html[data-layout=nova][data-theme][data-design] body #main-content :is(.bill-card,.wallet-card,.rb-card,.wg-feature-card,.rp-security-card,.rp-telegram-card,.wg-op-row,.wa-entry,.bill-plan,.studio-history-row){min-width:0;max-width:100%;box-sizing:border-box}
+html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-name,.wg-op-name>span:last-child,.wg-op-reference code,.studio-history-text,.bill-plan>div,.wa-entry>div,.rp-bot-name,.finance-heading>span,.rb-file-name,.rp-table td,.rp-security-codes){min-width:0;overflow-wrap:anywhere;word-break:normal}
+html[data-layout=nova][data-theme][data-design] body #main-content :is(.rp-table-wrap,.wg-table-wrap,.table-scroll,.table-wrap){max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-reference,.finance-actions,.rb-file-actions,.rp-security-actions,.wg-form-actions){min-width:0;flex-wrap:wrap}
+html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-reference code,.rp-security-codes pre,.rb-result pre){white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 :is(.sb2-account-copy,.nx-workspace-picker summary>span){min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-account-copy strong{overflow:hidden;text-overflow:ellipsis;display:block}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-body{scroll-padding-block:8px 14px;overscroll-behavior:contain}
+/* Keep all utilities reachable on short monitors, without a second nested scroll region. */
+@media(max-height:720px){
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2{display:flex!important;flex-direction:column!important;max-height:100dvh!important;overflow:hidden!important}
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2>.logo{flex:0 0 auto!important}
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-body{min-height:0!important;flex:1 1 0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:max(10px,env(safe-area-inset-bottom))!important}
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .nx-nav{flex:0 0 auto!important;max-height:none!important;overflow:visible!important}
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-bottom{flex:0 0 auto!important;position:static!important;max-height:none!important;overflow:visible!important}
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-overflow-hint:not([hidden]){display:flex!important;align-items:center;justify-content:center;min-height:32px;border:1px solid currentColor;border-radius:8px;font-weight:600;opacity:1}
+}
+/* Permission-aware shortcuts are available in Modern too; appearance remains Nova-only elsewhere. */
+.nova-tenant-shortcuts .nova-shortcut-more{appearance:none;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+@media(max-width:760px){
+ html[data-design=modern] body .nx-mobile-nav.nova-tenant-shortcuts{display:flex!important;justify-content:space-evenly!important;gap:2px!important;box-sizing:border-box;max-width:100%;padding-bottom:max(7px,env(safe-area-inset-bottom))!important}
+ html[data-design=modern] body .nx-mobile-nav.nova-tenant-shortcuts>:is(a,button){flex:1 1 0;min-width:0;min-height:44px;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px!important;font-size:11px!important;line-height:1.2;text-align:center;white-space:normal}
+ html[data-layout=nova] body .nx-mobile-nav.nova-tenant-shortcuts .nova-shortcut-more:focus-visible{outline:2px solid var(--nv-accent);outline-offset:-2px;border-radius:8px}
+ html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-body{flex:1 1 0!important;overflow-y:auto!important;overflow-x:hidden!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.bill-columns,.bill-summary,.wa-ledger-grid,.unified-billing-grid,.rb-grid){grid-template-columns:minmax(0,1fr)!important;min-width:0!important;gap:12px!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.bill-plan,.bill-history,.wa-entry,.studio-history-row){overflow-wrap:anywhere;white-space:normal}
+ html[data-layout=nova][data-theme][data-design] body #main-content .bill-plan{grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;align-items:start!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content .bill-plan>form{grid-column:1/-1;min-width:0}
+ html[data-layout=nova][data-theme][data-design] body #main-content .bill-plan>form>button{width:100%;min-height:44px;white-space:normal}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-tools,.wg-history-filter){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;min-width:0!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-tools,.wg-history-filter)>:is(.wg-search,button){grid-column:1/-1}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-tools,.wg-history-filter)>*{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.wg-op-tools,.wg-history-filter) :is(input,select,button){min-width:0!important;max-width:100%!important;min-height:44px!important;box-sizing:border-box}
+ html[data-layout=nova][data-theme][data-design] body #main-content .wg-op-pager{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content .wg-op-pager .wg-form-actions{margin-inline-start:auto;display:flex;gap:6px}
+ html[data-layout=nova][data-theme][data-design] body #main-content .wg-op-pager button{min-height:44px;min-width:44px}
+ html[data-layout=nova][data-theme][data-design] body #main-content .wg-op-reference{display:flex!important;align-items:center!important;gap:8px!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content .wg-op-reference code{flex:1 1 100%;width:auto!important;max-width:100%!important}
+ html[data-layout=nova][data-theme][data-design] body #main-content .wg-op-reference button{min-height:44px}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.rb-recovery-footer,.rp-security-actions,.finance-actions,.checkout-actions) :is(button,a){max-width:100%;white-space:normal;min-height:44px;box-sizing:border-box}
+ html[data-layout=nova][data-theme][data-design] body #main-content :is(.rb-recovery-steps,.rb-schedule-facts,.rp-bot-facts){min-width:0;overflow-wrap:anywhere}
+ html[data-layout=nova][data-theme][data-design] body :is(.wa-dialog,.finance-dialog,.finance-receipt-viewer)[open]{max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;margin:auto!important;box-sizing:border-box;overscroll-behavior:contain}
+ html[data-layout=nova][data-theme][data-design] body :is(.wa-dialog,.finance-dialog)[open] :is(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+ html[data-layout=nova][data-theme][data-design] body :is(.wa-dialog,.finance-dialog)[open] :is(.finance-dialog-head,.wa-dialog-head){gap:8px;min-width:0}
+ html[data-layout=nova][data-theme][data-design] body :is(.wa-dialog,.finance-dialog)[open] :is(.finance-dialog-head,.wa-dialog-head)>div{min-width:0;overflow-wrap:anywhere}
+ html[data-layout=nova][data-theme][data-design] body :is(.wa-dialog,.finance-dialog)[open] :is(.finance-dialog-head,.wa-dialog-head) button{flex:0 0 44px!important;width:44px!important;min-height:44px!important;padding:0!important}
+ html[data-layout=nova][data-theme][data-design] body :is(#panel-alert-menu,#rp-notification-menu){max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 120px)!important;overflow-y:auto;overscroll-behavior:contain}
+ html[data-layout=nova][data-theme][data-design] body #ui-toast-container .ui-toast-notification :is(.ui-toast-message,.ui-toast-title){overflow-wrap:anywhere;min-width:0}
+}
+/* Landscape phones need dialog scrolling even when their width resembles a tablet. */
+@media(max-height:520px){
+ html[data-layout=nova][data-theme][data-design] body :is(.wa-dialog,.finance-dialog,.finance-receipt-viewer)[open]{max-height:calc(100dvh - 16px)!important;overflow-y:auto!important;overscroll-behavior:contain}
+ html[data-layout=nova][data-theme][data-design] body :is(#panel-alert-menu,#rp-notification-menu){max-height:calc(100dvh - 100px)!important;overflow-y:auto}
+}
+/* Login and exit keep their original scenes, with an accessible scroll path at short heights. */
+html[data-design=nova][data-auth-page] body .auth-card{min-width:0;overflow-wrap:break-word;box-sizing:border-box}
+html[data-design=nova][data-auth-page] body .auth-card :is(input,select,textarea,button){max-width:100%;box-sizing:border-box}
+html[data-design=nova][data-auth-page=signout] #nova-signout-form{display:grid;gap:10px}
+@media(max-height:580px){
+ html[data-design=nova][data-theme][data-auth-page] body{height:auto!important;min-height:100dvh!important;overflow-y:auto!important}
+ html[data-design=nova][data-theme][data-auth-page] body :is(.auth-wrap,.auth-center){height:auto!important;min-height:100dvh!important;align-content:start!important;align-items:start!important;box-sizing:border-box!important}
+ html[data-design=nova][data-theme][data-auth-page] body .auth-card{max-height:none!important;margin-block:12px!important}
+}
+@media(max-width:360px){html[data-design=nova][data-theme][data-auth-page] body .auth-card .auth-appearance-controls{flex-wrap:wrap!important;justify-content:center!important;max-width:100%!important}}
+/* Do not let the reseller shortcut override reappear above existing modal overlays. */
+@media(max-width:760px){
+ html[data-design=modern] body:is(.subx-modal-open,.modal-open,.peer-template-mobile-open,.wg-mobile-menu-open) .nx-mobile-nav.nova-tenant-shortcuts{display:none!important}
+ html[data-design=modern] body .nx-mobile-nav.nova-tenant-shortcuts .nova-shortcut-more{color:var(--m-muted);border-radius:9px}
+}
+/* Reseller create/edit wizard: keep its navigation, scrolling form and submit footer separate. */
+@media(max-width:760px){
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio[open]{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;min-width:0!important}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .rp135-nav{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .rp135-nav a{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .np-create-footer>div{flex:1 1 100%;min-width:0;margin:0;gap:8px}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .np-create-footer>div>button{flex:1 1 0;min-width:0;min-height:44px;white-space:normal}
+}
+@media(max-height:520px){
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio[open]{max-height:calc(100dvh - 16px)!important}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .rp-dialog-head{padding:7px 12px!important;min-height:0!important}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .rp135-nav{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+ html[data-layout=nova][data-theme][data-design] body .rp-desk dialog.rp135-studio.rp135-studio .np-create-footer{padding:6px 10px!important}
+}
+
+/* Seasonal E: align actual controls, not just the containing card. */
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-overview-strip{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px 12px!important;padding:12px!important;container-type:inline-size}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-overview-strip>:not(.ag-head-actions):not([hidden]){flex:0 1 auto!important;min-width:0;align-items:center;line-height:1.4}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-overview-strip .ag-head-actions{display:grid!important;grid-template-columns:minmax(100px,auto) minmax(154px,1fr) minmax(130px,1fr) auto!important;flex:1 0 530px!important;margin:0 0 0 auto!important;align-items:stretch!important;gap:8px!important;width:auto!important;max-width:100%!important;min-width:0!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions>*{grid-column:auto!important;min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box;align-self:stretch}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions :is(.ag111-sync,.ag-host-button,#ag-setup-open,.ag117-switch){display:flex!important;align-items:center!important;justify-content:center;gap:8px!important;min-height:50px!important;height:100%!important;margin:0!important;max-width:100%!important;min-width:0!important;box-sizing:border-box;white-space:normal!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions .ag117-switch{justify-content:space-between!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions .ag-host-control{height:100%;width:100%;min-width:0}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions .ag-host-button{justify-content:flex-start!important;padding-inline:10px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-host-button>span{flex:1;min-width:0;overflow-wrap:anywhere;white-space:normal!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection :is(.ag-head-actions,.ag113-workspace-bar) :is(button,label)>i{flex:none;align-self:center}
+html[data-layout=nova][data-theme][data-design] body #content-protection #rp-adguard .ag113-workspace-bar{flex-wrap:wrap!important;align-items:center!important;gap:10px!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection #rp-adguard .ag113-workspace-status{flex:1 1 260px!important;align-items:center!important;min-width:0!important}
+@container(max-width:950px){html[data-layout=nova][data-theme][data-design] body #content-protection .ag-overview-strip .ag-head-actions{flex:1 1 100%!important;margin:0!important}}
+@container(max-width:560px){
+ html[data-layout=nova][data-theme][data-design] body #content-protection .ag-overview-strip .ag-head-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;flex:1 1 100%!important}
+ html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions .ag117-switch{grid-column:1/-1!important;grid-row:1}
+ html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions .ag-host-row{grid-column:1/-1!important;grid-row:2}
+}
+/* Keep both profile labels and all six actions visible. Layout responds to actual modal width. */
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar){display:grid!important;grid-template-columns:minmax(180px,1fr) minmax(0,2fr)!important;align-items:center!important;gap:10px!important;max-height:none!important;overflow:visible!important;container-type:inline-size}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-copy{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important;width:100%!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-copy small{display:block!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important;line-height:1.35!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls{display:grid!important;grid-template-columns:minmax(120px,1fr) auto auto repeat(4,40px)!important;gap:6px!important;align-items:stretch!important;width:100%!important;min-width:0!important;max-width:100%!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls>:is(select,button){display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-width:0!important;width:100%!important;max-width:100%!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 8px!important;box-sizing:border-box;white-space:nowrap!important;grid-row:auto!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls>button>span{display:inline!important;font-size:12px!important}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls>button>i{flex:none;align-self:center}
+@container(max-width:1040px){html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls{grid-template-columns:minmax(0,1fr) repeat(4,40px)!important}}
+/* At intermediate widths move the complete action group below its description. */
+@media(max-width:1320px){html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar){grid-template-columns:minmax(0,1fr)!important}}
+@container(max-width:1040px) and (min-width:541px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls{grid-template-columns:minmax(100px,1fr) auto auto repeat(4,40px)!important}
+}
+@container(max-width:540px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls>select{grid-column:1/-1!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls>button:nth-child(2),html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-controls>button:nth-child(3){grid-column:span 2!important}
+}
+/* Private reseller customer profile, distinct from admin subscription profiles. */
+html[data-layout=nova][data-theme][data-design] body .tenant-profile-bar :is(.tenant-profile-controls,.tenant-profile-save){display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:8px!important;min-width:0!important}
+html[data-layout=nova][data-theme][data-design] body .tenant-profile-bar :is(.tenant-profile-controls,.tenant-profile-save)>:is(input,select){flex:1 1 155px!important;min-width:0!important;max-width:100%!important;min-height:44px!important;box-sizing:border-box}
+html[data-layout=nova][data-theme][data-design] body .tenant-profile-bar :is(.tenant-profile-controls,.tenant-profile-save)>button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:44px!important;min-width:44px!important;white-space:normal!important;margin:0!important}
+html[data-layout=nova][data-theme][data-design] body .tenant-profile-save>#profile-status{flex-basis:100%;overflow-wrap:anywhere}
+/* Worker health: compact, non-truncating chips; retain heartbeat and actual state. */
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip:has(.nb-health-grid){gap:8px 12px!important;align-items:center!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip .nb-health-grid{display:flex!important;flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;gap:7px!important;order:2;align-items:center!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-nb-health]{display:inline-flex!important;align-items:center!important;gap:7px!important;width:auto!important;max-width:100%!important;min-height:34px!important;padding:5px 9px!important;border-radius:8px!important;background:color-mix(in srgb,var(--nb-service-tone) 7%,var(--nc-surface))!important;border-color:color-mix(in srgb,var(--nb-service-tone) 25%,var(--nc-line))!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-nb-health] .nb-health-icon{flex:0 0 22px;width:22px!important;height:22px!important;border-radius:6px;background:transparent!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-nb-health] .nb-health-icon::before{width:17px!important;height:17px!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip .nb-health-copy{display:flex!important;flex-wrap:wrap;align-items:baseline;gap:2px 7px!important;min-width:0!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip .nb-health-state{font-size:12px!important;font-weight:600!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip .nb-health-time{font-size:10px!important;line-height:1.4!important;color:var(--nc-muted)!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-reseller-visibility]{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 9px!important;min-width:0!important;margin-inline-start:auto!important}
+html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-reseller-visibility] .reseller-visibility-status{flex-basis:auto!important}
+@media(max-width:650px){
+ html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-reseller-visibility]{margin-inline-start:0!important;flex:1 1 100%!important}
+ html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-reseller-visibility] .reseller-visibility-status{flex-basis:100%!important}
+ html[data-layout=nova][data-theme][data-design] body .rp-summary-strip [data-nb-health]{flex:1 1 auto!important}
+}
+/* Align icon/label baselines on shared workflow actions, retaining all hidden states. */
+html[data-layout=nova][data-theme][data-design] body :is(#peer-modal,#edit-peer-modal,#bulk-modal,#sub-modal,#sub-settings-modal,.nova-partner,#content-protection) :is(.btn,.nx-button,.rp-btn,.nova-sub-editor-nav button,.peerx-section-head) :is(i,svg):first-child{flex-shrink:0;vertical-align:middle;align-self:center}
+/* Short viewports need the configuration body and footer to remain usable. */
+@media(max-height:520px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar){grid-template-columns:minmax(0,1fr)!important;gap:5px!important;padding:6px 10px!important;max-height:32dvh!important;overflow-y:auto!important;overscroll-behavior:contain}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar) .profile8-copy small{display:none!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-modal .subx-modal-head{padding:8px 12px!important;min-height:0!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-modal .subx-modal-foot{padding:6px 10px!important;min-height:0!important}
+}
+@media(max-height:520px) and (min-width:650px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-modal.open{padding:6px!important;inset:0!important;align-items:center!important;justify-content:center!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-modal .subx-modal{width:min(1000px,calc(100vw - 12px))!important;max-height:calc(100dvh - 12px)!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-modal #sub-form{max-height:calc(100dvh - 12px)!important}
+}
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) :is(#subscription-profile-bar,#studio-profile-bar)[hidden],
+html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body :is(#sub-modal,#sub-settings-modal) .profile8-controls>[hidden],
+html[data-layout=nova][data-theme][data-design] body #content-protection .ag-head-actions [hidden]{display:none!important}
+
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-link{min-height:38px;border-radius:9px;gap:10px}
+html[data-layout=nova][data-theme][data-design] body #panel-sidebar.sidebar.sb2 .sb2-overflow-hint:not([hidden]){display:flex!important;align-items:center;justify-content:center;min-height:32px;border:1px solid currentColor;border-radius:8px;font-weight:600;opacity:1}
+html[data-layout=nova][data-theme=light] body #panel-sidebar.sidebar.sb2 .sb2-link.active{color:#56318e!important;background:#eae2f7!important}
+html[data-layout=nova][data-theme=dark] body #panel-sidebar.sidebar.sb2 .sb2-link.active{color:#e4d6ff!important;background:#35294d!important}

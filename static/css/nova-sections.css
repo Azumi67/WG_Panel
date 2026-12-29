@@ -1,0 +1,163 @@
+/* Section illustrations have a reserved column so live data, controls and labels remain readable. */
+html[data-layout=nova] .nova-section-art {
+  --art-a:var(--ops-accent); --art-b:var(--ops-blue); --art-line:color-mix(in srgb,var(--art-a) 24%,var(--ops-border));
+  display:block;position:static;width:100%;max-width:410px;height:116px;justify-self:center;
+  grid-area:art;pointer-events:none;overflow:visible;stroke-linecap:round;stroke-linejoin:round;
+}
+.nova-section-art .art-grid {stroke:var(--art-line);stroke-width:1}
+.nova-section-art .art-tracks {fill:none;stroke:var(--art-a);stroke-width:1.3;opacity:.55}
+.nova-section-art .art-primary, .nova-section-art .art-secondary {
+  fill:none;stroke:var(--art-a);stroke-width:1.8;
+}
+.nova-section-art .art-secondary {stroke:var(--art-b)}
+.nova-section-art .art-lights {fill:var(--art-b)}
+.nova-section-art .art-terminal, .nova-section-art .awg-slice {
+  fill:color-mix(in srgb,var(--art-a) 12%,var(--ops-surface));stroke:var(--art-a);stroke-width:1.6;
+}
+.nova-section-art .rack-stroke {stroke:var(--art-a);stroke-width:1.35}
+.nova-section-art .art-rack-top {fill:color-mix(in srgb,var(--art-a) 21%,var(--ops-surface))}
+.nova-section-art .art-rack-front {fill:var(--ops-surface)}
+.nova-section-art .art-rack-side {fill:color-mix(in srgb,var(--art-b) 13%,var(--ops-inset))}
+.nova-section-art .slice-middle {fill:var(--ops-inset)}
+.nova-section-art .slice-bottom {stroke:var(--art-b);fill:color-mix(in srgb,var(--art-b) 10%,var(--ops-surface))}
+html[data-layout=nova] .nova-relays {--art-a:var(--ops-teal);--art-b:var(--ops-blue)}
+html[data-layout=nova] .nova-awg-packets {--art-b:var(--ops-teal)}
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero,
+html[data-layout=nova][data-theme] body .nodes-page .nodes-header,
+html[data-layout=nova][data-theme] body .awg-workspace .awg-heading {
+  position:relative;display:grid!important;grid-template-columns:minmax(180px,1.15fr) minmax(160px,.9fr) auto!important;
+  grid-template-areas:"copy art actions";align-items:center!important;gap:12px!important;
+  min-height:128px!important;padding:16px 22px!important;isolation:isolate;overflow:hidden;
+  border:1px solid var(--ops-border)!important;border-radius:13px!important;
+  background:radial-gradient(ellipse at 68% 30%,color-mix(in srgb,var(--ops-accent) 9%,transparent),transparent 58%),var(--ops-surface)!important;
+  box-shadow:none!important;
+}
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero {min-height:100px!important}
+html[data-layout=nova][data-theme] body .nodes-page .nodes-header {
+  background:radial-gradient(ellipse at 65% 90%,color-mix(in srgb,var(--ops-teal) 13%,transparent),transparent 63%),var(--ops-surface)!important;
+}
+html[data-layout=nova][data-theme] body .awg-workspace .awg-heading {
+  grid-template-columns:minmax(0,1.4fr) minmax(140px,1fr)!important;grid-template-areas:"copy art";
+  background:radial-gradient(ellipse at 75% 65%,color-mix(in srgb,var(--ops-accent) 14%,transparent),transparent 60%),var(--ops-surface)!important;
+}
+html[data-layout=nova] :is(.nova-globe-copy,.peer-hero-copy,.nodes-header__identity,.awg-heading-copy) {grid-area:copy;min-width:0}
+html[data-layout=nova] :is(.nx-page-actions,.peer-hero-live,.nodes-header__actions) {grid-area:actions}
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero > .nova-handshake {position:static;height:84px;max-width:300px}
+html[data-layout=nova][data-theme] body :is(.nodes-header,.awg-heading,.peer-page-hero)::before,
+html[data-layout=nova][data-theme] body :is(.nodes-header,.awg-heading,.peer-page-hero)::after {display:none!important;content:none!important}
+html[data-layout=nova][data-theme] body .awg-workspace .awg-heading-icon,
+html[data-layout=nova][data-theme] body .nodes-page .nodes-header__icon {display:none!important}
+html[data-layout=nova][data-theme] body :is(.nodes-header,.awg-heading) h1 {
+  margin:4px 0!important;line-height:1.12!important;font-size:clamp(25px,2.4vw,36px)!important;
+  font-weight:710!important;letter-spacing:-.04em;color:var(--ops-ink)!important;
+}
+html[data-layout=nova][data-theme] body :is(.nodes-header,.awg-heading) p {margin:6px 0 0!important;line-height:1.48;color:var(--ops-muted)!important}
+html[data-layout=nova][data-theme] .nodes-header .nodes-kicker {display:inline;color:var(--ops-teal)!important}
+html[data-layout=nova][data-theme] .awg-heading .awg-kicker {color:var(--ops-accent)!important}
+html[data-layout=nova] .observatory-sweep {transform-origin:180px 64px}
+@keyframes nova-observe {to {transform:rotate(360deg)}}
+@keyframes nova-pass {to {stroke-dashoffset:-100}}
+@keyframes nova-lift-layer {50% {transform:translateY(-5px)}}
+@keyframes nova-deliver {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(15px);opacity:1}}
+@keyframes nova-renew {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(-15px);opacity:1}}
+@keyframes nova-peer-scan {0%,100% {transform:translateY(0)} 50% {transform:translateY(29px)}}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-layout=nova]:not([data-workspace-motion=off]) .observatory-sweep {animation:nova-observe 12s linear infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .handshake-send {animation:nova-pass 5s ease-in-out infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .handshake-reply {animation:nova-pass 5s -2.5s ease-in-out infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .fleet-packet {animation:nova-pass 8s linear infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .layer-signal {animation:nova-pass 9s linear infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .slice-top {animation:nova-lift-layer 5s ease-in-out infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .nova-sub-delivery {animation:nova-deliver 6s ease-in-out infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .nova-sub-renewal {animation:nova-renew 6s -3s ease-in-out infinite}
+  html[data-layout=nova]:not([data-workspace-motion=off]) .scan-line {animation:nova-peer-scan 1.65s ease-in-out infinite}
+  html[data-layout=nova][data-workspace-motion=calm] .observatory-sweep {animation-duration:24s}
+  html[data-layout=nova][data-workspace-motion=calm] :is(.handshake-send,.handshake-reply,.fleet-packet,.layer-signal,.slice-top,.nova-sub-delivery,.nova-sub-renewal) {animation-duration:14s}
+  html[data-layout=nova][data-workspace-motion=calm] .scan-line {animation-duration:3s}
+}
+html[data-layout=nova][data-theme] body.peers-page #spinner-peers.overlay {
+  background:color-mix(in srgb,var(--ops-bg) 47%,transparent)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;align-items:center!important;justify-content:center!important;
+  color:var(--ops-ink);padding:16px;box-sizing:border-box;
+}
+html[data-layout=nova][data-theme] body.peers-page #spinner-peers .peers-loading-card {
+  display:grid!important;grid-template-columns:72px minmax(0,1fr)!important;align-items:center;gap:16px!important;
+  width:min(340px,100%)!important;min-width:0!important;padding:18px!important;box-sizing:border-box;
+  background:var(--ops-surface)!important;border:1px solid var(--ops-border)!important;border-radius:14px!important;
+  box-shadow:0 12px 40px #0003!important;
+}
+html[data-layout=nova] #spinner-peers .peers-loading-orb {display:none!important}
+html[data-layout=nova] #spinner-peers .nova-peer-scan {display:block;width:72px;color:var(--ops-accent)}
+html[data-layout=nova] #spinner-peers .scan-frame {fill:var(--ops-inset);stroke:var(--ops-border)}
+html[data-layout=nova] #spinner-peers .scan-line {stroke:var(--ops-teal)}
+html[data-layout=nova][data-theme] body #spinner-peers .peers-loading-copy b {color:var(--ops-ink)!important}
+html[data-layout=nova][data-theme] body #spinner-peers .peers-loading-copy small {color:var(--ops-muted)!important;overflow-wrap:anywhere}
+html[data-layout=nova] .peer-skeleton-card {background:var(--ops-surface)!important;border-color:var(--ops-border)!important;border-radius:8px!important;box-shadow:none!important}
+html[data-layout=nova] .peer-skel-line {background:var(--ops-inset)!important}
+html[data-layout=nova][data-workspace-motion=off] .peer-skel-line {animation:none!important}
+@media (prefers-reduced-motion:reduce) {html[data-layout=nova] .peer-skel-line {animation:none!important}}
+@media(max-width:1250px) {
+  html[data-layout=nova][data-theme] body .nodes-page .nodes-header {grid-template-columns:minmax(0,1fr) minmax(120px,.8fr)!important;grid-template-areas:"copy art" "actions actions"}
+  html[data-layout=nova] .nodes-header__actions {justify-content:flex-start!important;flex-wrap:wrap}
+}
+@media(max-width:950px) {
+  html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+  html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero {
+    grid-template-columns:minmax(0,1fr) minmax(86px,.65fr)!important;grid-template-areas:"copy art" "actions actions";
+  }
+  html[data-layout=nova][data-theme] body.peers-page .peer-hero-live {justify-self:start}
+}
+@media(max-width:620px) {
+  html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+  html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero,
+  html[data-layout=nova][data-theme] body .nodes-page .nodes-header,
+  html[data-layout=nova][data-theme] body .awg-workspace .awg-heading {
+    gap:6px 8px!important;min-height:0!important;padding:14px!important;
+    grid-template-columns:minmax(0,1fr) minmax(76px,.5fr)!important;
+  }
+  html[data-layout=nova] .nova-section-art {height:66px}
+  html[data-layout=nova] .nova-section-art :is(.art-primary,.art-secondary,.art-tracks,.awg-slice,.art-terminal),
+  html[data-layout=nova] .nova-section-art :is(.art-primary,.art-secondary,.art-terminal,.rack-stroke) path {vector-effect:non-scaling-stroke;stroke-width:1.1px}
+  html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero .peer-hero-copy p {display:block!important}
+  html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero .peer-hero-live {display:inline-flex!important;justify-self:start;min-height:26px;height:auto}
+  html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero > .nova-handshake {height:58px}
+}
+
+/* Nova network exchange and AWG packet illustration. Decorative, not telemetry. */
+.nova-section-art .exchange-rx,.nova-section-art .exchange-tx,.nova-section-art .exchange-out,.nova-section-art .awg-packet-in,.nova-section-art .awg-packet-out {stroke-width:2.5}
+@keyframes nova-packet-flow {to{stroke-dashoffset:-100}}
+@keyframes nova-indicator-breathe {0%,100%{opacity:.42}50%{opacity:1}}
+@keyframes nova-packet-shift {0%,100%{transform:translateX(-2px);opacity:.55}50%{transform:translateX(3px);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova]:not([data-workspace-motion=off]) :is(.exchange-rx,.exchange-tx,.exchange-out,.awg-packet-in,.awg-packet-out){animation:nova-packet-flow 4s linear infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) :is(.exchange-tx,.awg-packet-out){animation-delay:-2s}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .exchange-out{animation-delay:-1s}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .exchange-tx{animation-direction:reverse}
+ html[data-layout=nova]:not([data-workspace-motion=off]) :is(.exchange-activity,.awg-core-led){animation:nova-indicator-breathe 3s ease-in-out infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) :is(.awg-packet-varied,.awg-junk-packets){animation:nova-packet-shift 4s ease-in-out infinite}
+ html[data-layout=nova]:not([data-workspace-motion=off]) .awg-junk-packets{animation-delay:-2s}
+ html[data-layout=nova][data-workspace-motion=calm] :is(.exchange-rx,.exchange-tx,.exchange-out,.awg-packet-in,.awg-packet-out,.exchange-activity,.awg-core-led,.awg-packet-varied,.awg-junk-packets){animation-duration:12s}
+}
+
+/* Balanced header art: reserve enough space to reach the copy without covering it.
+   Mobile gets a dedicated illustration row, not a squeezed decorative thumbnail. */
+html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero,
+html[data-layout=nova][data-theme] body .nodes-page .nodes-header{grid-template-columns:minmax(0,1fr) minmax(210px,1.15fr) auto!important;gap:12px!important}
+html[data-layout=nova][data-theme] body .awg-workspace .awg-heading{grid-template-columns:minmax(0,.9fr) minmax(220px,1.1fr)!important;gap:12px!important}
+html[data-layout=nova] .nova-section-art{width:100%;max-width:510px;height:145px}
+html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero>.nova-handshake{max-width:490px;height:116px}
+@media(max-width:1250px){
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+ html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero,
+ html[data-layout=nova][data-theme] body .nodes-page .nodes-header{grid-template-columns:minmax(0,1fr) minmax(160px,1fr)!important;grid-template-areas:'copy art' 'actions actions'}
+}
+@media(max-width:650px){
+ html[data-layout=nova][data-theme] body[data-page=index] #nx-dashboard .nx-page-head.nova-globe-hero,
+ html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace > .peer-page-hero,
+ html[data-layout=nova][data-theme] body .nodes-page .nodes-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions';gap:9px!important}
+ html[data-layout=nova][data-theme] body .awg-workspace .awg-heading{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art';gap:9px!important}
+ html[data-layout=nova] .nova-section-art,html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero>.nova-handshake{max-width:420px;width:100%;height:clamp(100px,32vw,140px);justify-self:center}
+}
+@media(min-width:651px){html[data-layout=nova] .nova-section-art{justify-self:start;height:158px}html[data-layout=nova][data-theme] body.peers-page .nova-peer-workspace .peer-page-hero>.nova-handshake{justify-self:start;height:125px}}

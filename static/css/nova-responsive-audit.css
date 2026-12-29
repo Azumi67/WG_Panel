@@ -1,0 +1,61 @@
+/* Nova-only action geometry. Keep visibility rules and actual link destinations intact. */
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram {container: nova-bot-card / inline-size;min-width:0}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions {
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch!important;gap:8px!important;
+ margin-top:12px;padding-top:10px;border-top:1px solid var(--obs-line,var(--ops-border));min-width:0;
+}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions>a:not([hidden]) {
+ display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;
+ min-width:0!important;min-height:40px!important;height:auto!important;width:100%!important;box-sizing:border-box;
+ padding:8px 10px!important;margin:0!important;line-height:1.35!important;font-size:12px!important;font-weight:500;
+ white-space:normal!important;overflow-wrap:anywhere;border:1px solid var(--obs-line,var(--ops-border));border-radius:8px;
+ background:var(--obs-raised,var(--ops-inset));color:var(--obs-accent,var(--ops-accent));text-decoration:none!important;
+}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions>a>i {flex:0 0 auto;margin:0!important;align-self:center;line-height:1}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions>a:hover {border-color:var(--obs-accent,var(--ops-accent));background:var(--ops-selected,var(--obs-raised))}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions>a:focus-visible {outline:2px solid var(--obs-accent,var(--ops-accent));outline-offset:2px}
+html[data-layout=nova][data-theme] #nx-dashboard .nx-peers-foot>a {display:inline-flex!important;align-items:center;justify-content:center;min-height:36px;padding:4px 8px;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+@container nova-bot-card (max-width:390px) {
+ html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions {grid-template-columns:minmax(0,1fr)}
+ html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions>a:not([hidden]) {min-height:44px!important}
+}
+@media(max-width:760px){
+ html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions {grid-template-columns:minmax(0,1fr)}
+ html[data-layout=nova][data-theme] #nx-dashboard .nx-telegram .nx-bot-actions>a:not([hidden]),
+ html[data-layout=nova][data-theme] #nx-dashboard .nx-peers-foot>a {min-height:44px!important}
+
+}
+/* Tablet / split-screen API reference: its hero and side navigation share the same width budget. */
+@media (max-width:1100px){
+ html[data-layout=nova][data-theme][data-design] body[data-page] #top.api-docs .api-hero-inner.nv-stable-hero.nv-stable-hero.nv-stable-hero {grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art' 'actions'!important;gap:12px!important}
+ html[data-layout=nova][data-theme][data-design] body[data-page] #top.api-docs .api-hero-inner .nv-hero-actions {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-self:stretch!important;align-self:stretch!important;width:100%!important;max-width:100%!important;gap:6px!important}
+ html[data-layout=nova][data-theme][data-design] body[data-page] #top.api-docs .api-download {min-width:0!important;max-width:100%!important;width:100%!important;white-space:normal!important;overflow-wrap:anywhere;min-height:44px!important;font-size:12px!important;padding:8px!important}
+ html[data-layout=nova][data-theme][data-design] body #top.api-docs .api-layout {display:block!important;min-width:0}
+ html[data-layout=nova][data-theme][data-design] body #top.api-docs .api-side {position:static!important;margin-bottom:12px;min-width:0}
+ html[data-layout=nova][data-theme][data-design] body #top.api-docs .api-side-links {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px!important;max-height:260px;overflow:auto!important;overscroll-behavior:contain}
+ html[data-layout=nova][data-theme][data-design] body #top.api-docs .api-side-links>a {min-width:0!important;max-width:100%!important;min-height:44px!important;white-space:normal!important;padding:7px!important;gap:5px!important}
+ html[data-layout=nova][data-theme][data-design] body #top.api-docs .api-side-links>a .api-nav-text {white-space:normal!important;overflow-wrap:anywhere!important;min-width:0!important}
+ html[data-layout=nova][data-theme][data-design] body #top.api-docs .api-side-links>a .api-nav-icon {display:none!important}
+}
+@media (max-width:360px){html[data-layout=nova][data-theme][data-design] body[data-page] #top.api-docs .api-hero-inner .nv-hero-actions {grid-template-columns:minmax(0,1fr)!important}}
+/* Breadcrumbs must yield to the account and notification controls at tablet widths. */
+html[data-layout=nova][data-theme][data-design] body .main>.rp-tenant-topbar {min-width:0;gap:10px!important;box-sizing:border-box}
+html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-breadcrumb {flex:1 1 0;min-width:0;gap:8px!important;white-space:normal!important}
+html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-breadcrumb>span,html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-breadcrumb>b {min-width:0;overflow-wrap:anywhere;line-height:1.35}
+html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-breadcrumb>i {flex:none}
+html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-topbar-actions {flex:0 0 auto;min-width:0;gap:8px!important}
+@media(max-width:900px){html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-breadcrumb>span:first-of-type {display:none!important}html[data-layout=nova][data-theme][data-design] body .rp-tenant-topbar .nx-breadcrumb>span:nth-of-type(2){display:none!important}}
+/* Portal Studio: every section is discoverable without a hidden horizontal swipe rail. */
+@media(max-width:760px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-nav {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:minmax(44px,auto);gap:4px!important;position:static!important;overflow:visible!important;min-width:0!important;max-width:100%!important;padding:6px!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-nav button {display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;text-align:center!important;min-width:0!important;max-width:100%!important;width:100%!important;min-height:44px!important;gap:2px!important;padding:4px 2px!important;white-space:normal!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-nav button b {font-size:11px!important;overflow-wrap:anywhere;line-height:1.2}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-nav button i {height:16px!important;font-size:12px!important;line-height:1!important;flex:none}
+}
+/* On short phones, let the navigation and form share the usable vertical scroll area. */
+@media (max-width:760px) and (max-height:700px){
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-editor {display:flex!important;flex-direction:column!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal[data-nova-view=preview] .studio8-editor {display:none!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-nav {flex:0 0 auto!important}
+ html[data-layout=nova][data-layout=nova][data-layout=nova][data-theme][data-design] body #sub-settings-modal .studio8-panels {flex:0 0 auto!important;min-height:auto!important;max-height:none!important;overflow:visible!important}
+}

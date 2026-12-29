@@ -1,0 +1,19 @@
+.nv-refine-only,.nv-refine-svg,.nv-advanced-nav{display:none!important}
+html[data-layout=nova] .nv-refine-only{display:inline-flex!important}
+html[data-layout=nova] .nv-refine-icon>i,html[data-layout=nova] .nv-refine-icon>svg:not(.nv-refine-svg){display:none!important}
+html[data-layout=nova] .nv-refine-svg{display:inline-block!important;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+html[data-layout=nova] .nv-refine-toolbar:not([hidden]){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+html[data-layout=nova] .nv-refine-toolbar input{flex:1;min-width:130px}
+html[data-layout=nova] .nv-refine-toolbar select{width:auto;max-width:100%}
+html[data-layout=nova] .nv-refine-toolbar .ac-muted{margin-inline-end:auto}
+html[data-layout=nova] [data-qos-row][hidden],.nv-refine-toolbar[hidden]{display:none!important}
+html[data-layout=nova] .nv-advanced-nav{padding:0 16px;flex-shrink:0}
+html[data-layout=nova] .sec-advanced-section{scroll-margin-top:12px}
+html[data-layout=nova] .nv-runtime-hidden{display:none!important}
+html[data-layout=nova] #nv-settings-studio #set-panels #card-telegram .nv-tg-stat{min-height:44px!important;padding:6px 9px!important}
+html[data-layout=nova] #nv-settings-studio #set-panels #card-telegram .nv-tg-stat-icon{width:26px;height:26px}
+html[data-layout=nova] #nv-settings-studio #set-panels #card-telegram .nv-unconfigured .chip.red{color:var(--nv-muted)!important}
+html[data-layout=nova] #nv-settings-studio #set-panels #card-iface .iface-selector-card{padding:10px!important;gap:10px!important}
+html[data-layout=nova] #nv-settings-studio #set-panels .nv-iface-group-heading{margin-top:10px;padding-top:10px}
+html[data-layout=nova] #nv-settings-studio #set-panels .nv-iface-group-actions{margin:8px 0 10px}
+@media(max-width:600px){html[data-layout=nova] .nv-refine-toolbar input{flex-basis:100%}html[data-layout=nova] .nv-advanced-nav{padding:0 8px;gap:4px}html[data-layout=nova] .nv-advanced-nav button{font-size:11px;padding:5px 8px}}

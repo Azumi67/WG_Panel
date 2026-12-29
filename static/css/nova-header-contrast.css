@@ -1,0 +1,29 @@
+/* Nova only: stronger light-mode controls and distinct room artwork. */
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .sb2-bottom {background:var(--nv-field)!important;border-top-color:var(--nv-line)!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) :is(.theme-switcher.theme-switcher-compact,.design-switch#nova-rail-design) {background:var(--nv-card)!important;border-color:var(--nv-control)!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) :is(.theme-switcher,.design-switch) button {color:var(--nv-muted)!important;font-weight:550!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) :is(.theme-switcher,.design-switch) button[aria-pressed=true] {background:var(--nv-selected)!important;border:1px solid var(--nv-accent)!important;color:#482779!important;box-shadow:none!important;font-weight:600!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) :is(.theme-switcher,.design-switch) button:not([aria-pressed=true]):hover {background:#ebe7f5!important;color:#482779!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .theme-switcher button i {font-size:16px!important;opacity:1!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 :is(.sb2-update-card,.sb2-account-mini,.sb2-footer-icon,.sb2-pin-ctl,.nova-dock-appearance) {background:var(--nv-card)!important;border-color:var(--nv-line)!important;color:var(--nv-text)!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 :is(.sb2-update-k,.sb2-account-copy small,.nova-side-pref) {color:#50566b!important;font-weight:550!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 :is(.sb2-update-versions,.sb2-account-copy strong) {color:#252b3e!important;font-weight:600!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 :is(.sb2-update-icon,.sb2-account-logout) {color:#604098!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .sb2-update-state {color:#4d376e!important;background:#e6dff0!important;border:1px solid #c0b1d5!important;font-weight:600!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .sb2-update-state.is-error {color:#8a3c30!important;background:#f9e9e3!important;border-color:#d6aa9e!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .sb2-update-state.is-current {color:#136653!important;background:#e0f0e8!important;border-color:#9fc8b7!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 .sb2-update-state.is-update {color:#84531b!important;background:#f8ecd5!important;border-color:#d5b77e!important;}
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2 :is(.sb2-footer-icon,.sb2-pin-ctl,.nova-dock-appearance,.sb2-account-logout):hover {background:#e6dcf6!important;color:#482779!important;border-color:#7955b2!important;}
+/* Make overflow actions visible without changing disabled states or semantic danger buttons. */
+html[data-layout=nova][data-theme=light] body :is(button,a):not(:disabled):not([aria-disabled=true]):has(> i:is(.fa-ellipsis,.fa-ellipsis-h,.fa-ellipsis-vertical)) > i:is(.fa-ellipsis,.fa-ellipsis-h,.fa-ellipsis-vertical) {opacity:1!important;color:inherit!important;font-size:16px;}
+/* A shared ambient palette: each room keeps its individual objects and motion. */
+html[data-layout=nova][data-theme=light] :is(.nova-sub-flow-art,.nova-fleet-room,.nova-awg-packets,.ag-art,.nova-partner-art,.nsr-room,.nova-activity-room,.nova-backup-room,.nova-settings-room,.nova-api-art,.nts-room,.nrs-room) {--nrh-violet:#735c9c;--nrh-mint:#287e70;--nrh-label:#665c79;--nrh-screen:#e8e9f0;--nrh-line:#a39bad;--art-a:#735c9c;--art-b:#287e70;}
+html[data-layout=nova] .nova-sub-flow-art .sub9-flow {animation-duration:5.5s;}
+html[data-layout=nova][data-workspace-motion=calm] .nova-sub-flow-art .sub9-flow {animation-duration:14s;}
+html[data-layout=nova][data-workspace-motion=off] .nova-sub-flow-art * {animation:none!important;}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] .nova-sub-flow-art * {animation:none!important;}}
+html[data-layout=nova][data-theme=light] .ag-art {--ag-room-violet:#735c9c;--ag-room-screen:#e8e9f0;--ag-room-label:#665c79;--ag-room-line:#a39bad;--ag-good:#287e70;}
+html[data-layout=nova][data-theme=light] body :is(.icon-btn,.rp-btn,.btn.secondary):not(:disabled):has(> i:is(.fa-ellipsis,.fa-ellipsis-h,.fa-ellipsis-vertical)) {color:#513b79!important;}
+/* The shared Modern compatibility sheet repeats the theme-switcher ID.
+   Match that specificity so Nova's selected state is not silently overridden. */
+html[data-layout=nova][data-theme=light][data-design] body #panel-sidebar.sidebar.sb2:not(.is-collapsed) #theme-switcher#theme-switcher button[aria-pressed=true] {background:var(--nv-selected)!important;border:1px solid var(--nv-accent)!important;color:#482779!important;box-shadow:none!important;}

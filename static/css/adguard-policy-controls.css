@@ -1,0 +1,10 @@
+#content-protection #ag-category-results{display:flex;flex-flow:row wrap;gap:8px;align-items:flex-start;max-height:12rem;overflow:auto;padding:3px}
+#content-protection #ag-category-results .ag-choice-row{display:inline-flex!important;align-items:center;justify-content:flex-start;gap:7px;flex:0 1 auto;width:auto!important;max-width:100%;min-height:40px;padding:8px 13px;border:1px solid var(--ag-line);border-radius:10px;font-weight:600;white-space:normal;text-align:start}
+#content-protection .ag-list-add{width:16px;height:16px;flex:0 0 16px;background:currentColor;mask:url("../img/nova-glyphs/plus.svg") center/contain no-repeat}
+#content-protection #rp-ag-custom .ag6-chips,#content-protection #rp-ag-template-categories .ag6-chips{display:flex;flex-wrap:wrap;gap:8px}
+#content-protection .ag6-filter{width:auto;min-height:40px;max-width:100%;white-space:normal}
+#content-protection .ag6-filter:has(input:checked){border-color:var(--ag-accent);background:var(--ag-selected);font-weight:600}
+#content-protection :is(.ag-choice-row,.ag6-filter):focus-within{outline:2px solid var(--ag-accent);outline-offset:2px}
+html[data-theme=light] #content-protection :is(.ag-choice-row,.ag6-filter){border-color:#8792a3;color:#20283a;background:#fff}
+html[data-theme=light] #content-protection :is(.ag-choice-row:hover,.ag6-filter:has(input:checked)){border-color:#6243ab;background:#ede7fa;color:#39216b}
+@media (max-width:500px){#content-protection #ag-category-results .ag-choice-row{min-height:44px}#content-protection .ag6-filter{min-height:44px}}

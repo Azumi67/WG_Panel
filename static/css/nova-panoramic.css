@@ -1,0 +1,250 @@
+/* One coherent, full-bleed room header; no change to the auth or logout scene. */
+.nova-pan-visual{display:none}
+html[data-layout=nova]{--pan-wall:#2b2c3d;--pan-wall-light:#242638;--pan-floor:#343044;--pan-trim:#464055;--pan-line:#81778f;--pan-frame:#706582;--pan-sky:#29385a;--pan-far:#4d5b79;--pan-hill:#485e73;--pan-curtain:#615474;--pan-furniture:#675b76;--pan-furniture-top:#887b93;--pan-metal:#9b93aa;--pan-bezel:#34394f;--pan-equipment:#42485f;--pan-chair:#807395;--pan-leaf:#6c9b8c;--pan-leaf-dark:#446e67;--pan-pot:#9b849f;--pan-lamp:#a993aa;--pan-shadow:#151627;--pan-ink:#f2effa;--pan-muted:#c6c4d5;--pan-border:#49465d;--pan-control:#2e3045;--pan-accent:#c2b1ef}
+html[data-layout=nova][data-theme=light]{--pan-wall:#e9e7ef;--pan-wall-light:#f6f5f9;--pan-floor:#d4cedf;--pan-trim:#c3bbd1;--pan-line:#91869e;--pan-frame:#b2a8c0;--pan-sky:#bfd1e2;--pan-far:#a7b8cc;--pan-hill:#819eac;--pan-curtain:#c1b4cf;--pan-furniture:#b4a9c2;--pan-furniture-top:#c9bdd0;--pan-metal:#9187a1;--pan-bezel:#555b73;--pan-equipment:#565e76;--pan-chair:#a99dc0;--pan-leaf:#80a99b;--pan-leaf-dark:#597d75;--pan-pot:#ad97b6;--pan-lamp:#c6b0b3;--pan-shadow:#b3a9c4;--pan-ink:#282b3c;--pan-muted:#51596d;--pan-border:#d1ccd9;--pan-control:#f7f6fb;--pan-accent:#635086}
+/* ID specificity matches the existing page-specific unified header rules. */
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{
+ display:grid!important;grid-template-columns:minmax(0,43%) minmax(0,1fr)!important;grid-template-areas:'copy art' 'actions art'!important;grid-template-rows:auto auto!important;align-content:center!important;align-items:center!important;gap:8px 0!important;position:relative!important;isolation:isolate;overflow:hidden!important;box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:none!important;min-height:188px!important;height:auto!important;max-height:none!important;padding:20px 24px!important;border:1px solid var(--pan-border)!important;border-radius:16px!important;background:linear-gradient(90deg,var(--pan-wall-light) 0%,var(--pan-wall-light) 39%,transparent 73%),linear-gradient(to bottom,var(--pan-wall) 0% 77%,var(--pan-floor) 77% 100%)!important;color:var(--pan-ink)!important;box-shadow:none!important;transition:none!important;text-align:start!important;
+}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header::before,
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header::after{content:none!important;display:none!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(svg,.nv-hero-art,.nts-room-set,.nova-log-art,.bk-hero-art,.ag-legacy-emblem,.peer-hero-icon,.awg-heading-icon,.nodes-header__icon,.rp-security-heading-icon){display:none!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{display:block!important;position:absolute!important;inset:0 0 0 auto!important;width:59%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;z-index:0;pointer-events:none;overflow:hidden!important;background:none!important;transform:none!important;grid-area:auto!important}
+html[data-layout=nova] .nova-pan-scene{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;position:static!important;transform:none!important;overflow:visible!important;pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,#000 14%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 14%)}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){grid-area:copy!important;z-index:1!important;position:relative!important;inset:auto!important;transform:none!important;display:block!important;min-width:0!important;width:100%!important;max-width:100%!important;margin:0!important;align-self:end!important;justify-self:start!important;text-align:start!important;color:var(--pan-ink)!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) h1{font-size:clamp(24px,2.1vw,31px)!important;line-height:1.16!important;font-weight:700!important;color:var(--pan-ink)!important;margin:4px 0!important;overflow-wrap:anywhere;letter-spacing:-.03em!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) p{font-size:13px!important;line-height:1.45!important;color:var(--pan-muted)!important;max-width:49ch!important;margin:4px 0!important;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions,.ag-hero-help){grid-area:actions!important;z-index:2!important;position:relative!important;inset:auto!important;transform:none!important;display:flex!important;align-self:start!important;justify-self:start!important;justify-content:flex-start!important;align-items:center!important;flex-wrap:wrap!important;gap:6px!important;min-width:0!important;width:auto!important;max-width:100%!important;margin:0!important;text-align:start!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-width:0!important;max-width:100%!important;min-height:38px!important;height:auto!important;white-space:normal!important;overflow-wrap:anywhere!important;flex:0 1 auto!important}
+html[data-layout=nova] .nova-pan-motion[hidden]{display:none!important}
+html[data-layout=nova] .nova-pan-motion:not([hidden]){position:absolute!important;bottom:9px!important;right:9px!important;inset-inline-end:9px!important;z-index:3;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:36px!important;min-width:36px!important;max-width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;margin:0!important;border-radius:9px!important;border:1px solid var(--pan-border)!important;background:var(--pan-control)!important;color:var(--pan-accent)!important;pointer-events:auto!important;cursor:pointer;opacity:.92}
+html[data-layout=nova] .nova-pan-motion:focus-visible{outline:2px solid var(--pan-accent)!important;outline-offset:2px!important}
+html[data-layout=nova] .nova-pan-motion svg{display:block!important;width:16px!important;height:16px!important;position:static!important;transform:none!important}
+.pan-play-icon,.pan-night{display:none}.pan-pause-icon{display:inline}
+html[data-theme=dark] .pan-day{display:none}html[data-theme=dark] .pan-night{display:inline}
+.nova-pan-motion[aria-pressed=true] .pan-play-icon{display:inline}.nova-pan-motion[aria-pressed=true] .pan-pause-icon{display:none}
+@media(prefers-reduced-motion:no-preference){html[data-layout=nova]:not([data-workspace-motion=off]) .nova-pan-visual:not([data-pan-paused=true]) .pan-flow{animation:pan-flow 6s linear infinite}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-pan-visual:not([data-pan-paused=true]) .pan-led{animation:pan-led 3s ease-in-out var(--pan-delay,0s) infinite alternate}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-pan-visual:not([data-pan-paused=true]) .pan-cloud{animation:pan-cloud 18s ease-in-out infinite alternate}html[data-layout=nova]:not([data-workspace-motion=off]) .nova-pan-visual:not([data-pan-paused=true]) .pan-steam{animation:pan-steam 4s ease-in-out infinite}html[data-layout=nova][data-workspace-motion=calm] .nova-pan-visual .pan-flow{animation-duration:18s!important}html[data-layout=nova][data-workspace-motion=calm] .nova-pan-visual :is(.pan-led,.pan-cloud,.pan-steam){animation:none!important}}
+@keyframes pan-flow{to{stroke-dashoffset:-100}}@keyframes pan-led{from{opacity:.4}to{opacity:1}}@keyframes pan-cloud{to{transform:translateX(9px)}}@keyframes pan-steam{0%,100%{opacity:.2;transform:translateY(1px)}50%{opacity:.8;transform:translateY(-3px)}}
+html[data-layout=nova][data-workspace-motion=off] .nova-pan-visual *,html[data-layout=nova] .nova-pan-visual[data-pan-paused=true] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){html[data-layout=nova] .nova-pan-visual *{animation:none!important;transition:none!important}html[data-layout=nova] .nova-pan-motion{display:none!important}}
+/* Use the actual available workspace width, not the physical device alone. */
+@container(max-width:780px){
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'actions' 'art'!important;grid-template-rows:auto auto auto!important;min-height:0!important;padding:16px 16px 0!important;gap:8px!important;background:linear-gradient(180deg,var(--pan-wall-light),var(--pan-wall))!important}
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 32px)!important;max-width:none!important;height:auto!important;aspect-ratio:3.2!important;min-height:0!important;margin:0 -16px!important;grid-area:art!important;justify-self:start!important;align-self:end!important}
+ html[data-layout=nova] .nova-pan-scene{mask-image:none;-webkit-mask-image:none}html[data-layout=nova] .nova-pan-motion:not([hidden]){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important}
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important}
+}
+@media(max-width:760px){
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'actions' 'art'!important;grid-template-rows:auto auto auto!important;min-height:0!important;padding:14px 14px 0!important;gap:8px!important;background:linear-gradient(180deg,var(--pan-wall-light),var(--pan-wall))!important}
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 28px)!important;height:auto!important;aspect-ratio:3.2!important;min-height:0!important;margin:0 -14px!important;grid-area:art!important;justify-self:start!important;align-self:end!important}
+ html[data-layout=nova] .nova-pan-scene{mask-image:none;-webkit-mask-image:none}html[data-layout=nova] .nova-pan-motion:not([hidden]){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important}
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important}
+}
+
+/* Keep the actual controls readable and compact. */
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) .btn.secondary{background:var(--pan-control)!important;color:var(--pan-ink)!important;border-color:var(--pan-border)!important;}
+@media(max-width:760px){
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .subx-top-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;max-width:none!important;justify-self:stretch!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .subx-top-actions>.btn{width:100%!important;max-width:none!important;min-width:0!important;justify-content:center!important;margin:0!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nx-page-actions{width:100%!important;max-width:none!important;}
+}
+
+/* The floor belongs to the entire header, rather than a rectangular image. */
+html[data-layout=nova] .pan-floor-fill{display:none}
+@container(max-width:780px){html[data-layout=nova] .pan-floor-fill{display:inline}}
+@media(max-width:760px){html[data-layout=nova] .pan-floor-fill{display:inline}}
+
+/* Reseller mobile cards: reserve the entire grid track for metric text. */
+@media(max-width:760px){
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;align-content:start!important;align-items:start!important;min-height:110px!important;min-width:0!important;padding:12px!important;gap:0!important;position:relative!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>.np-dashboard-glyph{display:none!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>.nx-metric-icon{position:absolute!important;top:10px!important;right:10px!important;left:auto!important;width:26px!important;height:26px!important;display:grid!important;place-items:center!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>.nx-metric-icon>i{display:inline-block!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>div{grid-column:1!important;grid-row:1!important;min-width:0!important;width:100%!important;max-width:none!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>div>span{display:block!important;min-height:32px!important;padding-right:30px!important;font-size:11px!important;line-height:1.35!important;word-break:normal!important;overflow-wrap:normal!important;white-space:normal!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>div>strong{font-size:clamp(18px,5vw,25px)!important;line-height:1.2!important;word-break:normal!important;overflow-wrap:break-word!important;}
+html[data-layout=nova][data-theme] body[data-page].rp-tenant-page #main-content #nx-dashboard.rd-dashboard .nx-metric>div>small{width:100%!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;}
+}
+
+/* Login-room geometry with a quieter workspace palette. */
+html[data-layout=nova][data-theme=light]{--pan-wall:#e9e5e8;--pan-wall-light:#f6f4f7;--pan-floor:#d8cdd4;--pan-trim:#c5b7c5;--pan-furniture:#b7a2ad;--pan-furniture-top:#cdb9bc;--pan-lamp:#c5a18c;--pan-curtain:#bfb0c8;--pan-chair:#a79ab9}
+html[data-layout=nova][data-theme=dark]{--pan-wall:#2d293c;--pan-wall-light:#222436;--pan-floor:#342e40;--pan-furniture:#66546c;--pan-furniture-top:#91767e;--pan-lamp:#c39572}
+html[data-layout=nova] .pan-lamp-halo{opacity:.12}html[data-layout=nova] .pan-lamp-cone{opacity:0}html[data-layout=nova][data-theme=dark] .pan-lamp-halo{opacity:1}html[data-layout=nova][data-theme=dark] .pan-lamp-cone{opacity:.24}html[data-layout=nova][data-theme=dark] .pan-lamp-edge{stroke:#ffe2a5;stroke-width:2.6}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;inset:auto!important;align-self:stretch!important;justify-self:stretch!important;aspect-ratio:auto!important;display:block!important;position:absolute!important;bottom:0!important;right:0!important;transform:none!important;margin:0!important;padding:0!important;opacity:1!important}
+@media(min-width:761px){html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{min-height:206px!important;grid-template-columns:minmax(0,40%) minmax(0,1fr)!important;background:linear-gradient(90deg,var(--pan-wall-light) 0%,var(--pan-wall-light) 30%,transparent 68%),linear-gradient(to bottom,var(--pan-wall) 0% 77%,var(--pan-floor) 77% 100%)!important}html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{width:62%!important}html[data-layout=nova] .nova-pan-scene{mask-image:linear-gradient(90deg,transparent 0%,#000 7%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 7%)}}
+@container(max-width:780px){html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{min-height:0!important;grid-template-columns:minmax(0,1fr)!important;background:linear-gradient(180deg,var(--pan-wall-light),var(--pan-wall))!important}html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header>.nova-pan-visual{width:calc(100% + 32px)!important}html[data-layout=nova] .nova-pan-scene{mask-image:none;-webkit-mask-image:none}}
+@media(max-width:760px){html[data-layout=nova] .nova-pan-scene{mask-image:none;-webkit-mask-image:none}}
+
+/* Room Studio: a stable stage, with one shared floor and no in-header motion control. */
+html[data-layout=nova] .nova-pan-motion{display:none!important}
+html[data-layout=nova][data-theme=light]{--pan-wall:#e8e2ea;--pan-wall-light:#f5f1f7;--pan-floor:#d4c8d5;--pan-trim:#bfb3c5;--pan-furniture:#b6a1af;--pan-furniture-top:#c9b2b7;--pan-chair:#a998be;--pan-lamp:#cba38f}
+html[data-layout=nova][data-theme=dark]{--pan-wall:#30283e;--pan-wall-light:#222337;--pan-floor:#352d43;--pan-trim:#4e4158;--pan-furniture:#69556d;--pan-furniture-top:#977c89;--pan-chair:#81709b;--pan-lamp:#c39775}
+html[data-layout=nova] .nova-pan-scene{mask-image:linear-gradient(90deg,transparent 0%,#000 10%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 10%)}
+html[data-layout=nova][data-theme=dark] .pan-lamp-cone{opacity:.16}html[data-layout=nova][data-theme=dark] .pan-lamp-halo{opacity:.9}
+
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,39%) minmax(0,1fr)!important;min-height:clamp(184px,15.5vw,242px)!important;padding:20px 24px!important;background:linear-gradient(90deg,var(--pan-wall-light) 0%,var(--pan-wall-light) 31%,transparent 61%),linear-gradient(to bottom,var(--pan-wall-light) 0%,var(--pan-wall) 77.5%,var(--pan-floor) 77.5%)!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{width:63%!important;inset:0 0 0 auto!important;height:100%!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{position:absolute!important;inset:auto 0 0 auto!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;aspect-ratio:auto!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){max-width:100%!important}
+
+@container(max-width:780px){
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'art' 'copy' 'actions'!important;grid-template-rows:auto auto auto!important;align-content:start!important;align-items:start!important;min-height:0!important;padding:0 14px 14px!important;gap:8px!important;background:linear-gradient(var(--pan-wall),var(--pan-wall-light) 58%)!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 28px)!important;height:auto!important;aspect-ratio:3.2!important;max-height:170px!important;margin:0 -14px!important;grid-area:art!important;justify-self:stretch!important;align-self:start!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{position:absolute!important;inset:0!important;mask-image:none!important;-webkit-mask-image:none!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){align-self:start!important;margin-top:4px!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions,.ag-hero-help){width:100%!important;max-width:100%!important;justify-self:stretch!important;gap:7px!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important;max-width:100%!important}
+}
+
+@media(max-width:760px){
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'art' 'copy' 'actions'!important;grid-template-rows:auto auto auto!important;align-content:start!important;align-items:start!important;min-height:0!important;padding:0 14px 14px!important;gap:8px!important;background:linear-gradient(var(--pan-wall),var(--pan-wall-light) 58%)!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 28px)!important;height:auto!important;aspect-ratio:3.2!important;max-height:170px!important;margin:0 -14px!important;grid-area:art!important;justify-self:stretch!important;align-self:start!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{position:absolute!important;inset:0!important;mask-image:none!important;-webkit-mask-image:none!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){align-self:start!important;margin-top:4px!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions,.ag-hero-help){width:100%!important;max-width:100%!important;justify-self:stretch!important;gap:7px!important}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important;max-width:100%!important}
+}
+
+/* One continuous room, with shared typographic rhythm. */
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{
+ grid-template-columns:minmax(0,40%) minmax(0,1fr)!important;
+ min-height:clamp(190px,15vw,224px)!important;
+ padding:22px 26px!important;gap:9px 0!important;
+ background:linear-gradient(105deg,var(--pan-wall-light) 0%,var(--pan-wall-light) 28%,var(--pan-wall) 100%)!important;
+}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{width:65%!important;overflow:visible!important;inset:0 0 0 auto!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{mask-image:none!important;-webkit-mask-image:none!important;overflow:visible!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){align-self:end!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:5px!important;font-family:inherit!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) :is(.ws-eyebrow,.nova-console-eyebrow,.nodes-kicker,.awg-kicker,.ag-kicker,.nsr-kicker,.logs-kicker,.bk-kicker,.nset-kicker,.api-studio-kicker,.nuh-kicker,.nv-kicker,.rd-eyebrow,.np-kicker){font-size:10px!important;line-height:1.4!important;font-weight:600!important;letter-spacing:.105em!important;color:var(--pan-accent)!important;margin:0!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) h1{font-size:clamp(24px,2vw,30px)!important;font-weight:650!important;line-height:1.18!important;letter-spacing:-.025em!important;margin:2px 0 3px!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) p{font-size:13px!important;font-weight:400!important;line-height:1.55!important;letter-spacing:0!important;margin:3px 0!important;max-width:52ch!important;word-break:normal!important;overflow-wrap:break-word!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions,.ag-hero-help){gap:8px!important;align-items:center!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .peer-hero-live{min-height:34px!important;height:auto!important;padding:7px 10px!important;gap:7px!important;font-weight:500!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .peer-hero-live :is(b,small){font-weight:500!important;line-height:1.35!important;}
+/* Text-only headers should center the content, not reserve an empty action row. */
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header:not(:has(> :is(.nuh-actions,.nv-hero-actions,.ag-hero-help))){grid-template-areas:'copy art'!important;grid-template-rows:auto!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header:not(:has(> :is(.nuh-actions,.nv-hero-actions,.ag-hero-help))) > :is(.nuh-copy,.nv-hero-copy){align-self:center!important;}
+@container(max-width:780px){
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'art' 'copy' 'actions'!important;grid-template-rows:auto auto auto!important;min-height:0!important;padding:0 14px 14px!important;gap:9px!important;background:var(--pan-wall-light)!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header:not(:has(> :is(.nuh-actions,.nv-hero-actions,.ag-hero-help))){grid-template-areas:'art' 'copy'!important;grid-template-rows:auto auto!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 28px)!important;height:auto!important;aspect-ratio:3.2!important;max-height:170px!important;margin:0 -14px!important;overflow:hidden!important;grid-area:art!important;background:linear-gradient(105deg,var(--pan-wall-light),var(--pan-wall))!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{inset:0!important;overflow:hidden!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header .pan-ground{mask:none!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){align-self:start!important;margin:0!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) h1{font-size:24px!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important;}
+}
+@media(max-width:760px){
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'art' 'copy' 'actions'!important;grid-template-rows:auto auto auto!important;min-height:0!important;padding:0 14px 14px!important;gap:9px!important;background:var(--pan-wall-light)!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header:not(:has(> :is(.nuh-actions,.nv-hero-actions,.ag-hero-help))){grid-template-areas:'art' 'copy'!important;grid-template-rows:auto auto!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 28px)!important;height:auto!important;aspect-ratio:3.2!important;max-height:170px!important;margin:0 -14px!important;overflow:hidden!important;grid-area:art!important;background:linear-gradient(105deg,var(--pan-wall-light),var(--pan-wall))!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{inset:0!important;overflow:hidden!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header .pan-ground{mask:none!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){align-self:start!important;margin:0!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) h1{font-size:24px!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important;}
+}
+@media(min-width:761px) and (max-width:980px){
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'art' 'copy' 'actions'!important;grid-template-rows:auto auto auto!important;min-height:0!important;padding:0 14px 14px!important;gap:9px!important;background:var(--pan-wall-light)!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header:not(:has(> :is(.nuh-actions,.nv-hero-actions,.ag-hero-help))){grid-template-areas:'art' 'copy'!important;grid-template-rows:auto auto!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{position:relative!important;inset:auto!important;width:calc(100% + 28px)!important;height:auto!important;aspect-ratio:3.2!important;max-height:170px!important;margin:0 -14px!important;overflow:hidden!important;grid-area:art!important;background:linear-gradient(105deg,var(--pan-wall-light),var(--pan-wall))!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual > svg.nova-pan-scene{inset:0!important;overflow:hidden!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header .pan-ground{mask:none!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-copy,.nv-hero-copy){align-self:start!important;margin:0!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header :is(.nuh-copy,.nv-hero-copy) h1{font-size:24px!important;}
+html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > :is(.nuh-actions,.nv-hero-actions) > :is(a,button){min-height:44px!important;}
+}
+
+/* Ambient light and weather. Geometry remains fixed at every viewport. */
+html[data-layout=nova] .nova-pan-visual .pan-star{opacity:.76}
+html[data-layout=nova] .nova-pan-visual .pan-window-reflection{opacity:.085}
+html[data-layout=nova][data-theme=dark] .nova-pan-visual .pan-window-reflection{opacity:.055}
+html[data-layout=nova] .nova-pan-visual .pan-screen-reflection{opacity:.055}
+html[data-layout=nova] .nova-pan-visual .pan-lamp-pool{opacity:0}
+html[data-layout=nova][data-theme=light] .nova-pan-visual .pan-lamp-halo{opacity:0}
+html[data-layout=nova][data-theme=dark] .nova-pan-visual .pan-lamp-halo{opacity:.82}
+html[data-layout=nova][data-theme=dark] .nova-pan-visual .pan-lamp-cone{opacity:.17}
+html[data-layout=nova][data-theme=dark] .nova-pan-visual .pan-lamp-pool{opacity:.46}
+html[data-layout=nova][data-theme=dark] .nova-pan-visual .pan-lamp-edge{opacity:.94}
+@keyframes nova-pan-cloud-near{0%,100%{transform:translateX(-12px)}50%{transform:translateX(30px)}}
+@keyframes nova-pan-cloud-far{0%,100%{transform:translateX(14px)}50%{transform:translateX(-20px)}}
+@keyframes nova-pan-star{0%,100%{opacity:.22}38%{opacity:1}68%{opacity:.48}}
+@keyframes nova-pan-lamp-halo{0%,100%{opacity:.48}50%{opacity:1}}
+@keyframes nova-pan-lamp-cone{0%,100%{opacity:.10}50%{opacity:.28}}
+@keyframes nova-pan-lamp-pool{0%,100%{opacity:.23}50%{opacity:.65}}
+@keyframes nova-pan-lamp-edge{0%,100%{opacity:.9}50%{opacity:1}}
+@keyframes nova-pan-screen-beacon{0%,100%{opacity:.62}50%{opacity:1}}
+@keyframes nova-pan-screen-reflection{0%,100%{opacity:.035}50%{opacity:.09}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova][data-theme=light][data-workspace-motion=dynamic] .nova-pan-visual .pan-cloud-near{animation:nova-pan-cloud-near 16s ease-in-out infinite}
+ html[data-layout=nova][data-theme=light][data-workspace-motion=dynamic] .nova-pan-visual .pan-cloud-far{animation:nova-pan-cloud-far 27s ease-in-out -7s infinite}
+ html[data-layout=nova][data-theme=dark][data-workspace-motion=dynamic] .nova-pan-visual .pan-star{animation:nova-pan-star var(--pan-star-period,9s) ease-in-out var(--pan-star-delay,0s) infinite}
+ html[data-layout=nova][data-theme=dark][data-workspace-motion=dynamic] .nova-pan-visual .pan-lamp-halo{animation:nova-pan-lamp-halo 8s ease-in-out -2s infinite}
+ html[data-layout=nova][data-theme=dark][data-workspace-motion=dynamic] .nova-pan-visual .pan-lamp-cone{animation:nova-pan-lamp-cone 8s ease-in-out -2s infinite}
+ html[data-layout=nova][data-theme=dark][data-workspace-motion=dynamic] .nova-pan-visual .pan-lamp-pool{animation:nova-pan-lamp-pool 8s ease-in-out -2s infinite}
+ html[data-layout=nova][data-theme=dark][data-workspace-motion=dynamic] .nova-pan-visual .pan-lamp-edge{animation:nova-pan-lamp-edge 8s ease-in-out -2s infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic] .nova-pan-visual .pan-screen-beacon{animation:nova-pan-screen-beacon 7s ease-in-out infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic] .nova-pan-visual .pan-screen-reflection{animation:nova-pan-screen-reflection 19s ease-in-out infinite}
+}
+/* The existing adaptive controller sets this on background tabs. Do not pause real UI operations. */
+html[data-layout=nova][data-nova-paused=true] .nova-pan-visual *{animation-play-state:paused!important}
+
+/* Seasonal room system — workspace artwork only; no real weather or location data. */
+html[data-layout=nova] .nova-pan-visual {
+ --pan-overcast-sky:#526077;--pan-weather-cloud:#73798e;--pan-rain:#b4c6df;--pan-snow:#dce3f1;
+}
+html[data-layout=nova][data-theme=light] .nova-pan-visual {
+ --pan-overcast-sky:#a8b5c8;--pan-weather-cloud:#d7dce7;--pan-rain:#566e8c;--pan-snow:#f6f6fb;
+}
+html[data-layout=nova] .nova-pan-visual :is(.pan-weather-overcast,.pan-weather-rain,.pan-weather-snow,.pan-winter-snowcap,.pan-season-winter,.pan-season-summer){display:none}
+html[data-layout=nova][data-nova-weather=cloudy] .nova-pan-visual .pan-weather-overcast,
+html[data-layout=nova][data-nova-weather=rain] .nova-pan-visual :is(.pan-weather-overcast,.pan-weather-rain),
+html[data-layout=nova][data-nova-weather=snow] .nova-pan-visual :is(.pan-weather-overcast,.pan-weather-snow),
+html[data-layout=nova][data-nova-season=winter] .nova-pan-visual :is(.pan-winter-snowcap,.pan-season-winter),
+html[data-layout=nova][data-nova-season=summer] .nova-pan-visual .pan-season-summer{display:inline}
+html[data-layout=nova][data-nova-weather]:not([data-nova-weather=clear]) .nova-pan-visual :is(.pan-day,.pan-night){opacity:.16}
+html[data-layout=nova][data-nova-season=winter] .nova-pan-visual .pan-cabinet-doors,
+html[data-layout=nova][data-nova-season=summer] .nova-pan-visual .pan-cabinet-equipment{display:none}
+html[data-layout=nova][data-nova-season=autumn] .nova-pan-visual{--pan-hill:#6f746f}
+html[data-layout=nova][data-theme=light][data-nova-season=autumn] .nova-pan-visual{--pan-hill:#a19d81}
+html[data-layout=nova][data-nova-season=spring] .nova-pan-visual{--pan-hill:#526f70}
+html[data-layout=nova][data-theme=light][data-nova-season=spring] .nova-pan-visual{--pan-hill:#83a69a}
+html[data-layout=nova][data-nova-season=winter] .nova-pan-visual{--pan-hill:#637487}
+html[data-layout=nova][data-theme=light][data-nova-season=winter] .nova-pan-visual{--pan-hill:#a0b1c1}
+@keyframes nova-season-rain{from{translate:5px -20px}to{translate:-3px 20px}}
+@keyframes nova-season-snow{0%{translate:-3px -12px;opacity:0}15%,80%{opacity:.85}100%{translate:5px 20px;opacity:0}}
+@keyframes nova-season-cloud{0%,100%{translate:-7px 0}50%{translate:8px 0}}
+@keyframes nova-season-fire{0%,100%{opacity:.74;scale:1 .83}50%{opacity:1;scale:1 1}}
+@keyframes nova-season-ember{0%,100%{opacity:.22}50%{opacity:.53}}
+@keyframes nova-season-fan{to{rotate:360deg}}
+html[data-layout=nova] .nova-pan-visual .pan-fire-flame{transform-box:fill-box;transform-origin:center bottom}
+html[data-layout=nova] .nova-pan-visual .pan-fan-rotor{transform-origin:0 0}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-weather=rain] .nova-pan-visual .pan-rain-band{animation:nova-season-rain 1.4s linear var(--rain-delay,0s) infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-weather=snow] .nova-pan-visual .pan-snowflake{animation:nova-season-snow var(--flake-speed,6s) linear var(--flake-delay,0s) infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic]:not([data-nova-weather=clear]) .nova-pan-visual .pan-overcast-cloud{animation:nova-season-cloud 22s ease-in-out infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-season=winter] .nova-pan-visual .pan-fire-flame{animation:nova-season-fire 3.1s ease-in-out infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-season=winter] .nova-pan-visual .pan-fire-glow{animation:nova-season-ember 3.1s ease-in-out infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-season=summer] .nova-pan-visual .pan-fan-rotor{animation:nova-season-fan 3.4s linear infinite}
+}
+/* Prevent unusually tall action areas from making scenery overlap the copy. */
+@media(min-width:981px){
+ html[data-layout=nova][data-theme][data-design] body[data-page] #main-content :is(.nova-pan-header,#nova-pan-specificity):is(.nova-pan-header,#nova-pan-specificity-2).nova-pan-header > .nova-pan-visual{max-height:260px!important;top:auto!important;bottom:0!important}
+}
+
+/* Seasonal E: glass layers and physically grounded winter mantel. */
+html[data-layout=nova] .nova-pan-visual{--pan-mountain-snow:#9daabe;--pan-glass-wet:#b9d5ef}
+html[data-layout=nova][data-theme=light] .nova-pan-visual{--pan-mountain-snow:#dce4ef;--pan-glass-wet:#7a9ab8}
+html[data-layout=nova] .nova-pan-visual :is(.pan-glass-rain,.pan-glass-frost){display:none}
+html[data-layout=nova][data-nova-weather=rain] .nova-pan-visual .pan-glass-rain,
+html[data-layout=nova][data-nova-weather=snow] .nova-pan-visual .pan-glass-frost{display:inline}
+html[data-layout=nova][data-nova-season=winter] .nova-pan-visual :is(.pan-mantel-plant,.pan-cabinet-equipment){display:none}
+html[data-layout=nova][data-nova-weather]:not([data-nova-weather=clear]) .nova-pan-visual :is(.pan-day,.pan-night){opacity:0}
+html[data-layout=nova] .nova-pan-visual :is(.pan-fire-tongue,.pan-fire-inner){transform-box:fill-box;transform-origin:center bottom}
+@keyframes nova-e-flame{0%,100%{transform:scale(.92,.88) skewX(-4deg);opacity:.83}43%{transform:scale(1.04,1) skewX(4deg);opacity:1}72%{transform:scale(.95,.94) skewX(-2deg);opacity:.91}}
+@keyframes nova-e-glass-drop{0%,100%{transform:translateY(0);opacity:.25}25%{opacity:.85}80%{transform:translateY(9px);opacity:.4}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-season=winter] .nova-pan-visual :is(.pan-fire-tongue,.pan-fire-inner){animation:nova-e-flame var(--fire-speed,3.4s) ease-in-out var(--fire-delay,0s) infinite}
+ html[data-layout=nova][data-workspace-motion=dynamic][data-nova-weather=rain] .nova-pan-visual .pan-glass-drop{animation:nova-e-glass-drop 10s ease-in-out var(--glass-delay,0s) infinite}
+}
