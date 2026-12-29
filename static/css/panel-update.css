@@ -174,3 +174,70 @@ html[data-theme=dark][data-design] body #panel-update-modal .pu-revert :is(butto
   html[data-theme][data-design] body #panel-update-modal .pu-revert select {flex-basis:100%}
   html[data-theme][data-design] body #panel-update-modal .pu-revert :is(button,a) {flex:1}
 }
+
+/* Classic layouts retain their own colors and explicit grid tracks.
+   Nova's two-card layout is defined in nova-resource-update.css. */
+html[data-layout=nova] #panel-update-modal .pu-major-card .pu-target-icon>i{display:none!important}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main{
+  display:grid!important;grid-template-columns:38px minmax(0,1fr) max-content!important;
+  grid-template-rows:auto;align-items:center;gap:12px!important;min-width:0;
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main>.pu-target-icon{
+  grid-column:1;grid-row:1;display:grid;place-items:center;flex:none
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main>.pu-target-copy{
+  grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere;line-height:1.45
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main>.pu-update-btn{
+  grid-column:3!important;grid-row:1;justify-self:end;width:auto!important;max-width:100%;
+  min-width:0;white-space:normal;text-align:center;min-height:40px!important;margin:0!important;
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-major-card{
+  border-block-start:1px solid var(--ui-control-line,var(--ws-line,#d0dbe6));
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-major-card .pu-versions{
+  display:block;line-height:1.5;font-size:12px!important;white-space:normal;
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-title{flex-wrap:wrap}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main .pu-update-btn:disabled,
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-update-all:disabled{
+  background:var(--pu-disabled-bg)!important;color:var(--pu-disabled-ink)!important;
+  border:1px solid var(--pu-field-line)!important;opacity:1!important;box-shadow:none!important;
+}
+html:not([data-layout=nova])[data-theme=light] #panel-update-modal{
+  --pu-field:#fff;--pu-field-ink:#26364b;--pu-field-line:#b8c5d3;--pu-disabled-bg:#e9edf3;--pu-disabled-ink:#637286;
+  --pu-scroll:#a3afbf;--pu-scroll-track:#edf1f5;color-scheme:light;
+}
+html:not([data-layout=nova])[data-theme=dark] #panel-update-modal{
+  --pu-field:#131b26;--pu-field-ink:#e7edf5;--pu-field-line:#445469;--pu-disabled-bg:#222e3c;--pu-disabled-ink:#a2b3c5;
+  --pu-scroll:#64778e;--pu-scroll-track:#111b26;color-scheme:dark;
+}
+html[data-layout=legacy][data-theme=dark] #panel-update-modal{--pu-field:#14232b;--pu-field-line:#405563;--pu-disabled-bg:#20333e;--pu-scroll-track:#14232b}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-revert select{
+  background:var(--pu-field)!important;color:var(--pu-field-ink)!important;border-color:var(--pu-field-line)!important;
+  color-scheme:inherit;text-overflow:ellipsis;max-width:100%;min-width:0;
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-revert select option{
+  background:var(--pu-field);color:var(--pu-field-ink);
+}
+html:not([data-layout=nova])[data-theme] body #panel-update-modal :is(.pu-body,.pu-content,#pu-log-output){
+  scrollbar-width:thin;scrollbar-color:var(--pu-scroll) var(--pu-scroll-track);
+}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal :is(.pu-head,.pu-summary,.pu-foot){flex:none}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-progress-top{align-items:flex-start}
+html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-progress-top>span{min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px), (max-height:480px) and (max-width:960px){
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main{
+    grid-template-columns:34px minmax(0,1fr)!important;grid-template-rows:auto auto;
+  }
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-target-main>.pu-update-btn{
+    grid-column:1/-1!important;grid-row:2;justify-self:stretch;width:100%!important;min-height:44px!important;
+  }
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-summary{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;gap:8px!important
+  }
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-summary>div:nth-child(2){display:flex!important}
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-summary>div{flex-direction:column!important;align-items:flex-start!important;gap:2px!important}
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-safety span{display:inline!important}
+  html:not([data-layout=nova])[data-theme][data-design] body #panel-update-modal .pu-dialog{width:100%!important;max-height:100%!important;margin:0!important;border-radius:0!important}
+}

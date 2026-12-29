@@ -1,0 +1,45 @@
+
+.public-portal-mark{width:1.35em;height:1.35em;flex:none;vertical-align:middle}.public-portal-mark+i{display:none!important}.public-portal-artwork{position:relative;display:flex;justify-content:flex-end;align-items:center;grid-column:1/-1;flex:0 0 auto;pointer-events:none;color:var(--accent,#8874da);opacity:.85}.public-portal-art{width:clamp(100px,14vw,176px);height:auto;max-width:100%}.public-portal-artwork:first-child{float:right;margin:0 0 6px 14px}.portal-hero>.public-portal-artwork{order:3;margin:0}.portal-flow{animation:public-flow 3s linear infinite}@keyframes public-flow{0%{transform:translateX(0);opacity:0}20%{opacity:1}85%{opacity:1}100%{transform:translateX(30px);opacity:0}}html[data-peer-animated=false] .portal-flow,html[data-motion=off] .portal-flow,html[data-motion=minimal] .portal-flow{animation:none}html[data-motion=off] .portal-flow{opacity:0}@media(prefers-reduced-motion:reduce){.portal-flow{animation:none!important}}@media(max-width:600px){.public-portal-artwork:first-child{float:none;margin:0;justify-content:flex-end}.public-portal-art{width:100px}.portal-hero>.public-portal-artwork{display:none}}
+
+.public-action-glyph{width:1.2em;height:1.2em;flex:none;vertical-align:middle}.public-action-glyph+i{display:none!important}.portal-hero>.public-portal-artwork{flex:0 0 auto}.template-compact .public-portal-artwork{grid-column:1/-1;margin:0;max-height:60px}.template-compact .public-portal-artwork .public-portal-art{width:115px}.template-minimal .public-portal-artwork{opacity:.65}.template-minimal .public-portal-artwork .public-portal-art{width:105px}.template-pro .public-portal-artwork .public-portal-art{width:clamp(125px,16vw,190px)}@media(max-width:600px){.portal-hero>.public-portal-artwork{display:flex;justify-content:center;order:1;grid-column:1/-1}.portal-hero>.public-portal-artwork .public-portal-art{width:100px}.portal-hero>.portal-actions{order:2}}
+.public-connection-art{float:none!important;margin:12px 0 0!important;display:flex!important;align-items:center;justify-content:flex-end;max-height:82px;overflow:hidden;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);padding-top:10px}.public-connection-art .public-portal-art{width:clamp(88px,14vw,150px);max-height:70px}.config-card>.public-connection-art{float:right!important;border:0;padding:0;margin:0 0 8px 12px!important;max-width:34%}.config-card>.public-connection-art svg{width:100%}@media(max-width:480px){.config-card>.public-connection-art{max-width:28%}.public-connection-art .public-portal-art{max-height:48px}}html[data-motion=off] .public-connection-art,html[data-peer-animated=false] .public-connection-art{animation:none}
+.public-connection-art{display:none!important}
+.public-action-glyph{display:inline-block;width:20px!important;height:20px!important;flex:0 0 20px;vertical-align:middle;stroke:currentColor;overflow:visible}
+.loc-actions .loc-btn .public-action-glyph,.loc-actions .loc-download .public-action-glyph{width:20px!important;height:20px!important;min-width:20px}
+.loc-actions .loc-btn,.portal-actions .icon-action{color:inherit;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.loc-actions .loc-download{color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 12%,transparent)!important;border-color:color-mix(in srgb,var(--accent) 37%,var(--line))!important}
+.loc-actions .loc-btn:hover,.portal-actions .icon-action:hover{transform:translateY(-1px);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.loc-actions .loc-btn:focus-visible,.portal-actions .icon-action:focus-visible,.config-actions :is(a,button):focus-visible{outline:2px solid var(--accent,#7398e8);outline-offset:3px}
+.portal-content{align-items:start}
+.configs,.config-card,.portal-hero,.hero-card,.stat-card,.metric-card,.quick-stats{animation:none!important}
+.configs::before,.configs::after,.config-card::before,.config-card::after,.portal-hero::before,.portal-hero::after,.hero-card::before,.hero-card::after,.stat-card::before,.stat-card::after{animation:none!important;pointer-events:none}
+.configs::after,.config-card::after,.portal-hero::after,.hero-card::after{content:none!important}
+.stat-head .public-action-glyph,.section-head .public-action-glyph,.install-card h2 .public-action-glyph{color:var(--accent);margin-inline-end:5px}
+.portal-copy h1,.brand-lockup h1{overflow-wrap:anywhere;letter-spacing:-.03em}
+.portal-actions,.hero-actions{flex-wrap:wrap}
+.loc-name{min-width:0;flex-wrap:wrap}
+.loc-title{overflow-wrap:anywhere}
+.loc-actions{justify-content:flex-end}
+.stat-body .ring{flex-shrink:0;animation:none!important}
+.stat-body .ring span{line-height:1!important;letter-spacing:0;font-variant-numeric:tabular-nums}
+.configs .loc-grid{margin-bottom:0}
+.portal-shell .configs{min-height:0!important}
+html[data-theme=light] .public-action-glyph{filter:none}
+@media(max-width:620px){.loc-actions .loc-btn{min-height:42px}.portal-actions .icon-action{min-height:42px}.portal-id,.portal-copy{min-width:0}.public-action-glyph{width:18px!important;height:18px!important}}
+@media(prefers-reduced-motion:reduce){.loc-actions .loc-btn,.portal-actions .icon-action{transition:none!important;transform:none!important}.live-bg *, .live-background{animation:none!important}}
+html[data-motion] body :is(.portal-hero,.portal-icon,.quick-stats article,.stat-card,.loc,.configs,.hero-card,.metric-card,.config-card,.glass-card){animation:none!important}
+html[data-layout][data-hero-style] body .portal-hero::before,html[data-layout][data-hero-style] body .portal-hero::after{content:none!important}
+html[data-layout][data-hero-style] body .portal-hero{position:relative;overflow:hidden}
+.portal-id .portal-icon,.brand-lockup .brand-icon{box-shadow:none!important}
+.loc .loc-main{min-width:0}
+.loc .loc-title{font-weight:700}
+.portal-content .configs .loc{padding:14px;min-height:0}
+.portal-content .loc-actions .loc-btn{border-radius:10px}
+.stats-grid .stat-card{min-height:0}
+.portal-content .stat-card .stat-head{font-size:.82rem}
+.config-card .section-heading{align-items:flex-start}
+.config-card .config-actions{gap:7px;flex-wrap:wrap}
+.config-card .qr-shell{overflow:hidden}
+.public-theme-glyph .public-sun{display:none}
+html[data-theme=dark] .public-theme-glyph .public-sun{display:inline}
+html[data-theme=dark] .public-theme-glyph .public-moon{display:none}

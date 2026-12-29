@@ -360,12 +360,12 @@ html[data-theme="dark"] .subx-config-row {
 html[data-theme="dark"] .subx-interface-card:has(input:checked) { background:rgba(45,212,191,.10) !important; border-color:#45c9a9 !important; }
 html[data-theme="dark"] .subx-interface-card .ifc-check { background:#0d1622 !important; border-color:#3a4e67 !important; }
 html[data-theme="dark"] .subx-interface-card:has(input:checked) .ifc-check { background:#45c9a9 !important; color:#07120f !important; }
-html[data-theme="dark"] .subx-mode-v2,
+html[data-theme="dark"] .subx-source-mode,
 html[data-theme="dark"] .subx-mode,
 html[data-theme="dark"] .subx-pick,
 html[data-theme="dark"] .group-btn,
 html[data-theme="dark"] .subx-action-btn { background:#182536 !important; border-color:#30445a !important; color:#dce6f1 !important; }
-html[data-theme="dark"] .subx-mode-v2.active,
+html[data-theme="dark"] .subx-source-mode.active,
 html[data-theme="dark"] .subx-mode.active,
 html[data-theme="dark"] .subx-pick.active { background:#26364a !important; color:#fff !important; }
 
@@ -619,7 +619,7 @@ html[data-theme="dark"] :where(.peerx-modal-head,.peerx-form-modal .modal-footer
   background:#12171d !important; border-color:#2f3944 !important;
 }
 
-html[data-theme="dark"] :where(.subx-interface-card,.subx-existing-section,.subx-existing-head,.subx-existing-toolbar,.subx-current-selected,.current-row,.subx-group-v2,.subx-inbound-chip,.subx-pill) {
+html[data-theme="dark"] :where(.subx-interface-card,.subx-existing-section,.subx-existing-head,.subx-existing-toolbar,.subx-current-selected,.current-row,.subx-source-group,.subx-inbound-chip,.subx-pill) {
   background:#141920 !important; border-color:#303a45 !important; color:#dfe5ea !important;
 }
 html[data-theme="dark"] .subx-interface-card:has(input:checked) {

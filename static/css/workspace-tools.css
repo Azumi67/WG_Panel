@@ -1,0 +1,189 @@
+.wg-workspace-tools{display:flex;gap:6px;align-items:center;flex:none}.wg-tool-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;min-height:38px;border:1px solid var(--line,#657087);border-radius:9px;color:var(--text,inherit);background:var(--card-bg,transparent);text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap}.wg-tool-glyph{display:none;width:22px;height:22px;flex:none}.wg-tool-button:hover,.wg-tool-button[aria-current=page]{background:var(--hover,var(--chip,#7e70a522));color:inherit}.wg-tool-button:focus-visible{outline:2px solid var(--pan-accent,#8e75e0);outline-offset:2px}html[data-layout=nova] .wg-tool-button{color:var(--pan-ink);border-color:var(--pan-border);background:var(--pan-control)}html[data-layout=nova] .wg-tool-button[aria-current=page]{border-color:var(--pan-accent);color:var(--pan-accent)}html[data-layout=nova] .wg-tool-glyph{display:inline-block;color:var(--pan-accent)}html[data-layout=nova] .wg-tool-button>i{display:none!important}html[data-layout=nova] .wg-report-icon .wg-tool-glyph{width:26px;height:26px}html:not([data-layout=nova]) .wg-report-icon .wg-tool-glyph{display:block}
+html[data-layout=legacy] .main>.wg-admin-tools-bar{display:flex!important;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card-bg)}html[data-layout=legacy] .wg-admin-tools-bar .nx-search-trigger{display:none}html[data-layout=legacy] .wg-admin-tools-bar .nx-topbar-actions{display:flex;align-items:center;gap:8px}html[data-layout=legacy] .wg-admin-tools-bar .nx-breadcrumb{display:flex;gap:8px;align-items:center}html[data-layout=legacy] .wg-admin-tools-bar .nx-icon-button{background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px;color:inherit}html[data-layout=legacy] .wg-admin-tools-bar .nova-bell-art{display:none}
+.wg-report-workspace{--wr-surface:var(--card-bg,var(--card,#fff));--wr-line:var(--line,#d8dce7);--wr-ink:var(--text,#202636);--wr-muted:var(--muted,#68748b);--wr-accent:var(--accent,#6b54d2);display:grid;gap:14px;color:var(--wr-ink)}html[data-layout=nova] .wg-report-workspace{--wr-surface:var(--pan-control);--wr-line:var(--pan-border);--wr-ink:var(--pan-ink);--wr-muted:var(--pan-muted);--wr-accent:var(--pan-accent)}.wg-report-workspace .wg-report-card{display:grid;gap:12px;border:1px solid var(--wr-line);background:var(--wr-surface);color:var(--wr-ink);padding:18px;border-radius:14px;min-width:0}.wg-report-workspace h2,.wg-report-workspace h3{margin:0;font-size:17px;line-height:1.25;color:inherit}.wg-report-workspace p{margin:4px 0 0;color:var(--wr-muted);line-height:1.5;font-size:13px}.wg-report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:12px}.wg-report-workspace .wg-report-metric{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:112px}.wg-report-metric>div{display:grid;gap:6px;min-width:0}.wg-report-metric small,.wg-report-metric span:not(.wg-report-icon){color:var(--wr-muted);font-size:12px;line-height:1.35}.wg-report-metric strong{font-size:clamp(20px,2vw,28px);line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.wg-report-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;color:var(--wr-accent);background:color-mix(in srgb,var(--wr-accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--wr-accent) 22%,transparent)}.wg-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.wg-report-table-wrap{overflow:auto}.wg-report-table{width:100%;border-collapse:collapse;text-align:start;font-size:13px}.wg-report-table th,.wg-report-table td{padding:12px 8px;border-bottom:1px solid var(--wr-line);text-align:start;vertical-align:middle}.wg-report-table th{font-size:11px;color:var(--wr-muted);text-transform:uppercase;letter-spacing:.04em}.wg-report-table td:last-child{text-align:end}.wg-report-status{font-size:11px;border:1px solid var(--wr-line);border-radius:7px;padding:4px 8px;white-space:nowrap}.wg-report-status.good{color:var(--ok,#16866c)}html[data-theme=dark] .wg-report-status.good{color:#9dd9c5}.wg-report-empty{display:grid;justify-items:center;text-align:center;gap:10px;padding:24px}.wg-role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.wg-role-grid>div{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;border:1px solid var(--wr-line);padding:12px;border-radius:10px}.wg-role-grid .wg-report-icon{grid-row:span 2}.wg-role-grid small,.wg-report-note{font-size:12px;color:var(--wr-muted)}.wg-staff-dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:0;border:1px solid var(--wr-line);border-radius:16px;background:var(--wr-surface);color:var(--wr-ink);box-shadow:0 18px 65px #0005}.wg-staff-dialog::backdrop{background:#10132499;backdrop-filter:blur(3px)}.wg-staff-form{display:grid;gap:15px;padding:22px;margin:0}.wg-staff-form label{display:grid;gap:6px;font-size:13px;font-weight:600}.wg-staff-form .input{width:100%;min-height:42px;box-sizing:border-box;color:var(--wr-ink);background:var(--wr-surface);border:1px solid var(--wr-line)}.wg-staff-form footer{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--wr-line);padding-top:14px}.wg-report-workspace .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;min-height:38px;align-self:center}.wg-report-workspace .btn.secondary{color:var(--wr-ink);border:1px solid var(--wr-line);background:transparent}.wg-report-workspace a:not(.btn){color:var(--wr-accent)}
+.wg-finance-period{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.wg-finance-period label{display:flex;align-items:center;gap:10px}.wg-finance-period .input{min-width:130px}.wg-finance-period small{font-size:12px;color:var(--wr-muted)}.wg-finance-period .btn{min-height:36px}.wg-finance-split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}.wg-finance-chart{display:grid;gap:13px}.wg-finance-row{display:grid;grid-template-columns:72px minmax(40px,1fr) minmax(45px,auto);gap:10px;align-items:center;font-size:12px}.wg-finance-track{height:10px;display:flex;overflow:hidden;border-radius:5px;background:color-mix(in srgb,var(--wr-muted) 15%,transparent)}.wg-finance-track>span{height:100%;display:block;background:var(--wr-accent)}.wg-finance-track>span.addons{background:#59aa9b}.wg-finance-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--wr-muted)}.wg-finance-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--wr-accent);margin-right:4px}.wg-finance-legend i.addons{background:#59aa9b}.wg-finance-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--wr-line);font-size:13px}.wg-finance-line b{overflow-wrap:anywhere;text-align:end;font-variant-numeric:tabular-nums}.wg-finance-line span{color:var(--wr-muted)}.wg-currency-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.wg-currency-title small{color:var(--wr-muted)}
+@media(max-width:1100px){.nx-topbar .wg-tool-button span{display:none}.nx-topbar .wg-tool-button{min-width:36px;padding:6px}.nx-topbar .wg-tool-glyph{width:20px;height:20px}}@media(max-width:760px){.wg-mobile-topbar .wg-workspace-tools{margin-inline-start:auto}.wg-mobile-topbar .wg-tool-button{min-width:36px;padding:6px}.wg-mobile-topbar .wg-tool-button span{display:none}.wg-finance-split{grid-template-columns:minmax(0,1fr)}html[data-layout=legacy] .main>.wg-admin-tools-bar{display:none!important}.wg-report-workspace .wg-report-card{padding:14px}.wg-report-metric strong{font-size:23px}.wg-finance-row{grid-template-columns:60px minmax(30px,1fr) auto}.wg-report-heading{align-items:flex-start}}
+html[data-layout=nova][data-nova-daypart=day] .nova-pan-visual{--pan-sky:#b4cce4;--pan-far:#9eafc0;--pan-hill:#76949b}html[data-layout=nova][data-nova-daypart=night] .nova-pan-visual{--pan-sky:#253457;--pan-far:#4b5b78;--pan-hill:#3c5369}html[data-layout=nova][data-nova-daypart=day] .pan-day,html[data-layout=nova][data-nova-daypart=night] .pan-night{display:inline!important}html[data-layout=nova][data-nova-daypart=day] .pan-night,html[data-layout=nova][data-nova-daypart=night] .pan-day{display:none!important}
+html:not([data-layout=nova]) .wg-report-workspace .wg-workspace-hero .np-only{display:none!important}html:not([data-layout=nova]) .wg-report-workspace .wg-workspace-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}html:not([data-layout=nova]) .wg-workspace-hero .nuh-actions{display:flex;gap:8px;flex-wrap:wrap}html[data-layout=nova] .wg-report-workspace .wg-report-card .wg-report-icon{background:color-mix(in srgb,var(--pan-accent) 11%,var(--pan-wall-light));border-color:var(--pan-border)}@media(max-width:760px){.wg-mobile-topbar:has(.wg-workspace-tools) .wg-mobile-brand{margin:0 auto 0 8px!important;min-width:0}.wg-mobile-topbar:has(.wg-workspace-tools) .wg-mobile-brand strong{font-size:14px!important;white-space:nowrap}.wg-mobile-topbar .wg-workspace-tools{gap:4px}.wg-mobile-topbar .wg-tool-button{min-height:36px}.wg-mobile-topbar .wg-tool-button .wg-tool-glyph{width:18px;height:18px}}
+
+html body #wg-staff-dialog[open]{position:fixed!important;inset:0!important;margin:auto!important;transform:none!important;height:fit-content;max-height:calc(100dvh - 24px);width:min(480px,calc(100vw - 24px));box-sizing:border-box;overflow:auto}
+html body #nx-command[open]{position:fixed!important;inset:auto!important;left:var(--search-x,12px)!important;top:var(--search-y,12px)!important;margin:0!important;transform:none!important;box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-height:min(65dvh,520px);overflow:auto}
+html[data-layout=nova][data-theme=dark] .wg-report-workspace{--wr-surface:#191b2b;--wr-line:#34364b;--wr-ink:#f0edf8;--wr-muted:#b6bdd3;--wr-accent:#bfa9ef;--wr-inset:#202334}
+html[data-layout=nova][data-theme=light] .wg-report-workspace{--wr-surface:#fff;--wr-line:#dedbe8;--wr-ink:#292a3c;--wr-muted:#59637c;--wr-accent:#7055b5;--wr-inset:#f3f1f9}
+html[data-layout=nova] .wg-report-workspace .wg-report-card{background:var(--wr-surface)!important;border-color:var(--wr-line)!important;box-shadow:none!important;border-radius:15px!important}
+html[data-layout=nova] .wg-report-workspace .wg-report-metric{min-height:104px;position:relative;overflow:hidden;padding:16px 18px;align-items:center}
+html[data-layout=nova] .wg-report-workspace .wg-report-metric::before{content:'';position:absolute;inset:15px auto 15px 0;width:3px;border-radius:4px;background:var(--wr-accent);opacity:.65}
+html[data-layout=nova] .wg-report-workspace .wg-report-icon{width:48px;height:48px;background:none;border:0;color:var(--wr-accent);border-radius:0}
+html[data-layout=nova] .wg-report-workspace .wg-report-icon .wg-tool-glyph{width:36px;height:36px;fill:none!important;stroke:currentColor!important}
+html[data-layout=nova] .wg-report-workspace .wg-tool-glyph{fill:none!important;stroke:currentColor!important}
+html[data-layout=nova] .wg-money-overview .wg-report-metric,html[data-layout=nova] .wg-role-grid>div{background:var(--wr-inset)!important}
+html[data-layout=nova] .wg-finance-page .wg-money-overview{border-top:2px solid var(--wr-accent)!important}
+html[data-layout=nova] .wg-report-workspace .wg-report-card h2{font-size:17px;letter-spacing:-.015em}
+html[data-layout=nova] .wg-report-workspace .wg-finance-line{padding:12px 0}
+html[data-layout=nova] .wg-report-workspace .wg-finance-track{height:9px}
+.wg-report-help summary{cursor:pointer;font-weight:600;color:var(--wr-muted)}.wg-report-help p{max-width:85ch}.wg-finance-period label{white-space:nowrap}.wg-finance-period .input{width:auto}.wg-finance-period small{flex:1 1 240px}.wg-currency-title{flex-wrap:wrap}
+html[data-layout=nova] body #nx-command{background:var(--wr-surface,#191b2b);color:var(--pan-ink);border-color:var(--pan-border)}html[data-layout=nova][data-theme=light] body #nx-command{background:#fff}
+html[data-layout=nova] .wg-staff-dialog{background:var(--wr-surface)!important;color:var(--wr-ink)!important;border-color:var(--wr-line)!important}html[data-layout=nova] .wg-staff-form .input{background:var(--wr-inset)!important;color:var(--wr-ink)!important}
+
+html[data-layout=nova] .wg-finance-page{--wr-accent:#80cbb1}html[data-layout=nova][data-theme=light] .wg-finance-page{--wr-accent:#23765f}html[data-layout=nova] .wg-team-page{--wr-accent:#9ab8ec}html[data-layout=nova][data-theme=light] .wg-team-page{--wr-accent:#365e9e}html[data-layout=nova] .wg-report-workspace .wg-workspace-hero{min-height:112px!important;padding:18px 22px!important;display:flex!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}html[data-layout=nova] .wg-report-workspace .wg-workspace-hero .nova-pan-visual{display:none!important}html[data-layout=nova] .wg-report-workspace .wg-workspace-hero .nuh-copy,html[data-layout=nova] .wg-report-workspace .wg-workspace-hero .nuh-actions{position:relative!important;inset:auto!important;margin:0!important}html[data-layout=nova] .wg-report-workspace .wg-workspace-hero h1{color:var(--wr-accent)}html[data-layout=nova] .wg-report-workspace .wg-report-metric{min-height:72px;padding:10px 14px}html[data-layout=nova] .wg-report-workspace .wg-report-icon{width:34px;height:34px}html[data-layout=nova] .wg-report-workspace .wg-report-icon .wg-tool-glyph{width:28px;height:28px} .wg-finance-status{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--wr-muted)}.wg-finance-status a{color:var(--wr-accent)}.rp-compact-visibility{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-inline-start:auto;font-size:12px}.rp-compact-visibility .input{width:auto;min-width:120px}.rp-compact-visibility .reseller-visibility-status{font-size:11px}.rp-summary-strip .nb-health-grid{display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;width:100%}html body #nx-command[open]{right:auto!important;bottom:auto!important;z-index:10000!important;max-height:min(55dvh,440px)}html body #nx-command-results a{padding:8px 10px}
+html[data-layout=nova] .wg-team-page{--wr-accent:#6ca9e9}
+html[data-layout=nova] .wg-finance-page{--wr-accent:#40bc98}
+.wg-team-heading{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.wg-team-heading h1{font-size:clamp(20px,2.1vw,27px);margin:0;line-height:1.15}
+.wg-team-login{grid-template-columns:minmax(0,1fr) minmax(260px,1fr);align-items:center}
+.wg-team-link{display:flex;align-items:end;gap:8px;min-width:0}
+.wg-team-link label,.wg-team-link input{flex:1;min-width:0;width:100%}
+.wg-team-chips,.wg-team-actions{display:flex;flex-wrap:wrap;gap:5px}
+.wg-team-chips span,.wg-team-badge{border:1px solid var(--wr-line,var(--line,#8795a4));border-radius:8px;padding:4px 8px;font-size:11px}
+.wg-team-actions form{margin:0}
+.wg-team-actions .btn{font-size:12px;min-height:32px;padding:6px 9px}
+.wg-team-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0;padding:0;margin:0}
+.wg-team-permissions[hidden],.wg-staff-form [hidden]{display:none!important}
+.wg-team-permissions legend{font-weight:650;font-size:14px;margin-bottom:8px}
+.wg-team-permission-group{display:grid;gap:8px;border:1px solid var(--wr-line);padding:10px;border-radius:10px;align-content:start}
+.wg-staff-form .wg-team-permission-group label{display:flex;align-items:start;gap:7px;font-size:12px;font-weight:400}
+.wg-team-permission-group input{accent-color:var(--wr-accent);margin:2px 0;flex:none}
+html body .wg-team-page #wg-staff-dialog[open]{width:min(660px,calc(100vw - 24px))}
+.wg-team-issued{border-color:var(--wr-accent)!important}
+html[data-team-workspace] .nx-topbar-actions [data-account-open],html[data-team-workspace] #panel-notifications,html[data-team-workspace] .sb2-update-card{display:none!important}
+@media(max-width:640px){.wg-team-heading,.wg-team-login{grid-template-columns:1fr}.wg-team-heading .wg-report-icon{display:none}.wg-team-permissions{grid-template-columns:1fr}}
+.wg-team-preset{grid-column:1/-1}
+html[data-layout=nova] .wg-tool-team .wg-tool-glyph{color:#6ca9e9}
+html[data-layout=nova][data-theme=light] .wg-tool-team .wg-tool-glyph{color:#27629a}
+html[data-layout=nova] .wg-tool-finance .wg-tool-glyph{color:#65c7a6}
+html[data-layout=nova][data-theme=light] .wg-tool-finance .wg-tool-glyph{color:#23765f}
+.wg-team-heading .wg-report-icon{width:37px;height:37px}
+html[data-team-workspace]:not([data-team-grants~="peer_create"]) :is(#create-peer-btn,#bulk-btn,[data-peer-shortcut]){display:none!important}
+html[data-team-workspace]:not([data-team-grants~="peer_manage"]) :is([data-peer-action="edit"],[data-peer-action="enable"],[data-peer-action="disable"],[data-peer-action="reset-data"],[data-peer-action="reset-timer"]){display:none!important}
+html[data-team-workspace]:not([data-team-grants~="peer_delete"]) [data-peer-action="delete"]{display:none!important}
+html[data-team-workspace]:not([data-team-grants~="peer_export"]) :is([data-peer-action="download"],[data-peer-action="qr"],[data-peer-action="link"]){display:none!important}
+html[data-team-workspace]:not([data-team-grants~="sub_create"]) #open-sub-modal{display:none!important}
+html[data-team-workspace]:not([data-team-grants~="sub_manage"]) :is([data-sub-enable],[data-sub-disable],[data-reset-timer],[data-reset-data],[data-edit-inbound-label],[data-add-inbound]){display:none!important}
+html[data-team-workspace]:not([data-team-grants~="sub_delete"]) :is([data-del],[data-remove-inbound]){display:none!important}
+html[data-team-workspace] :is(#open-node-modal,#empty-add-node,.node-edit,.node-delete,.node-toggle,.node-awg,.iface-action-btn,#create-iface-btn,#peer-template-open,#open-sub-settings,[data-template]){display:none!important}
+.wg-report-room,.wg-nova-kicker{display:none}.wg-report-hero{display:flex!important;align-items:center;justify-content:space-between;min-width:0}.wg-hero-copy{display:flex;align-items:center;justify-content:space-between;flex:1;gap:10px;min-width:0}.wg-hero-title{display:flex;align-items:center;gap:12px;min-width:0}.wg-hero-title>div{min-width:0}.wg-hero-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wg-report-workspace .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}.wg-team-counts{display:flex;flex-wrap:wrap;gap:8px;color:var(--wr-muted);font-size:12px}.wg-team-counts span{background:var(--wr-inset,var(--wr-surface));border:1px solid var(--wr-line);border-radius:999px;padding:4px 9px}.wg-team-signin-title{display:flex;align-items:center;gap:10px}.wg-team-signin-title>svg{width:24px;height:24px;flex:none}.wg-team-group-heading{display:flex;align-items:center;gap:8px}.wg-team-group-heading small{margin-inline-start:auto;color:var(--wr-muted);font-variant-numeric:tabular-nums}.wg-team-dialog-scroll{display:grid;gap:12px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 3px 12px;scrollbar-gutter:stable}.wg-team-dialog-head{margin:0}.wg-team-dialog-head h2{margin:0}.wg-team-dialog-head .btn{width:36px;height:36px;padding:7px}.wg-staff-form>footer{margin:0!important;padding-top:10px;border-top:1px solid var(--wr-line)}html body .wg-team-page #wg-staff-dialog[open]{width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:hidden;padding:14px!important}.wg-team-page #wg-staff-dialog .wg-staff-form{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;max-height:calc(100dvh - 52px);min-height:0;margin:0}.wg-team-dialog-scroll>label{display:grid;gap:5px}.wg-team-permission-group>label{display:flex!important;justify-content:space-between;align-items:center!important;gap:12px;padding:6px 0;min-height:32px;border-bottom:1px solid color-mix(in srgb,var(--wr-line) 65%,transparent)}.wg-team-permission-group>label:last-child{border-bottom:0}.wg-team-permission-group>label>span{flex:1;min-width:0}.wg-team-permission-group .wg-team-group-heading>svg{width:21px;height:21px}.wg-team-permission-group{gap:4px}.wg-team-permission-group input{width:18px;height:18px}.wg-team-page .wg-team-actions{align-items:center}.wg-team-page .wg-team-actions form{display:inline-flex}.wg-team-page .wg-team-chips{max-width:520px}.wg-team-page .wg-team-chips span{white-space:normal;overflow-wrap:anywhere}.wg-non-nova-close{display:inline}
+html[data-layout=nova] .wg-report-workspace{gap:10px}html[data-layout=nova] .wg-team-page{--wr-accent:#90b8ec}html[data-layout=nova] .wg-finance-page{--wr-accent:#85cfb5}html[data-layout=nova][data-theme=light] .wg-team-page{--wr-accent:#315e99}html[data-layout=nova][data-theme=light] .wg-finance-page{--wr-accent:#24775d}
+html[data-layout=nova] .wg-report-workspace .wg-report-hero{display:grid!important;grid-template-columns:minmax(0,43%) minmax(0,57%);padding:0!important;min-height:0!important;overflow:hidden;align-items:center;background:linear-gradient(115deg,color-mix(in srgb,var(--wr-accent) 7%,var(--wr-surface)),var(--wr-surface))!important}html[data-layout=nova] .wg-report-hero .wg-hero-copy{display:grid;justify-content:start;gap:10px;padding:16px 20px;min-width:0}html[data-layout=nova] .wg-report-hero .wg-report-room{display:block;min-width:0;align-self:end;overflow:hidden}html[data-layout=nova] .wg-report-hero .wg-report-room .nova-pan-visual{display:block!important;position:relative!important;width:100%!important;max-height:175px;aspect-ratio:640/200;overflow:hidden;pointer-events:none}html[data-layout=nova] .wg-report-hero .wg-report-room .nova-pan-scene{mask-image:none!important;-webkit-mask-image:none!important;display:block!important;height:100%!important;width:100%!important}html[data-layout=nova] .wg-report-hero .wg-nova-kicker{display:block;font-size:10px;letter-spacing:.11em;font-weight:650;color:var(--wr-accent);margin-bottom:4px}html[data-layout=nova] .wg-report-workspace .wg-report-hero h1{color:var(--wr-ink);font-size:clamp(22px,2vw,29px)}html[data-layout=nova] .wg-report-hero .wg-hero-title>.wg-report-icon{display:none}
+html[data-layout=nova] .wg-report-workspace .wg-report-card{padding:12px 15px;gap:8px}html[data-layout=nova] .wg-report-workspace .wg-report-icon,html[data-layout=nova] .wg-report-workspace .wg-report-card .wg-report-icon{background:transparent!important;color:var(--wr-accent)!important;border:0!important;width:34px;height:34px}html[data-layout=nova] .wg-report-workspace .wg-report-icon .wg-tool-glyph{width:29px;height:29px}html[data-layout=nova] .wg-report-workspace .wg-tool-glyph{display:inline-block;width:18px;height:18px;vertical-align:middle;color:var(--wr-accent)}html[data-layout=nova] .wg-report-workspace .btn:not(.secondary){background:color-mix(in srgb,var(--wr-accent) 26%,var(--wr-inset))!important;color:var(--wr-ink)!important;border:1px solid color-mix(in srgb,var(--wr-accent) 45%,var(--wr-line))!important}html[data-layout=nova] .wg-report-workspace .btn:focus-visible{outline:2px solid var(--wr-accent);outline-offset:2px}html[data-layout=nova] .wg-report-workspace .wg-report-card h2{font-size:16px}html[data-layout=nova] .wg-report-workspace .wg-report-metric{min-height:76px;padding:10px 13px}html[data-layout=nova] .wg-finance-page .wg-money-overview{border-top:1px solid var(--wr-line)!important}html[data-layout=nova] .wg-finance-page .wg-finance-track>span{background:#78bfa7}html[data-layout=nova] .wg-finance-page .wg-finance-track>span.addons{background:#9db5d9}html[data-layout=nova] .wg-finance-page .wg-finance-legend i{background:#78bfa7}html[data-layout=nova] .wg-finance-page .wg-finance-legend i.addons{background:#9db5d9}html[data-layout=nova] .wg-report-workspace .wg-finance-line{padding:7px 0}html[data-layout=nova] .wg-team-page .wg-non-nova-close{display:none}html[data-layout=nova] .wg-team-page .wg-team-permission-group{background:var(--wr-inset);border-radius:12px;padding:10px 12px}
+@media(max-width:760px){.wg-hero-copy{align-items:flex-start;flex-wrap:wrap}.wg-team-login{grid-template-columns:1fr;gap:8px}.wg-team-page .wg-report-table-wrap{overflow-x:auto}.wg-team-page .wg-team-actions{flex-wrap:wrap}html[data-layout=nova] .wg-report-workspace .wg-report-hero{grid-template-columns:1fr}html[data-layout=nova] .wg-report-hero .wg-hero-copy{padding:12px 14px}html[data-layout=nova] .wg-report-hero .wg-report-room .nova-pan-visual{max-height:120px}html[data-layout=nova] .wg-report-workspace .wg-report-metric{min-height:68px}.wg-team-page #wg-staff-dialog .wg-staff-form{gap:8px}.wg-team-permission-group>label{min-height:42px}}
+@media(prefers-reduced-motion:reduce){.wg-team-permission-group input::after{transition:none!important}}
+
+.wg-finance-page .wg-trends{--income:#23836d;--outlay:#b15422;align-content:start;min-width:0}
+html[data-theme=dark] .wg-finance-page .wg-trends{--income:#79d6b3;--outlay:#ffb081}
+.wg-trend-key,.wg-trend-key span,.wg-cost-empty{display:flex;align-items:center;gap:8px}
+.wg-trend-key{flex-wrap:wrap;font-size:13px;gap:16px}
+.wg-trend-key small{margin-inline-start:auto}
+.wg-trend-key span:before{content:"";width:10px;height:10px;border-radius:3px;background:var(--income)}
+.wg-trend-key span+span:before{background:var(--outlay)}
+.wg-columns{display:flex;overflow-x:auto;gap:10px;padding-block:10px;scrollbar-width:thin}
+.wg-month{display:grid;text-align:center;flex:1 0 max-content;min-width:84px;gap:5px;font-size:12px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums}
+.wg-month>span{font-size:13px;color:var(--income)}
+.wg-month>span+span{color:var(--outlay)}
+.wg-finance-page .wg-trends .wg-month .wg-finance-track{height:128px;border-radius:0;align-items:end;justify-content:center;gap:5px;border-bottom:1px solid var(--wr-line);background:repeating-linear-gradient(to top,transparent 0 31px,var(--wr-line) 31px 32px)}
+.wg-month i{width:min(28px,32%);background:var(--income);border-radius:5px 5px 0 0}
+.wg-month i+i{background:var(--outlay)}
+.wg-month i:not([style="height:0%"],[style="height:0.0%"]){min-height:2px}
+.wg-cost-empty{justify-content:center;border:1px dashed var(--wr-line);padding:24px;color:var(--wr-muted);border-radius:12px}
+.wg-cost-empty svg{width:24px;height:24px}
+#finance-expenses .wg-expense-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:12px;margin:6px 0 16px}
+#finance-expenses .wg-expense-form label{display:grid;gap:6px;font-size:13px;min-width:0}
+#finance-expenses .wg-expense-form .input{width:100%;min-width:0;min-height:42px;box-sizing:border-box}
+#finance-expenses fieldset{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0;min-width:0}
+#finance-expenses legend{font-weight:600;margin-bottom:8px}
+#finance-expenses fieldset label,.wg-team-page .wg-team-preset button{display:inline-flex!important;align-items:center;gap:6px;border:1px solid var(--wr-line);padding:8px 12px;border-radius:10px;background:var(--wr-inset);color:var(--wr-ink);cursor:pointer;font-size:13px;min-height:38px;box-sizing:border-box}
+#finance-expenses fieldset input{accent-color:var(--wr-accent);margin:0;width:16px;height:16px}
+#finance-expenses fieldset label:has(:checked),.wg-team-page .wg-team-preset button[aria-pressed=true],.wg-team-permission-group.has-access{border-color:var(--wr-accent);background:color-mix(in srgb,var(--wr-accent) 10%,transparent)}
+#finance-expenses .wg-expense-note{grid-column:span 2}
+#finance-expenses .wg-expense-form button{min-height:42px}
+.wg-team-page .wg-team-chips .wg-access-chip{--tone:#5397e5;display:inline-flex;gap:5px;align-items:center;padding:5px 9px;border-radius:99px;font-size:12px!important;background:color-mix(in srgb,var(--tone) 10%,transparent);border-color:color-mix(in srgb,var(--tone) 35%,transparent);white-space:normal;line-height:1.45}
+.wg-team-chips .wg-access-chip[data-family=Peers]{--tone:#32aa8c}
+.wg-team-chips .wg-access-chip[data-family=Subscriptions]{--tone:#ab80ed}
+.wg-team-chips .wg-access-chip[data-family=Nodes]{--tone:#de9952}
+.wg-team-chips .wg-access-chip svg{display:block;width:16px;height:16px;flex:none;color:color-mix(in srgb,var(--tone) 70%,var(--wr-ink))}
+.wg-team-page .wg-team-preset{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.wg-team-page .wg-team-preset button:last-child{margin-inline-start:auto}
+.wg-team-permissions #access-count{margin-inline-start:8px;font-weight:400;color:var(--wr-muted)}
+#wg-staff-dialog .wg-team-permissions{min-width:0;align-items:start}
+#wg-staff-dialog .wg-team-permission-group{min-width:0}
+#wg-staff-dialog .wg-team-permission-group label{align-items:center;cursor:pointer}
+#wg-staff-dialog .wg-team-permission-group label:has(:checked){font-weight:600}
+#wg-staff-dialog .wg-team-permission-group label:has(:checked) span{color:var(--wr-ink)}
+#wg-staff-title{overflow-wrap:anywhere}
+@media(max-width:760px){
+ #finance-expenses .wg-expense-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #finance-expenses .wg-expense-form :is(label:has([name=date]),button,.wg-expense-note){grid-column:1/-1}
+ #wg-staff-dialog .wg-team-permissions{grid-template-columns:1fr}
+ .wg-team-page .wg-report-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .wg-team-page .wg-report-table,.wg-team-page .wg-report-table tbody{display:block;min-width:0;width:100%}
+ .wg-team-page .wg-report-table tr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;border-top:1px solid var(--wr-line)}
+ .wg-team-page .wg-report-table td{display:block;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}
+ .wg-team-page .wg-report-table td:nth-child(2),.wg-team-page .wg-report-table td:last-child{order:1;width:100%}
+}
+.wg-team-page .wg-team-link .btn{width:auto!important;flex:0 0 auto}
+.wg-team-page .wg-team-link .input{flex:1 1 0;min-width:0}
+@media(max-width:760px){
+ .wg-team-page .wg-team-preset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wg-team-page .wg-team-preset button{width:100%;justify-content:center}
+ .wg-team-page .wg-team-actions>*{flex:1 1 auto}
+ .wg-team-page .wg-team-actions form .btn{width:100%}
+}
+.wg-finance-page button.wg-add-cost,.wg-finance-page #expense-dialog [aria-label=Close]{display:inline-grid!important;place-items:center;flex:none;width:42px!important;min-width:42px!important;height:42px;padding:0!important;border-radius:12px;font-size:23px}
+.wg-finance-page button.wg-add-cost svg{width:24px;height:24px}
+#expense-dialog:not([open]){display:none!important}
+#expense-dialog[open]{display:block!important;position:fixed!important;inset:0!important;margin:auto!important;transform:none!important;width:min(610px,calc(100vw - 24px));max-width:100%;height:fit-content;max-height:calc(100dvh - 28px);box-sizing:border-box;overflow:auto;background:var(--wr-surface,#fff);color:var(--wr-ink);padding:20px;border-radius:18px;border:1px solid var(--wr-line);box-shadow:0 16px 70px #080f2438}
+#expense-dialog::backdrop{background:#080b1b94;backdrop-filter:blur(4px)}
+#expense-dialog .wg-report-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+#finance-expenses #expense-dialog form{margin:0;gap:16px}
+#expense-dialog .cost-total,#expense-dialog footer{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+#expense-dialog .cost-total{justify-content:space-between;padding:14px;border:1px solid var(--wr-line);border-radius:12px;background:var(--wr-inset)}
+#expense-dialog output{font-weight:700;font-size:18px;overflow-wrap:anywhere}
+#finance-expenses #expense-dialog footer button{width:auto}
+.wg-team-page .wg-team-chips .wg-access-chip{max-width:100%;box-sizing:border-box;flex-wrap:wrap;border-radius:12px}
+.wg-access-chip summary{cursor:pointer;list-style:revert;font-size:12px}
+.wg-access-chip details{max-width:100%}
+.wg-access-chip details[open]{flex-basis:100%}
+.wg-access-chip small{display:block;max-width:230px;font-size:12px;line-height:1.55;padding-block:4px;white-space:normal}
+.wg-team-page .wg-report-table td:first-child{max-width:190px;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:760px){
+ #expense-dialog[open]{padding:14px}
+ #finance-expenses #expense-dialog form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #finance-expenses #expense-dialog label:has([name=date]){grid-column:auto}
+ #finance-expenses #expense-dialog fieldset label{padding:7px 9px;font-size:12px}
+ #finance-expenses #expense-dialog .input{font-size:16px;padding-inline:6px}
+}
+html body .wg-finance-page button.wg-add-cost{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-width:0!important;width:auto!important;padding:0 12px!important;font-size:13px!important;font-weight:650;white-space:nowrap;background:#08654f!important;color:white!important;border:1px solid #228a70!important}
+html[data-theme=dark] body .wg-finance-page button.wg-add-cost{color:#082e28!important;background:#82e5c4!important}
+html body .wg-finance-page button.wg-add-cost span{font-size:13px!important;color:inherit!important;margin:0!important}
+html body .wg-finance-page button.wg-add-cost :is(svg,path),html body .wg-tool-shield :is(svg,path){display:block!important;fill:none!important;stroke:currentColor!important;stroke-width:1.9!important;stroke-linecap:round;stroke-linejoin:round}
+.wg-tool-shield svg{width:21px;height:21px}
+.wg-finance-page .wg-report-metric:has(.wg-add-cost){flex-wrap:wrap;gap:6px}
+.shield-actions,.shield-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.shield-row{justify-content:space-between;padding:14px 0;border-top:1px solid var(--wr-line);overflow-wrap:anywhere}
+.shield-row>div{min-width:0;flex:1 1 270px}
+.wg-shield summary{cursor:pointer;font-weight:600}
+.wg-shield mark{display:inline-block;border-radius:8px;padding:4px 8px;background:#ffe5bd;color:#773200}
+@media(max-width:1250px){.wg-workspace-tools .wg-tool-button span{display:none!important}.wg-workspace-tools .wg-tool-button{padding:7px!important;min-width:34px!important}}
+.speed-line,.speed-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px;min-width:0;grid-column:1/-1}
+.speed-pair{padding:10px;border:1px solid var(--line,#8886);border-radius:12px;margin:6px 0}
+.speed-pair small{grid-column:1/-1}
+.speed-line{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(145px,1fr)) auto auto;border-top:1px solid var(--wr-line);padding:12px 0}
+.speed-line strong{overflow-wrap:anywhere;align-self:center}
+.speed-line label,.speed-pair label{min-width:0;font-size:13px;font-weight:500}
+.speed-line .input,.speed-pair .input{display:block;width:100%;margin-top:5px;min-width:0;box-sizing:border-box}
+html body a.speed-link{display:inline-flex!important;align-items:center;gap:6px;color:inherit;text-decoration:none;font-size:13px;font-weight:650;padding:7px 10px;border:1px solid #8794ab77;border-radius:10px}
+html body a.speed-link svg,html body a.speed-link path{width:20px;height:20px;fill:none!important;stroke:currentColor!important;stroke-width:1.75;stroke-linecap:round}
+@media(max-width:980px){.speed-line{grid-template-columns:repeat(2,minmax(0,1fr))}.speed-line strong{grid-column:1/-1}}
+html body .wg-finance-page button.wg-add-cost{font-family:inherit;cursor:pointer;line-height:1.2}
+html body .wg-finance-page button.wg-add-cost:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+html body .wg-finance-page button.wg-add-cost:hover{filter:brightness(1.09)}
+html body .wg-finance-page button.wg-add-cost span{display:inline!important;line-height:1.3}
+.wg-speeds .speed-line button{justify-self:end}
+.wg-speeds .speed-line label:last-of-type{align-self:center}
+.speed-pair legend svg.ax-icon{width:18px!important;height:18px!important;vertical-align:middle;fill:none!important;stroke:currentColor!important}
+html[data-layout=nova] .speed-pair legend svg.ax-icon{color:#08776b}
+html[data-layout=nova][data-theme=dark] .speed-pair legend svg.ax-icon{color:#75dfcf}
+/* Legacy reuses the desktop tools bar, but not Modern's avatar sizing. */
+html[data-layout=legacy] .main>.wg-admin-tools-bar{height:auto!important;min-height:52px;max-height:none;flex-wrap:wrap}
+html[data-layout=legacy] .wg-admin-tools-bar .nx-topbar-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+html[data-layout=legacy] .wg-admin-tools-bar .nx-avatar{display:grid!important;place-items:center;width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;max-height:36px!important;padding:0!important;overflow:hidden;border-radius:10px;flex:0 0 36px}
+html[data-layout=legacy] .wg-admin-tools-bar .nx-avatar :is(svg,img){display:block;width:100%!important;height:100%!important;max-width:36px!important;max-height:36px!important;object-fit:contain}

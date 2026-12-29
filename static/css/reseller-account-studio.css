@@ -1,0 +1,22 @@
+/* Server-rendered account studio, independent of layout detection. */
+html body .rp-desk dialog.rp135-studio.rp135-studio{width:min(940px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;height:min(660px,calc(100dvh - 24px))!important;max-height:calc(100dvh - 24px)!important;padding:0!important;overflow:hidden!important;box-sizing:border-box}
+html body .rp-desk dialog.rp135-studio.rp135-studio[open]{display:flex!important;flex-direction:column!important}
+html body .rp-desk dialog.rp135-studio.rp135-studio:not([open]){display:none!important}
+.rp135-studio .rp-dialog-head,.rp135-studio .np-create-footer{flex:none!important}
+.rp135-workspace{display:grid;grid-template-columns:190px minmax(0,1fr);flex:1 1 auto;min-height:0;overflow:hidden;min-width:0}
+.rp135-nav{display:flex;flex-direction:column;gap:5px;padding:12px;border-right:1px solid var(--ops-border,var(--rp-line,#444));overflow:auto;min-width:0}
+.rp135-nav a{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid transparent;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;min-height:38px;box-sizing:border-box}
+.rp135-nav a i{width:17px;color:var(--ops-accent,var(--rp-accent,#987ed0));text-align:center}
+.rp135-nav a[aria-selected=true]{background:var(--ops-selected,rgba(130,100,190,.16));border-color:var(--ops-accent,var(--rp-accent,#987ed0));font-weight:650}
+.rp135-nav a:focus-visible{outline:2px solid var(--ops-accent,#987ed0);outline-offset:1px}
+.rp135-nav-note{font-size:11px;line-height:1.5;opacity:.75;margin:10px 3px;padding-top:10px;border-top:1px solid var(--ops-border,var(--rp-line,#444))}
+html body .rp-desk dialog.rp135-studio.rp135-studio .rp-dialog-body{min-width:0;min-height:0;overflow:auto!important;padding:14px!important}
+html body .rp-desk dialog.rp135-studio.rp135-studio [data-create-panel]{min-width:0;scroll-margin-top:12px;padding:12px!important;margin:0 0 8px!important;border:1px solid var(--ops-border,var(--rp-line,#444));border-radius:10px;background:var(--ops-inset,var(--rp-card,transparent))}
+html body .rp-desk dialog.rp135-studio.rp135-studio [data-create-panel][hidden],html body .rp-desk dialog.rp135-studio.rp135-studio button[hidden]{display:none!important}
+html body .rp-desk dialog.rp135-studio.rp135-studio .rp-create-options{padding:0!important;margin:0!important;border:0!important;min-width:0;display:block!important}
+.rp135-studio .rp134-plan-tools{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:10px 0!important;font-size:12px}
+.rp135-studio .np-create-footer{display:flex!important;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 14px!important;border-top:1px solid var(--ops-border,var(--rp-line,#444))}
+.rp135-studio .np-create-footer>div{display:flex;gap:6px;margin-left:auto}
+html body .rp-desk dialog.rp135-studio.rp135-studio :is(.rp-checks>label,.rp-plan-interface,.rp-permission-access){background:var(--ops-inset,var(--rp-card,transparent))!important;border:1px solid var(--ops-border,var(--rp-line,#444))!important;box-shadow:none!important}
+.rp135-studio .rp-plan-interface:has(input:disabled){opacity:.65}
+@media(max-width:700px){.rp135-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.rp135-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;border-right:0;border-bottom:1px solid var(--ops-border,var(--rp-line,#444));gap:3px}.rp135-nav a{font-size:11px;justify-content:center;gap:4px;padding:6px 3px}.rp135-nav-note{display:none}.rp135-studio .rp-fields{grid-template-columns:minmax(0,1fr)!important}.rp135-studio .rp134-plan-tools small{display:none}.rp135-studio .np-create-footer{padding:8px!important}.rp135-studio .rp134-step-status{font-size:11px}.rp135-studio .np-create-footer>div{margin-left:auto}}

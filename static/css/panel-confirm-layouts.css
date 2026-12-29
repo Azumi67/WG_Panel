@@ -1,0 +1,72 @@
+/* Explicit semantic palettes, independent of ambient lighting. */
+html[data-theme=light]{--pc-bg:#fff;--pc-ink:#222537;--pc-muted:#505970;--pc-line:#c7cbd7;--pc-soft:#f1f3f8;--pc-danger:#a21c31;--pc-danger-bg:#fff0f2;--pc-danger-line:#c98a96;--pc-primary:#5140ae;--pc-primary-ink:#fff}
+html[data-theme=dark]{--pc-bg:#1b202b;--pc-ink:#f0f2fa;--pc-muted:#b2bbcf;--pc-line:#41495b;--pc-soft:#252c3b;--pc-danger:#ff9ea9;--pc-danger-bg:#39252d;--pc-danger-line:#90505c;--pc-primary:#674bc6;--pc-primary-ink:#fff}
+html[data-layout=legacy]{--pc-primary:#354152}
+html[data-layout=modern]{--pc-primary:#365bb3}
+html[data-theme][data-layout] body dialog.wg-panel-confirm{box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:0!important;border:1px solid var(--pc-line);border-radius:12px;background:var(--pc-bg)!important;color:var(--pc-ink)!important;box-shadow:0 20px 70px #0006;overflow:auto;}
+html[data-layout=nova] body dialog.wg-panel-confirm{border-radius:18px;border-top:3px solid var(--pc-primary)}
+html[data-layout=modern] body dialog.wg-panel-confirm{border-radius:24px}
+html[data-layout=legacy] body dialog.wg-panel-confirm{border-radius:7px}
+.wg-panel-confirm::backdrop{background:#0b0e19b8;backdrop-filter:blur(3px)}
+.wg-panel-confirm form{padding:20px;margin:0!important;display:grid;gap:14px}
+.wg-panel-confirm .panel-confirm-heading{display:flex;align-items:center;gap:12px}
+.wg-panel-confirm .panel-confirm-kicker{display:block;color:var(--pc-muted);font-size:10px;font-weight:700;letter-spacing:.1em}
+html:not([data-layout=nova]) .wg-panel-confirm .panel-confirm-kicker{display:none}
+html[data-theme] .wg-panel-confirm h2{color:var(--pc-ink)!important;font-size:19px;margin:4px 0 0;line-height:1.3}
+html[data-theme] .wg-panel-confirm p{color:var(--pc-muted)!important;font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;margin:0}
+.wg-panel-confirm .panel-dialog-symbol{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:10px;background:var(--pc-soft);color:var(--pc-ink)}
+.wg-panel-confirm .panel-dialog-symbol svg{width:22px;height:22px}
+.wg-panel-confirm[data-variant=danger] .panel-dialog-symbol{background:var(--pc-danger-bg);color:var(--pc-danger)}
+.wg-panel-confirm footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0;padding:14px 0 0;border-top:1px solid var(--pc-line)}
+html[data-theme] body .wg-panel-confirm footer button{font:inherit;font-weight:650;min-height:40px;padding:8px 14px;border:1px solid var(--pc-line)!important;border-radius:9px;background:var(--pc-soft)!important;color:var(--pc-ink)!important;cursor:pointer;box-shadow:none!important}
+html[data-theme] body .wg-panel-confirm footer button[value=ok]{background:var(--pc-primary)!important;border-color:var(--pc-primary)!important;color:#fff!important}
+html[data-theme] body .wg-panel-confirm[data-variant=danger] footer button[value=ok]{background:var(--pc-danger-bg)!important;border-color:var(--pc-danger-line)!important;color:var(--pc-danger)!important}
+.wg-panel-confirm button:focus-visible{outline:2px solid var(--pc-primary);outline-offset:3px}
+.wg-panel-confirm .panel-dialog-field:not([hidden]){display:grid;gap:6px}.wg-panel-confirm input{background:var(--pc-bg);color:var(--pc-ink);border:1px solid var(--pc-line);padding:10px;border-radius:8px;width:100%;box-sizing:border-box}
+@media(max-width:440px){.wg-panel-confirm footer button{flex:1 1 120px}.wg-panel-confirm form{padding:16px}}
+@media(prefers-reduced-motion:reduce){.wg-panel-confirm{animation:none!important}}
+
+/* Complex review dialogs retain their required inputs and structured instructions. */
+html[data-layout=nova][data-theme] body :is(.ops-confirm__sheet,.pu-confirm-card,.bk-modal-card-restore,.rp-confirm-bot){border-radius:18px!important;border-top:3px solid var(--pc-primary)!important}
+html[data-layout=modern][data-theme] body :is(.ops-confirm__sheet,.pu-confirm-card,.bk-modal-card-restore,.rp-confirm-bot){border-radius:22px!important}
+html[data-layout=legacy][data-theme] body :is(.ops-confirm__sheet,.pu-confirm-card,.bk-modal-card-restore,.rp-confirm-bot){border-radius:7px!important}
+html[data-theme] body :is(.pu-confirm-card,.rp-confirm-bot){background:var(--pc-bg)!important;color:var(--pc-ink)!important;border-color:var(--pc-line)!important}
+html[data-theme] body :is(.pu-confirm-card,.rp-confirm-bot) p{color:var(--pc-muted)!important}
+html[data-theme] body :is(.ops-confirm[data-tone=danger] #ops-confirm-ok,.bk-modal-card-restore .bk-btn.danger,.rp-confirm-bot .rp-btn.danger){background:var(--pc-danger-bg)!important;color:var(--pc-danger)!important;border-color:var(--pc-danger-line)!important}
+html[data-theme] body .pu-confirm-actions .primary{background:var(--pc-primary)!important;color:#fff!important;border-color:var(--pc-primary)!important}
+
+/* Nova action review: a workspace-specific identity with operation-specific warning semantics. */
+.nova-review-banner{display:none!important}
+html[data-layout=nova][data-theme] [data-nova-review]{--review-ink:var(--pc-primary);--review-fill:var(--pc-soft)}
+html[data-layout=nova][data-theme=dark] [data-review-color=teal]{--review-ink:#83d9c4}html[data-layout=nova][data-theme=light] [data-review-color=teal]{--review-ink:#176e60}
+html[data-layout=nova][data-theme=dark] [data-review-color=blue]{--review-ink:#a2c6fa}html[data-layout=nova][data-theme=light] [data-review-color=blue]{--review-ink:#345d9d}
+html[data-layout=nova][data-theme=dark] [data-review-color=violet]{--review-ink:#c2aaf3}html[data-layout=nova][data-theme=light] [data-review-color=violet]{--review-ink:#6945aa}
+html[data-layout=nova][data-theme=dark] [data-review-color=amber]{--review-ink:#f2c88a}html[data-layout=nova][data-theme=light] [data-review-color=amber]{--review-ink:#895b15}
+html[data-layout=nova][data-theme] [data-nova-review] .nova-review-banner{display:flex!important;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--pc-line);border-radius:10px;background:color-mix(in srgb,var(--review-ink) 9%,var(--pc-bg));color:var(--review-ink);margin:0 0 8px;min-width:0;box-sizing:border-box}
+html[data-layout=nova][data-theme] .nova-review-section-icon{width:36px;height:36px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--review-ink) 32%,var(--pc-line));border-radius:9px;background:color-mix(in srgb,var(--review-ink) 13%,var(--pc-bg));color:var(--review-ink);font-size:16px}
+html[data-layout=nova][data-theme] .nova-review-copy{flex:1;min-width:100px;display:grid;gap:3px;line-height:1.2}
+html[data-layout=nova][data-theme] .nova-review-copy small{color:var(--review-ink);font-size:9px;letter-spacing:.10em;font-weight:750}
+html[data-layout=nova][data-theme] .nova-review-copy strong{color:var(--pc-ink);font-size:14px;font-weight:700;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] .nova-review-action{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;font-weight:650;color:var(--review-ink)}
+html[data-layout=nova][data-theme] [data-review-risk=danger] .nova-review-action{color:var(--pc-danger)}
+html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review]{width:min(490px,calc(100vw - 24px));border-top:1px solid var(--pc-line);border-radius:15px;background:var(--pc-bg)!important}
+html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review] .panel-confirm-heading .panel-dialog-symbol,html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review] .panel-confirm-kicker{display:none}
+html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review] .panel-confirm-heading h2{margin:0}
+html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review] form{gap:12px}
+html[data-layout=nova][data-theme] dialog[data-awg-dialog][data-review-risk=danger] [data-awg-if-submit],html[data-layout=nova][data-theme] dialog#cp-dialog[data-review-risk=danger] #cp-dialog-accept{background:var(--pc-danger-bg)!important;color:var(--pc-danger)!important;border:1px solid var(--pc-danger-line)!important}
+html[data-layout=nova][data-theme] dialog[data-awg-dialog]:not([data-action=create]) .nova-awg-dialog-note{display:none!important}
+@media(max-width:420px){html[data-layout=nova][data-theme] .nova-review-action{flex-basis:100%;padding-inline-start:46px}html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review] form{padding:14px}html[data-layout=nova][data-theme] dialog.wg-panel-confirm[data-nova-review] footer button{min-height:44px}}
+
+html[data-layout=nova] [data-nova-review=awg] .awg-review-heading :is(.awg-review-icon,small),html[data-layout=nova] [data-nova-review=adguard] .ag-dialog-head :is(.ag-dialog-icon,.ag-dialog-kicker){display:none!important}
+html[data-layout=nova] [data-nova-review] .nova-review-banner{max-width:100%}
+html[data-layout=nova] [data-nova-review=awg] .nova-review-banner{margin:12px 12px 0}
+html[data-layout=nova] [data-nova-review=adguard] .nova-review-banner{margin:0 0 12px}
+/* Integrated Nova header: restore the original header alignment and section icon. */
+html[data-layout=nova][data-theme=dark]{--pc-bg:#191b2c;--pc-soft:#222638;--pc-line:#37394e;--pc-primary:#7556b8;--pc-danger:#ef9baf;--pc-danger-bg:#392833;--pc-danger-line:#855063}
+html[data-layout=nova][data-theme=light]{--pc-bg:#fff;--pc-soft:#f3effa;--pc-line:#ded8eb;--pc-primary:#7052b6;--pc-danger:#a82e50;--pc-danger-bg:#fff0f4;--pc-danger-line:#e1a4b5}
+html[data-layout=nova][data-theme] [data-nova-review] :is(.panel-confirm-heading .panel-dialog-symbol,.ag-dialog-head .ag-dialog-icon,.awg-review-heading .awg-review-icon){display:grid!important;place-items:center;flex:none;color:var(--review-ink);background:color-mix(in srgb,var(--review-ink) 12%,var(--pc-bg));border:1px solid color-mix(in srgb,var(--review-ink) 28%,var(--pc-line));border-radius:10px;width:42px;height:42px}
+html[data-layout=nova][data-theme] [data-nova-review] :is(.panel-confirm-kicker,.ag-dialog-kicker,.awg-review-heading small,.nova-integrated-kicker){display:block!important;color:var(--review-ink);font-size:10px;letter-spacing:.07em;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+html[data-layout=nova][data-theme] [data-nova-review] :is(.panel-confirm-heading,.ag-dialog-head,.awg-review-heading){display:flex!important;align-items:center;gap:12px;min-width:0}
+html[data-layout=nova][data-theme] [data-nova-review] :is(.panel-confirm-heading h2,.ag-dialog-head h3){margin:3px 0 0;line-height:1.25}
+html:not([data-layout=nova]) .nova-integrated-kicker{display:none!important}
+html[data-layout=modern]{--pc-primary:#6c52f5}html[data-layout=legacy]{--pc-primary:#347763}

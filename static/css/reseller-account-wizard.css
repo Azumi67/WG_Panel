@@ -1,0 +1,36 @@
+/* Shared account creation studio. Only these two dialogs are affected. */
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-create-studio.rp134-create-ready{width:min(900px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;height:min(630px,calc(100dvh - 24px))!important;max-height:calc(100dvh - 24px)!important;padding:0!important;overflow:hidden!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-create-studio.rp134-create-ready[open]{display:flex!important;flex-direction:column!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-create-studio.rp134-create-ready:not([open]){display:none!important}
+.rp134-create-ready .rp-dialog-head{flex:none!important}
+.rp134-create-ready .rp-dialog-body{flex:1 1 auto!important;min-height:0!important;overflow:auto!important;padding:14px!important}
+.rp134-create-ready .rp134-create-nav{flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px 12px;border-bottom:1px solid var(--rp-line,var(--ops-border,#444));min-width:0}
+.rp134-create-ready .rp134-create-nav button{background:transparent;color:inherit;min-width:0;border:1px solid transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 5px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.rp134-create-ready .rp134-create-nav button[aria-selected=true]{border-color:var(--desk-accent,var(--rp-accent,#8a72c2));background:var(--desk-soft,var(--ops-selected,rgba(130,100,190,.16)));color:var(--desk-accent,var(--rp-accent,inherit));font-weight:650}
+.rp134-create-ready .rp134-create-nav button:focus-visible{outline:2px solid var(--desk-accent,#8a72c2);outline-offset:1px}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk .rp134-create-ready [data-create-panel][hidden]{display:none!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk .rp134-create-ready [data-create-panel]{min-width:0;margin:0!important;padding:10px!important;box-shadow:none!important}
+.rp134-create-ready .rp-create-options{border:0!important;padding:0!important;margin:0!important;min-width:0;display:block!important}
+.rp134-create-ready .rp-create-options>details>summary{cursor:default;pointer-events:none;list-style:none;margin:0 0 8px}
+.rp134-create-ready .rp-create-options>details>summary::-webkit-details-marker{display:none}
+.rp134-create-ready .rp134-plan-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;color:var(--rp-muted,var(--ops-muted,inherit));font-size:12px}
+.rp134-create-ready .np-create-footer{flex:none!important;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-top:1px solid var(--rp-line,var(--ops-border,#444))}
+.rp134-create-ready .np-create-footer>div{display:flex;gap:8px;margin-left:auto}
+.rp134-step-status{font-size:12px;color:var(--rp-muted,var(--ops-muted,inherit))}
+/* A switch is the selection indicator, never a purple full row. Match higher specificity Nova styles. */
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog:is(.rp134-create-ready,.np-account-dialog) :is(.rp-checks>label,.rp-plan-interface,.rp-permission-access){background:var(--ops-inset,var(--rp-card,transparent))!important;border:1px solid var(--ops-border,var(--rp-line,#444))!important;box-shadow:none!important;min-height:36px!important;padding:7px 9px!important;border-radius:8px!important;gap:8px!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog:is(.rp134-create-ready,.np-account-dialog) .rp-plan-interface:has(input:disabled){opacity:.7}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-account-dialog .rp134-connection .rp-access-card{padding:10px!important;margin:0 0 10px!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-account-dialog .rp134-connection .rp-access-heading{margin:0 0 8px!important;gap:8px!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-account-dialog .rp134-connection :is(.rp-grid,.rp-checks){margin:8px 0!important;gap:7px!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-account-dialog .rp134-connection .rp-muted{font-size:12px!important;margin:5px 0!important;line-height:1.4!important}
+html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-account-dialog .rp134-connection .rp-btn{min-height:34px!important;padding:6px 10px!important}
+.rp134-connection .rp134-assignment-help{margin:8px 0!important;padding:0!important;border:0!important;background:transparent!important;font-size:12px}
+.rp134-connection .rp134-assignment-help summary{cursor:pointer;color:var(--rp-muted,var(--ops-muted,inherit));padding:4px 0!important}
+.rp134-connection .rp134-subheading{font-size:14px;margin:12px 0 4px}
+.rp134-connection textarea,.rp134-create-ready textarea{min-height:56px!important;resize:vertical}
+@media(max-width:700px){.rp134-create-ready .rp134-create-nav{grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 9px}.rp134-create-ready .rp134-create-nav button{min-height:38px}.rp134-create-ready .rp-dialog-body{padding:10px!important}.rp134-create-ready .rp134-plan-tools{align-items:flex-start}.rp134-create-ready .rp-fields,.rp134-create-ready .rp-checks,.rp134-connection .rp-grid,.rp134-connection .rp-checks{grid-template-columns:minmax(0,1fr)!important}.rp134-create-ready .rp134-step-status{font-size:10px;max-width:75px}.rp134-create-ready .np-create-footer{padding:8px!important}.rp134-create-ready .np-create-footer .rp-btn{white-space:nowrap}}
+
+.rp134-create-ready .rp-create-options>section{border:1px solid var(--ops-border,var(--rp-line,#444));border-radius:9px;background:var(--ops-inset,var(--rp-card,transparent));padding:10px}
+@media(min-width:701px){html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-create-studio.rp134-create-ready{height:min(530px,calc(100dvh - 24px))!important}}
+@media(max-width:700px){html[data-layout][data-theme]:is([data-design],:not([data-design])) body .rp-desk dialog.np-create-studio.rp134-create-ready{height:min(720px,calc(100dvh - 24px))!important}.rp134-create-ready .rp134-plan-tools .rp-btn{white-space:nowrap;flex:none}}

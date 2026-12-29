@@ -1,0 +1,63 @@
+/* Late Nova-only theme corrections. Keep intentionally light QR and color previews intact. */
+html[data-layout=nova][data-theme][data-design] body #nv-settings-studio#nv-settings-studio #set-panels :is(button.btn,a.btn) :is(i,svg),
+html[data-layout=nova][data-theme][data-design] body :is(#sec-advanced-modal#sec-advanced-modal,#sec-history-modal#sec-history-modal,#iface-logs-modal#iface-logs-modal,#tg-add-modal#tg-add-modal) :is(button.btn,a.btn) :is(i,svg) {
+  color:inherit!important;
+}
+/* Icon masks use currentColor; button text and glyph must share the same foreground. */
+html[data-layout=nova][data-theme][data-design] body #nv-settings-studio#nv-settings-studio #set-panels :is(button.btn,a.btn) i::before,
+html[data-layout=nova][data-theme][data-design] body :is(#sec-advanced-modal#sec-advanced-modal,#sec-history-modal#sec-history-modal,#iface-logs-modal#iface-logs-modal,#tg-add-modal#tg-add-modal) :is(button.btn,a.btn) i::before {
+  color:inherit!important;
+}
+/* Autofill may paint over the application background, even with autocomplete=off. */
+html[data-layout=nova][data-theme][data-design] body :is(input,textarea):is(:autofill,:-webkit-autofill):not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range]) {
+  -webkit-text-fill-color:var(--nv-text)!important;
+  caret-color:var(--nv-text)!important;
+  -webkit-box-shadow:0 0 0 1000px var(--nv-field) inset!important;
+  box-shadow:0 0 0 1000px var(--nv-field) inset!important;
+  border-color:var(--nv-control)!important;
+}
+html[data-layout=nova][data-theme][data-design] body :is(input,textarea):is(:autofill,:-webkit-autofill):focus-visible {
+  outline:2px solid var(--nv-accent)!important;outline-offset:2px;
+}
+/* Explicit control palettes for security and Telegram dialogs, including dynamically inserted options. */
+html[data-layout=nova][data-theme][data-design] body :is(#sec-advanced-modal#sec-advanced-modal,#sec-history-modal#sec-history-modal,#iface-logs-modal#iface-logs-modal,#tg-add-modal#tg-add-modal,#nv-settings-studio#nv-settings-studio) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range])) {
+  color-scheme:inherit;
+}
+html[data-layout=nova][data-theme=dark][data-design] body :is(#sec-advanced-modal#sec-advanced-modal,#sec-history-modal#sec-history-modal,#iface-logs-modal#iface-logs-modal,#tg-add-modal#tg-add-modal,#nv-settings-studio#nv-settings-studio) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range])) {
+  color-scheme:dark;
+}
+html[data-layout=nova][data-theme=light][data-design] body :is(#sec-advanced-modal#sec-advanced-modal,#sec-history-modal#sec-history-modal,#iface-logs-modal#iface-logs-modal,#tg-add-modal#tg-add-modal,#nv-settings-studio#nv-settings-studio) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range])) {
+  color-scheme:light;
+}
+html[data-layout=nova][data-theme][data-design] body :is(#sec-advanced-modal,#sec-history-modal,#iface-logs-modal,#tg-add-modal,#nv-settings-studio) select :is(option,optgroup) {background:var(--nv-field);color:var(--nv-text)}
+html[data-layout=nova][data-theme][data-design] body #nv-settings-studio#nv-settings-studio #card-telegram .tg-status-strip.nv-unconfigured :is(#tg-chip-token,#tg-chip-bot) {color:var(--nv-muted)!important;background:none!important;border-color:transparent!important}
+html[data-layout=nova][data-theme][data-design] body #nv-settings-studio#nv-settings-studio #card-telegram .tg-status-strip.nv-unconfigured .nv-tg-stat:has(:is(#tg-chip-token,#tg-chip-bot)) .nv-tg-stat-icon {background:var(--nv-selected)!important;color:var(--nv-muted)!important}
+/* Preserve warning/error colors when the bot is actually configured. */
+html[data-layout=nova][data-theme][data-design] body #content-protection #ag115-worker:not([data-state=good],[data-state=warn],[data-state=bad],[data-state=error]) {color:var(--nv-muted)!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection #ag115-worker[data-state=good] {color:var(--nv-good)!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection #ag115-worker[data-state=warn] {color:var(--nv-warn)!important}
+html[data-layout=nova][data-theme][data-design] body #content-protection #ag115-worker:is([data-state=bad],[data-state=error]) {color:var(--nv-bad)!important}
+/* Small but important contextual labels and icons. */
+html[data-layout=nova][data-theme][data-design] body #nv-settings-studio #security-tab .sec-metric em,
+html[data-layout=nova][data-theme][data-design] body #nv-settings-studio #card-iface .nv-iface-runtime .iface-actionbar__copy > span:not(.iface-eyebrow),
+html[data-layout=nova][data-theme][data-design] body :is(#security-tab,#sec-advanced-modal#sec-advanced-modal) .sec-alert-row:not(.is-critical)>span:first-child>i {color:var(--nv-muted)!important}
+html[data-layout=nova][data-theme][data-design] body :is(#security-tab,#sec-advanced-modal#sec-advanced-modal) .sec-alert-row.is-critical>span:first-child>i {color:var(--nv-bad)!important}
+html[data-layout=nova][data-theme][data-design] body #nx-dashboard .nx-telegram-icon {color:var(--nv-info)!important}
+/* Keep example code readable even when the example uses an intentionally dark terminal. */
+html[data-layout=nova][data-theme][data-design] body .api-docs #sec-QoS .detail-card pre {background:var(--nv-field)!important;color:var(--nv-text)!important;border:1px solid var(--nv-line)!important}
+html[data-layout=nova][data-theme][data-design] body .api-docs #sec-QoS .detail-card pre code {background:transparent!important;color:inherit!important}
+html[data-layout=nova][data-theme][data-design] body .subx-page.subx-redesign .subx-top-actions #open-sub-modal {background:var(--nv-primary)!important;background-image:none!important;color:var(--nv-on-primary)!important;border-color:var(--nv-primary)!important}
+html[data-layout=nova][data-theme][data-design] body .subx-page.subx-redesign .subx-top-actions #open-sub-modal :is(i,span) {color:inherit!important}
+html[data-layout=nova][data-theme][data-design] body #sec-history-modal#sec-history-modal .sec-history-empty>i {color:var(--nv-accent)!important}
+html[data-layout=nova][data-theme][data-design] body #sec-history-modal#sec-history-modal .sec-history-empty small {color:var(--nv-muted)!important}
+/* Settings-specific autofill specificity must beat older control and account rules. */
+html[data-layout=nova][data-theme][data-design] body :is(#nv-settings-studio#nv-settings-studio #set-panels,#sec-advanced-modal#sec-advanced-modal,#tg-add-modal#tg-add-modal) input:is(:autofill,:-webkit-autofill):not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range]) {
+  -webkit-text-fill-color:var(--nv-text)!important;
+  -webkit-box-shadow:0 0 0 1000px var(--nv-field) inset!important;
+  box-shadow:0 0 0 1000px var(--nv-field) inset!important;
+  caret-color:var(--nv-text)!important;
+}
+/* Panel Center status buttons must not fall back to browser-native pale controls. */
+html[data-layout=nova][data-theme][data-design] body #operations-workspace .ops2-status-tab {background:var(--nv-field)!important;color:var(--nv-muted)!important;border-color:var(--nv-line)!important}
+html[data-layout=nova][data-theme][data-design] body #operations-workspace .ops2-status-tab.is-active {background:var(--nv-selected)!important;color:var(--nv-accent)!important;border-color:var(--nv-accent)!important}
+html[data-layout=nova][data-theme][data-design] body #operations-workspace .ops2-status-tab :is(b,i) {color:inherit!important}
