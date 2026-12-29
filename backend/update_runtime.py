@@ -132,6 +132,7 @@ def bind_read_update_status(_panel_context):
         unit_name = f'wg-panel-update-{scope}-{_panel_context.secrets.token_hex(6)}'
         result = _panel_context.subprocess.run([systemd_run,'--unit',unit_name,'--collect','--quiet',
             '--property=Type=exec','--property=TimeoutStopSec=10min',
+            '--property=User=root','--property=Group=root','--property=UMask=0077','--property=NoNewPrivileges=yes','--property=LimitCORE=0',
             f'--working-directory={root}','--',*cmd], stdin=_panel_context.subprocess.DEVNULL,
             stdout=_panel_context.subprocess.PIPE,stderr=_panel_context.subprocess.STDOUT,text=True,timeout=20,check=False)
         if result.returncode:
@@ -146,8 +147,13 @@ def bind_read_update_status(_panel_context):
         status_file,
         scope,
         target="latest",
+        major=False,
     ):
         root = _panel_context.Path(root).resolve()
+        from scripts.deployment import require_update_idle
+        require_update_idle(root, scope)
+        if major and scope != "panel":
+            raise RuntimeError("Major upgrade is controller-only.")
 
         helper = (
             root
@@ -193,6 +199,9 @@ def bind_read_update_status(_panel_context):
             str(target or "latest"),
         ]
 
+        if major:
+            cmd.append("--major")
+
         log_path = (
             root
             / "instance"
@@ -212,6 +221,7 @@ def bind_read_update_status(_panel_context):
             "message": "Update is starting…",
             "requested_at": _panel_context.time.time(),
             "target": str(target or "latest"),
+            "major": bool(major),
             "launcher": "pending",
             "unit": None,
             "pid": None,

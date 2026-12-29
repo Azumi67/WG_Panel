@@ -10,14 +10,8 @@ def bind_http_url(_panel_context):
 
 
     def _safe_url(target: str) -> bool:
-        if not isinstance(target,str) or not target or '\\' in target or any(ord(c)<32 or ord(c)==127 for c in target):
-            return False
-        ref = _panel_context.urlparse(_panel_context.request.host_url)
-        try:
-            test = _panel_context.urlparse(_panel_context.urljoin(_panel_context.request.host_url, target))
-            return test.scheme == ref.scheme and test.netloc == ref.netloc and not test.username and not test.password
-        except ValueError:
-            return False
+        from panel_core.web_security import same_origin_next
+        return same_origin_next(target, _panel_context.request.host_url)
 
 
     def _norm_base_url(u: str) -> str:
@@ -31,44 +25,9 @@ def bind_http_url(_panel_context):
             return False, 'invalid base_url'
 
         try:
-            _panel_context._node_client.validate_base_url(base_url)
-            p = _panel_context.urlparse(base_url)
-            scheme = (p.scheme or '').lower()
-
-            if scheme not in ('http', 'https'):
-                return False, 'nodes must use http or https'
-
-            host = (p.hostname or '').strip()
-            if not host:
-                return False, 'invalid host'
-
-            if host in ('localhost', '127.0.0.1', '::1'):
-                return False, 'loopback hosts are not allowed'
-
-            infos = []
-            try:
-                infos = _panel_context.socket.getaddrinfo(host, p.port or (443 if scheme == 'https' else 80), type=_panel_context.socket.SOCK_STREAM)
-            except Exception:
-                infos = []
-
-            for info in infos:
-                addr = info[4][0]
-                try:
-                    ip = _panel_context.ipaddress.ip_address(addr)
-                except Exception:
-                    continue
-
-                if (
-                    ip.is_loopback or ip.is_private or ip.is_link_local or
-                    ip.is_multicast or ip.is_reserved or ip.is_unspecified
-                ):
-                    return False, f'host resolves to non-public IP ({ip})'
-
-            if host == '169.254.169.254':
-                return False, 'metadata IP is not allowed'
-
+            _panel_context._node_client._url(base_url, '')
         except Exception:
-            return False, 'invalid base_url'
+            return False, 'Invalid or unavailable node URL. Check HTTPS policy and public DNS resolution.'
 
         return True, ''
 
@@ -547,7 +506,7 @@ def bind_endpoint_fallback(_panel_context):
         return peer
 
 
-    def _effective_client_endpoint(peer: _panel_context.Peer) -> str:
+    def _effective_client_endpoint(peer: _panel_context.Peer, *, cheap=False) -> str:
         from reseller_portal.models import Ownership,Account
         from reseller_portal.network_policy import assigned_endpoint
         owner=Ownership.query.filter_by(peer_id=peer.id,deleted=False).first()
@@ -556,10 +515,15 @@ def bind_endpoint_fallback(_panel_context):
             if account:
                 assigned=assigned_endpoint(account,peer.iface,_panel_context.namespace)
                 if assigned:return assigned
-        return _panel_context.resolve_client_endpoint(
-            getattr(peer, 'iface', None),
-            explicit=getattr(peer, 'endpoint', None),
-        )
+        iface = getattr(peer, 'iface', None)
+        explicit = getattr(peer, 'endpoint', None)
+        if cheap:
+            
+            if iface is not None and _panel_context.re.match(r'^n\d+:', getattr(iface, 'name', '') or ''):
+                return (_panel_context._safe_explicit_endpoint(explicit)
+                        or _panel_context.iface_endpoint_override(iface) or '')
+            return _panel_context.resolve_client_endpoint_cheap(iface, explicit=explicit)
+        return _panel_context.resolve_client_endpoint(iface, explicit=explicit)
 
     return {
         '_endpoint_fallback': _endpoint_fallback,
@@ -609,6 +573,16 @@ def bind_client_conf_txt(_panel_context):
 
         mtu_val = peer.mtu or (iface.mtu if iface is not None else None)
 
+        from panel_core.security_foundation import validate_network, clean_line
+        try:
+            validate_network({'dns':dns_val, 'endpoint':ep, 'mtu':mtu_val,
+                              'address':peer.address, 'allowed_ips':peer.allowed_ips,
+                              'persistent_keepalive':peer.persistent_keepalive})
+            clean_line(peer.private_key, 'private key')
+            awg_lines = client_parameters(iface, peer)
+            for line in awg_lines: clean_line(line, 'AmneziaWG parameter')
+        except ValueError:
+            raise _panel_context.ClientConfigIncomplete('invalid_stored_network_settings') from None
         lines = []
         lines.append("[Interface]")
         lines.append(f"PrivateKey = {peer.private_key}")
@@ -617,7 +591,7 @@ def bind_client_conf_txt(_panel_context):
             lines.append(f"DNS = {dns_val}")
         if mtu_val:
             lines.append(f"MTU = {mtu_val}")
-        lines.extend(client_parameters(iface, peer))
+        lines.extend(awg_lines)
         lines.append("")
         lines.append("[Peer]")
         lines.append(f"PublicKey = {server_pub}")
@@ -649,11 +623,9 @@ def bind_client_conf_txt(_panel_context):
             return None, (
                 _panel_context.jsonify(
                     ok=False,
-                    error='server_public_key_unavailable',
-                    message=(
-                        'The server PublicKey for this interface is not available. '
-                        'The config would not connect.'
-                    ),
+                    error=exc.reason,
+                    message=('Stored network settings are invalid. Review the customer configuration.' if exc.reason == 'invalid_stored_network_settings' else
+                        'The server PublicKey for this interface is not available. The config would not connect.'),
                 ),
                 502,
             )

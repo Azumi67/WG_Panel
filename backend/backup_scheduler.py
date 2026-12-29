@@ -105,6 +105,7 @@ def bind_run_scheduled_backup(_panel_context):
                 {},
             )
 
+            partial = headers.get("X-Backup-Partial") == "1"
             saved_name = str(
                 headers.get(
                     "X-Backup-Saved-Name"
@@ -138,49 +139,25 @@ def bind_run_scheduled_backup(_panel_context):
                 "a locally saved automatic archive."
             )
 
-        backup_root = _panel_context.Path(
-            _panel_context.BACKUP_AUTO_DIR
-        ).resolve()
-
-        backup_path = (
-            backup_root
-            / _panel_context.os.path.basename(saved_name)
-        ).resolve()
-
+        from panel_core.backup_storage import open_file
+        from panel_core.backup_encryption import encrypted_bytes
+        import os
+        if saved_name != os.path.basename(saved_name) or not saved_name.endswith('.zip'):
+            raise RuntimeError('Invalid saved backup reference.')
+        backup_path = _panel_context.Path(_panel_context.BACKUP_AUTO_DIR) / saved_name
         try:
-            backup_path.relative_to(
-                backup_root
-            )
-        except ValueError:
-            raise RuntimeError(
-                "Automatic backup path validation failed."
-            )
-
-        if not backup_path.is_file():
-            raise RuntimeError(
-                "Automatic backup was created but the stored "
-                f"ZIP could not be found: {saved_name}"
-            )
-
-        try:
-            data_bytes = backup_path.read_bytes()
-        except Exception as exc:
-            raise RuntimeError(
-                "Could not read the stored automatic backup: "
-                f"{exc}"
-            ) from exc
-
-        if not data_bytes:
-            raise RuntimeError(
-                "The stored automatic backup is empty."
-            )
-
-        if not data_bytes.startswith(b"PK"):
-            raise RuntimeError(
-                "The stored automatic backup is not a valid ZIP."
-            )
-
-        saved_size = len(data_bytes)
+            with open_file(backup_path, private=True) as stream:
+                saved_size = os.fstat(stream.fileno()).st_size
+                if saved_size < 1:
+                    raise RuntimeError('Saved automatic backup is empty.')
+                if send_to_telegram:
+                    if saved_size > 50 * 1024**2:
+                        raise RuntimeError('Automatic backup saved; exceeds the Telegram delivery size limit.')
+                    data_bytes = stream.read(50 * 1024**2 + 1)
+                    if not encrypted_bytes(data_bytes):
+                        raise RuntimeError('Saved automatic backup is not encrypted.')
+        except (OSError, ValueError) as exc:
+            raise RuntimeError('Could not read the private automatic backup.') from exc
 
         completed_at = (
             _panel_context.datetime.utcnow()
@@ -192,6 +169,9 @@ def bind_run_scheduled_backup(_panel_context):
 
         telegram_sent = False
         telegram_message = ""
+
+        if partial:
+            raise RuntimeError("Local encrypted backup saved, but remote node coverage is partial. Prior backups were not pruned.")
 
         if send_to_telegram:
             if not telegram_chat_id:

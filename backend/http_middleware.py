@@ -1,3 +1,5 @@
+import os
+
 def bind_effective_dns(_panel_context):
     def _effective_dns(peer):
         return (peer.dns or getattr(peer.iface, 'dns', None) or _panel_context._panel_default_dns())
@@ -18,7 +20,8 @@ def bind_application_log_paths(_panel_context):
             datefmt='%Y-%m-%dT%H:%M:%SZ',
         )
         formatter.converter = _panel_context.time.gmtime
-        return formatter
+        from panel_core.log_redaction import RedactingFormatter
+        return RedactingFormatter(formatter)
 
     return {
         '_application_log_paths': _application_log_paths,
@@ -46,8 +49,23 @@ def bind_unhandled(_panel_context):
 def bind_csrf_protect_ui(_panel_context):
     @_panel_context.app.before_request
     def _csrf_protect_ui():
-        if _panel_context.csrf_required(_panel_context.request.method, _panel_context.request.path, _panel_context.session.get('_user_id'), _panel_context.request.blueprint):
-            _panel_context.csrf.protect()
+        req = _panel_context.request
+        if req.is_json:
+            req.max_content_length = 4 * 1024 * 1024
+        elif req.mimetype == 'application/x-www-form-urlencoded':
+            req.max_content_length = 2 * 1024 * 1024
+        if req.max_content_length is not None and req.content_length is not None and req.content_length > req.max_content_length:
+            return _panel_context.jsonify(error='Request body too large'), 413
+        from panel_core.web_security import explicit_api_credential, same_origin_header
+        if req.routing_exception is not None:
+            return
+        if _panel_context.csrf_required(req.method, req.path,
+                _panel_context.session.get('_user_id') or _panel_context.session.get('rp_id'),
+                req.blueprint, explicit_api_credential(req.headers)):
+            if not same_origin_header(req.headers.get('Origin'), req.host_url):
+                return _panel_context.jsonify(error='Cross-origin request refused'), 403
+            if not getattr(_panel_context.g, 'csrf_valid', False):
+                _panel_context.csrf.protect()
 
     return {
         '_csrf_protect_ui': _csrf_protect_ui,
@@ -58,7 +76,13 @@ def bind_inject_nav_flags(_panel_context):
     @_panel_context.app.context_processor
     def inject_nav_flags():
         v = set(_panel_context.current_app.view_functions.keys())
-        return {'HAS_NODES': 'nodes' in v, 'HAS_SETTINGS': 'settings_page' in v, 'HAS_AMNEZIAWG': 'amneziawg_page' in v}
+        from panel_core.security_foundation import https_mode
+        transport_notice = ('HTTP connection: credentials may be exposed.' if not _panel_context.request.is_secure else
+                            'HTTPS is active, but HTTP compatibility is permitted.' if https_mode('WG_REQUIRE_HTTPS') != 'strict' or https_mode('WG_REQUIRE_NODE_HTTPS') != 'strict' else '')
+        return {'HAS_NODES': 'nodes' in v, 'HAS_SETTINGS': 'settings_page' in v, 'HAS_AMNEZIAWG': 'amneziawg_page' in v,
+                'PANEL_TRANSPORT_NOTICE': transport_notice if 'operations.page' in v else '',
+                'PANEL_SECURITY_TRANSPORT': https_mode('WG_REQUIRE_HTTPS'),
+                'PANEL_SECURITY_NODE_TRANSPORT': https_mode('WG_REQUIRE_NODE_HTTPS')}
 
 
     @_panel_context.app.context_processor
@@ -111,19 +135,9 @@ def bind_log_request(_panel_context):
 
     @_panel_context.app.after_request
     def cache_headers(resp):
-        if _panel_context.request.path.startswith(('/api/', '/r/', '/u/', '/s/')):
-            resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-            resp.headers['Pragma'] = 'no-cache'
-            resp.headers['Expires'] = '0'
-            resp.headers['Vary'] = 'Cookie, Authorization'
-        elif resp.mimetype == 'text/html':
-            resp.headers['Cache-Control'] = 'private, no-store, no-cache, must-revalidate, max-age=0'
-            resp.headers['Pragma'] = 'no-cache'
-            resp.headers['Expires'] = '0'
-            resp.headers['Vary'] = 'Cookie'
-        elif _panel_context.request.path.startswith('/static/') and _panel_context.request.path.endswith(('.css','.js','.svg','.png','.woff2')):
-
-
+        if (_panel_context.request.endpoint in ('static','reseller.static')
+                and _panel_context.request.path.startswith(('/static/','/reseller-assets/'))
+                and _panel_context.request.path.endswith(('.css','.js','.svg','.png','.woff2'))):
             resp.headers['Cache-Control'] = 'public, max-age=300'
         return resp
 
@@ -135,7 +149,12 @@ def bind_log_request(_panel_context):
         try:
             secure_flag = bool(secure_now or _panel_context.Config.SECURE_COOKIES)
 
-            if _panel_context.request.endpoint not in ('static','reseller.static'):
+            req = _panel_context.request
+            from panel_core.web_security import explicit_api_credential
+            public_read = req.path.startswith(('/u/', '/s/', '/api/u/')) and req.method in ('GET','HEAD')
+            machine = req.path.startswith('/api/') and explicit_api_credential(req.headers) and not (
+                _panel_context.session.get('_user_id') or _panel_context.session.get('rp_id'))
+            if req.endpoint not in ('static','reseller.static') and not public_read and not machine:
                 resp.set_cookie(
                     "csrf_token",
                     _panel_context.generate_csrf(),
@@ -147,8 +166,7 @@ def bind_log_request(_panel_context):
             _panel_context.app.logger.debug("inject_sec_headers: failed to set csrf_token cookie: %s", e)
 
         resp.headers.setdefault('X-Frame-Options', 'DENY')
-        if _panel_context.request.path.startswith(('/r/','/u/','/s/','/api/u/','/api/bot-apps/')):
-            resp.headers['Referrer-Policy']='no-referrer'
+
         try:
             s = _panel_context._load_panel_settings()
             if s.get('hsts') and secure_now:
@@ -179,39 +197,50 @@ def bind_log_request(_panel_context):
     @_panel_context.app.before_request
     def _https_redirect():
         try:
+            if _panel_context.request.routing_exception is not None:
+                return
             s = _panel_context._load_panel_settings() or {}
-            if not s.get("force_https_redirect"):
+            from panel_core.security_foundation import https_required
+            strict_transport = https_required('WG_REQUIRE_HTTPS')
+            tls_redirect = bool(s.get('force_https_redirect') and getattr(_panel_context.app, '_tls_enabled_effective', False))
+            if not (strict_transport or tls_redirect):
                 return
 
             if _panel_context.request.is_secure:
                 return
 
-            if not bool(getattr(_panel_context.app, "_tls_enabled_effective", False)):
-                return
+            req = _panel_context.request
+            if (req.path or '').startswith('/api/'):
+                from panel_core.security_foundation import local_api_transport
+                provenance = req.environ.get('werkzeug.proxy_fix.orig') or {}
+                original = provenance.get('REMOTE_ADDR', req.remote_addr)
+                from urllib.parse import urlsplit
+                host = urlsplit(req.host_url).hostname
+                if not provenance.get('forwarded') and local_api_transport(req.remote_addr, original, host,
+                        req.headers.get('Authorization') or req.headers.get('X-API-KEY'),
+                        _panel_context.session.get('_user_id') or req.headers.get('Cookie')):
+                    return  
+                return _panel_context.jsonify(error='HTTPS required'), 403
+            if req.method not in ('GET','HEAD') or (strict_transport and not tls_redirect):
+                return 'HTTPS required', 403
 
-            if (_panel_context.request.path or "").startswith("/api/"):
-                return
-
-            host = (s.get("domain") or "").strip() or _panel_context.request.host.split(":", 1)[0]
-
-            https_port = s.get("https_port")
+            from panel_core.web_security import https_location
+            full = req.full_path.rstrip('?')
             try:
-                https_port = int(https_port) if https_port else 443
-            except Exception:
-                https_port = 443
-
-            netloc = f"{host}:{https_port}" if https_port and https_port != 443 else host
-
-            full = _panel_context.request.full_path
-            if full.endswith("?"):
-                full = full[:-1]
-
-            return _panel_context.redirect(f"https://{netloc}{full}", code=301)
+                target = https_location((s.get('domain') or '').strip(), req.host, s.get('https_port'), full, _panel_context.app.config.get('TRUSTED_HOSTS') or ())
+            except (ValueError, TypeError):
+                return 'HTTPS required; configure the canonical panel domain.', 403
+            return _panel_context.redirect(target, code=302)
 
         except Exception as e:
-            _panel_context.current_app.logger.warning("HTTPS redirect skipped: %s", e)
-            return
+            _panel_context.current_app.logger.warning("HTTPS policy check failed")
+            return "Transport policy unavailable", 503
 
+
+    
+    hooks = _panel_context.app.before_request_funcs[None]
+    hooks.remove(_https_redirect)
+    hooks.insert(0, _https_redirect)
 
     @_panel_context.app.after_request
     def _maybe_hsts(resp):
@@ -229,30 +258,15 @@ def bind_log_request(_panel_context):
     def security_headers(resp):
         p = (_panel_context.request.path or '').lower()
 
-        resp.headers['X-Frame-Options'] = 'DENY'
-        resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
-        resp.headers.setdefault('Referrer-Policy', 'same-origin')
+        from panel_core.web_security import apply_headers, csp_nonce, NONCE_ENDPOINTS
+        endpoint = _panel_context.request.endpoint
+        nonce = csp_nonce() if resp.mimetype == 'text/html' and endpoint in NONCE_ENDPOINTS else None
+        apply_headers(resp, _panel_context.request.path,
+                      endpoint=_panel_context.request.endpoint,
+                      secure=_panel_context.request.is_secure,
+                      csp_mode=os.getenv('WG_WEB_CSP_MODE','compatible'), nonce=nonce)
 
-        if p.startswith('/preview/'):
-            resp.headers['X-Frame-Options'] = 'SAMEORIGIN'
-            resp.headers['Content-Security-Policy'] = (
-                "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline'; "
-                "style-src 'self' 'unsafe-inline'; "
-                "style-src-elem 'self' 'unsafe-inline'; "
-                "img-src 'self' data:; "
-                "font-src 'self' data:; "
-                "connect-src 'self'; "
-                "object-src 'none'; base-uri 'none'; "
-                "form-action 'none'; "
-                "frame-ancestors 'self'"
-            )
-
-        if (
-            p.endswith(('.woff2','.woff','.ttf','.otf')) or
-            p.startswith('/static/fonts/') or
-            p.startswith('/static/vendor/fa/webfonts/')
-        ):
+        if endpoint in ('static','reseller.static') and p.startswith('/static/') and p.endswith(('.woff2','.woff','.ttf','.otf')):
             resp.headers.setdefault('Access-Control-Allow-Origin', '*')
             if p.endswith('.woff2'): resp.headers.setdefault('Content-Type','font/woff2')
             elif p.endswith('.woff'): resp.headers.setdefault('Content-Type','font/woff')

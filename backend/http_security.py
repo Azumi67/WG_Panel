@@ -99,7 +99,11 @@ def bind_load_http_security_settings(_panel_context):
                 changed = True
                 continue
             network = str(row.get("network") or "").strip()
-            expires_at = int(row.get("expires_at") or 0)
+            try:
+                expires_at = int(row.get("expires_at") or 0)
+            except (TypeError, ValueError, OverflowError):
+                changed = True
+                continue
             if not network or expires_at <= now:
                 changed = True
                 continue
@@ -306,14 +310,12 @@ def bind_load_http_security_settings(_panel_context):
             base["privileged"] = True
             base["reason"] = "ready"
             base["detail"] = (
-                "WG Panel can read/manage nftables through "
+                "WG Panel can read nftables through "
                 "the current service permissions."
             )
-            base["effective"] = (
-                bool(configured)
-                if configured is not None
-                else False
-            )
+            # Availability is not proof that a block exists or is enforced.
+            base["effective"] = False
+            base["verification"] = "not_verified"
             return base
 
         detail = (
@@ -394,7 +396,10 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
         ok, detail = _panel_context._http_security_nft_ensure()
         if not ok:
             return False, detail
-        version = _panel_context.ipaddress.ip_address(ip).version
+        address = _panel_context.ipaddress.ip_address(ip)
+        address = getattr(address, "ipv4_mapped", None) or address
+        ip = str(address)
+        version = address.version
         set_name = _panel_context._HTTP_SECURITY_NFT_V4_SET if version == 4 else _panel_context._HTTP_SECURITY_NFT_V6_SET
         seconds = _panel_context._http_security_int(seconds, 900, 60, 2592000)
         _panel_context._http_security_nft_run_script(
@@ -412,11 +417,48 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
         status = _panel_context._http_security_nft_status()
         if not status.get("usable"):
             return False, "nftables unavailable"
-        version = _panel_context.ipaddress.ip_address(ip).version
-        set_name = _panel_context._HTTP_SECURITY_NFT_V4_SET if version == 4 else _panel_context._HTTP_SECURITY_NFT_V6_SET
-        return _panel_context._http_security_nft_run_script(
-            f"delete element inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {set_name} {{ {ip} }}\n"
-        )
+        address = _panel_context.ipaddress.ip_address(ip)
+        mapped = getattr(address, "ipv4_mapped", None)
+        # Release both the canonical IPv4 rule and a legacy mapped-IPv6 rule.
+        # Never treat a permission/transport failure as an absent element.
+        addresses = [mapped, address] if mapped is not None else [address]
+        for candidate in addresses:
+            set_name = (_panel_context._HTTP_SECURITY_NFT_V4_SET if candidate.version == 4
+                        else _panel_context._HTTP_SECURITY_NFT_V6_SET)
+            ok, detail = _panel_context._http_security_nft_run_script(
+                f"delete element inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {set_name} {{ {candidate} }}\n"
+            )
+            if not ok and "no such file or directory" not in detail.lower():
+                return False, detail
+        return True, ""
+
+
+
+    def _escalate_saved_block_locked(state, record, client_ip, settings, now):
+        # The state lock also serializes manual release and policy changes.
+        # Never install a host-wide rule against a shared trusted transport.
+        original = _panel_context.request.environ.get("werkzeug.proxy_fix.orig") or {}
+        if original.get("trusted_transport"):
+            direct = _panel_context._http_security_direct_ip()
+            if _panel_context._http_security_network_contains(client_ip, [direct]):
+                return False, "Shared trusted proxy transport; application block only"
+        if (not settings.get("enabled") or settings.get("response_mode") != "block"
+                or not settings.get("firewall_enabled")
+                or _panel_context._http_security_is_trusted(client_ip, settings)
+                or _panel_context._http_security_is_temporarily_allowed(client_ip, state, now)):
+            return False, "Policy no longer permits escalation"
+        remaining = int(record.get("blocked_until") or 0) - int(_panel_context.time.time())
+        if remaining < 60:
+            return False, "Block expired or too close to expiry"
+        try:
+            ok, detail = _panel_context._http_security_firewall_add(client_ip, remaining)
+        except Exception:
+            _panel_context.app.logger.warning("HTTP security firewall operation failed", exc_info=True)
+            return False, "Firewall operation failed"
+        if ok:
+            record["firewall_active"] = True
+            _panel_context._json_save(_panel_context._HTTP_4XX_STATE_FILE, state)
+        return ok, detail or ("" if ok else "Firewall operation failed")
 
 
     def _http_security_apply_block_locked(record, settings, now, reason):
@@ -431,7 +473,7 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
         offenses = max(0, int(record.get("offenses") or 0)) + 1
         record["offenses"] = offenses
         record["last_offense"] = now
-        multiplier = (2 ** max(0, offenses - 1)) if settings.get("escalate") else 1
+        multiplier = (2 ** min(25, max(0, offenses - 1))) if settings.get("escalate") else 1
         block_seconds = min(settings["max_block_seconds"], settings["block_seconds"] * multiplier)
         record["blocked_until"] = now + block_seconds
         record["block_started_at"] = now
@@ -654,6 +696,8 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
         status_counts = {}
         recent_paths = []
         firewall_should_apply = False
+        firewall_detail = ""
+        fw_ok = False
 
         try:
             lock_handle = open(_panel_context._HTTP_4XX_LOCK_FILE, "a+")
@@ -661,6 +705,10 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
             state = _panel_context._json_load(_panel_context._HTTP_4XX_STATE_FILE, {})
             if not isinstance(state, dict):
                 state = {}
+            if settings != _panel_context._load_http_security_settings():
+                return
+            if _panel_context._http_security_is_temporarily_allowed(client_ip, state, now):
+                return
             clients = state.get("clients")
             if not isinstance(clients, dict):
                 clients = {}
@@ -681,7 +729,9 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
                 last_seen = int(old_record.get("last_seen") or 0)
                 blocked_until = int(old_record.get("blocked_until") or 0)
                 offenses_old = int(old_record.get("offenses") or 0)
-                if blocked_until <= now and offenses_old <= 0 and now - last_seen > stale_after:
+                if (blocked_until <= now and not old_record.get("firewall_active")
+                        and now - last_seen > max(stale_after, _panel_context._HTTP_SECURITY_OFFENSE_RESET_SEC)
+                        and (offenses_old <= 0 or now - int(old_record.get("last_offense") or 0) >= _panel_context._HTTP_SECURITY_OFFENSE_RESET_SEC)):
                     clients.pop(old_ip, None)
 
             record = clients.get(client_ip)
@@ -700,7 +750,7 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
                 "sensitive": bool(sensitive_now),
                 "category": category_now,
             })
-            events = events[-300:]
+            events = events[-500:]
             record["events"] = events
             record["last_seen"] = now
 
@@ -779,8 +829,11 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
             state["clients"] = clients
             state["updated_at"] = now
             _panel_context._json_save(_panel_context._HTTP_4XX_STATE_FILE, state)
+            if did_block and firewall_should_apply:
+                fw_ok, firewall_detail = _escalate_saved_block_locked(state, record, client_ip, settings, now)
 
         except Exception:
+            should_alert = False
             _panel_context.app.logger.debug("HTTP security tracker failed", exc_info=True)
         finally:
             if lock_handle:
@@ -793,29 +846,8 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
                 except Exception:
                     pass
 
-        firewall_detail = ""
-        if did_block and firewall_should_apply:
-            fw_ok, firewall_detail = _panel_context._http_security_firewall_add(client_ip, block_seconds)
-            if fw_ok:
-                lock_handle = None
-                try:
-                    lock_handle = open(_panel_context._HTTP_4XX_LOCK_FILE, "a+")
-                    _panel_context.fcntl.flock(lock_handle.fileno(), _panel_context.fcntl.LOCK_EX)
-                    state = _panel_context._json_load(_panel_context._HTTP_4XX_STATE_FILE, {})
-                    clients = state.get("clients") if isinstance(state, dict) else {}
-                    if isinstance(clients, dict) and isinstance(clients.get(client_ip), dict):
-                        clients[client_ip]["firewall_active"] = True
-                        state["clients"] = clients
-                        _panel_context._json_save(_panel_context._HTTP_4XX_STATE_FILE, state)
-                finally:
-                    if lock_handle:
-                        try:
-                            _panel_context.fcntl.flock(lock_handle.fileno(), _panel_context.fcntl.LOCK_UN)
-                        except Exception:
-                            pass
-                        lock_handle.close()
-            else:
-                _panel_context.app.logger.warning("HTTP security nftables escalation failed for %s: %s", client_ip, firewall_detail)
+        if did_block and firewall_should_apply and not fw_ok:
+            _panel_context.app.logger.warning("HTTP security nftables escalation not applied for %s: %s", client_ip, firewall_detail)
 
         if not should_alert:
             return
@@ -836,7 +868,7 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
             ("User agent", str(_panel_context.request.headers.get("User-Agent") or "")[:300]),
         ]
         if did_block and settings.get("firewall_enabled"):
-            details.append(("Host firewall", "Applied" if not firewall_detail else f"Not applied · {firewall_detail}"))
+            details.append(("Host firewall", "Applied" if fw_ok else (f"Not applied · {firewall_detail}" if firewall_should_apply else "Application only · offense threshold not reached")))
         geo = _panel_context._http_security_geo(client_ip, settings)
         if geo:
             details.append(("Network", " · ".join(filter(None, [geo.get("country_code"), geo.get("asn"), geo.get("provider")]))))
@@ -872,6 +904,8 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
         count = 0
         reason = ""
         firewall_should_apply = False
+        firewall_detail = ""
+        fw_ok = False
 
         try:
             lock_handle = open(_panel_context._HTTP_4XX_LOCK_FILE, "a+")
@@ -879,6 +913,10 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
             state = _panel_context._json_load(_panel_context._HTTP_4XX_STATE_FILE, {})
             if not isinstance(state, dict):
                 state = {}
+            if settings != _panel_context._load_http_security_settings():
+                return
+            if _panel_context._http_security_is_temporarily_allowed(client_ip, state, now):
+                return
             clients = state.get("clients")
             if not isinstance(clients, dict):
                 clients = {}
@@ -946,7 +984,10 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
             state["clients"] = clients
             state["updated_at"] = now
             _panel_context._json_save(_panel_context._HTTP_4XX_STATE_FILE, state)
+            if did_block and firewall_should_apply:
+                fw_ok, firewall_detail = _escalate_saved_block_locked(state, record, client_ip, settings, now)
         except Exception:
+            should_alert = False
             _panel_context.app.logger.debug("HTTP security login tracker failed", exc_info=True)
         finally:
             if lock_handle:
@@ -956,11 +997,8 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
                     pass
                 lock_handle.close()
 
-        firewall_detail = ""
-        if did_block and firewall_should_apply:
-            fw_ok, firewall_detail = _panel_context._http_security_firewall_add(client_ip, block_seconds)
-            if not fw_ok:
-                _panel_context.app.logger.warning("HTTP security nftables escalation failed for login offender %s: %s", client_ip, firewall_detail)
+        if did_block and firewall_should_apply and not fw_ok:
+            _panel_context.app.logger.warning("HTTP security nftables escalation not applied for login offender %s: %s", client_ip, firewall_detail)
 
         if should_alert:
             _panel_context._send_telegram_event(
@@ -974,7 +1012,7 @@ table inet {_panel_context._HTTP_SECURITY_NFT_TABLE} {{
                     ("Window", _panel_context._tg_human_duration(settings["login_window_seconds"])),
                     ("Reason", reason),
                     ("Action", f"Blocked for {_panel_context._tg_human_duration(block_seconds)}" if did_block else "Monitor only"),
-                    ("Host firewall", "Requested" if did_block and firewall_should_apply else "Application only"),
+                    ("Host firewall", "Applied" if fw_ok else (f"Not applied · {firewall_detail}" if did_block and firewall_should_apply else "Application only")),
                 ],
                 dedupe_key=f"security-login-threshold:{client_ip}",
                 dedupe_seconds=(0 if did_block else settings["cooldown_seconds"]),

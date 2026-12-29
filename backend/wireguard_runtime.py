@@ -51,7 +51,9 @@ def bind_int_or_none(_panel_context):
         existing.listen_port = parsed.listen_port
         existing.private_key = new_priv
         existing.mtu = parsed.mtu
-        existing.dns = parsed.dns
+        
+        
+        
         existing.post_up = parsed.post_up
         existing.post_down = parsed.post_down
         pk = _panel_context._derive_wg_public_key(new_priv)
@@ -251,7 +253,9 @@ def bind_int_or_none(_panel_context):
                 raise RuntimeError('AWG interface did not start.')
             return
 
-        cmd = ['wg-quick', 'up', dev]
+        from agent.network_security import config_path
+        safe_path = config_path(_panel_context.app.config.get('WG_CONF_PATH') or '/etc/wireguard', dev, iface.path)
+        cmd = ['wg-quick', 'up', safe_path]
         rc, out = _panel_context._run_capture(cmd, timeout=20.0)
         _panel_context._iface_log(iid, f"$ {' '.join(cmd)}\n{out}".rstrip())
 

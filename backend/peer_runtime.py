@@ -1,3 +1,4 @@
+from panel_core.field_encryption import find_token
 def bind_ifacelog_path(_panel_context):
     def _ifacelog_path(iid: int) -> str:
         return _panel_context.os.path.join(_panel_context.IFACE_LOG_DIR, f'{iid}.log')
@@ -48,7 +49,7 @@ def bind_ifacelog_path(_panel_context):
         if not token:
             _panel_context.abort(404)
 
-        link = _panel_context.ShortLink.query.filter_by(token=token).first()
+        link = find_token(_panel_context.ShortLink, token)
         if not link:
             _panel_context.abort(404)
         from reseller_portal.models import Ownership, Account
@@ -93,43 +94,55 @@ def bind_ifacelog_path(_panel_context):
         except Exception:
             return None, None
 
-        link = _panel_context.ShortLink.query.filter_by(peer_id=pid).first()
+        link = _panel_context.ShortLink.query.filter_by(peer_id=pid).order_by(_panel_context.ShortLink.id.asc()).first()
         if not link:
             return None, None
 
         return link.token, _panel_context._shortlink_url(link.token)
 
 
+    def _shortlinks_for_peer_ids(peer_ids):
+        # Existing links only; inventory reads never create or rotate links.
+        ids = list(dict.fromkeys(peer_ids))
+        result = {}
+        for offset in range(0, len(ids), 500):
+            rows = (_panel_context.ShortLink.query
+                    .filter(_panel_context.ShortLink.peer_id.in_(ids[offset:offset + 500]))
+                    .order_by(_panel_context.ShortLink.id.asc()).all())
+            for link in rows:
+                if link.peer_id not in result:
+                    result[link.peer_id] = (link.token, _panel_context._shortlink_url(link.token))
+        return result
+
+
     def _shortlink_for_peer(peer: _panel_context.Peer):
         if not peer or not getattr(peer, "id", None):
             return None, None
 
-        existing = _panel_context.ShortLink.query.filter_by(peer_id=peer.id).first()
-        if existing:
-            return existing.token, _panel_context._shortlink_url(existing.token)
-
-        token = None
-        for _ in range(12):
-            candidate = _panel_context._token()
-            if not _panel_context.ShortLink.query.filter_by(token=candidate).first():
-                token = candidate
-                break
-
-        if not token:
-            token = _panel_context.secrets.token_urlsafe(24)
-
-        link = _panel_context.ShortLink(token=token, peer_id=peer.id)
-        _panel_context.db.session.add(link)
-        _panel_context.db.session.commit()
-
+        from panel_core.peer_links import ensure_peer_link
+        link = ensure_peer_link(_panel_context.db.session, _panel_context.Peer,
+                                _panel_context.ShortLink, peer.id, peer.public_key, peer.iface_id)
+        if link is None:
+            _panel_context.db.session.rollback()
+            return None, None
+        token = link.token
         return token, _panel_context._shortlink_url(token)
 
 
     def _shortlink_response_for_peer(peer: _panel_context.Peer):
-        token, url = _panel_context._shortlink_for_peer(peer)
+        peer_id = peer.id
+        try:
+            token, url = _panel_context._shortlink_for_peer(peer)
+        except Exception as exc:
+            _panel_context.db.session.rollback()
+            _panel_context.current_app.logger.warning('Peer link retrieval failed for peer %s (%s)', peer_id, type(exc).__name__)
+            return _panel_context.jsonify(error='peer_link_unavailable', detail='User link could not be restored. Refresh and retry.'), 503
         if not token or not url:
-            _panel_context.abort(404)
-        return _panel_context.jsonify(url=url, token=token)
+            return _panel_context.jsonify(error='peer_not_found', detail='Peer no longer exists. Refresh the peer list.'), 404
+        response = _panel_context.jsonify(url=url, token=token)
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
 
     return {
         '_ifacelog_path': _ifacelog_path,
@@ -142,6 +155,7 @@ def bind_ifacelog_path(_panel_context):
         '_peer_from_shortlink_token': _peer_from_shortlink_token,
         '_delete_shortlinks_for_peer_ids': _delete_shortlinks_for_peer_ids,
         '_shortlink_from_peer_id': _shortlink_from_peer_id,
+        '_shortlinks_for_peer_ids': _shortlinks_for_peer_ids,
         '_shortlink_for_peer': _shortlink_for_peer,
         '_shortlink_response_for_peer': _shortlink_response_for_peer,
     }
@@ -433,16 +447,7 @@ def bind_node_get(_panel_context):
 
         live = max(0, live)
 
-        try:
-            offset = int(
-                getattr(peer, 'bytes_offset', 0) or 0
-            )
-        except (TypeError, ValueError):
-            offset = 0
-
-        offset = max(0, offset)
-
-        traffic_now = live > offset
+        traffic_now = False  
 
         panel_status = str(
             getattr(peer, 'status', '') or ''
@@ -476,10 +481,6 @@ def bind_node_get(_panel_context):
                 online = True
                 reason = 'handshake'
 
-            elif traffic_now:
-                online = True
-                reason = 'traffic'
-
             else:
                 online = False
                 reason = 'probe_failed'
@@ -489,21 +490,17 @@ def bind_node_get(_panel_context):
                 online = False
                 reason = 'blocked'
 
-            elif handshake_fresh:
-                online = True
-                reason = 'handshake'
-
-            elif traffic_now:
-                online = True
-                reason = 'traffic'
-
             elif not panel_enabled:
                 online = False
                 reason = 'disabled'
 
+            elif handshake_fresh:
+                online = True
+                reason = 'handshake'
+
             else:
                 online = False
-                reason = 'no_recent_activity'
+                reason = 'stale_handshake' if handshake else 'no_handshake'
 
         connection_status = (
             'online'

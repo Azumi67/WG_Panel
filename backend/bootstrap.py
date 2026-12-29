@@ -4,7 +4,14 @@ def bind_bootstrap(_panel_context):
             _panel_context._migrate_schema()
             from reseller_portal import migrate as migrate_reseller_portal
             migrate_reseller_portal()
-            from models import InterfaceConfig
+            from models import InterfaceConfig, Peer, ShortLink
+            from panel_core.peer_links import repair_missing_peer_links
+            try:
+                repaired = repair_missing_peer_links(_panel_context.db, Peer, ShortLink, batch_size=50, max_batches=1)
+                _panel_context.app.logger.info("Missing public peer links repaired: %s", repaired)
+            except Exception as exc:
+                _panel_context.db.session.rollback()
+                _panel_context.app.logger.warning("Public peer link repair deferred to provisioning worker: %s", type(exc).__name__)
             firewall_summary = (
                 _panel_context.local_firewall_rules()
             )
@@ -90,7 +97,13 @@ def configure_application(context):
     db = context.db
     register_profile_routes = context.register_profile_routes
     app.config.from_object(Config)
-    if not app.secret_key or app.secret_key in ('change-me', 'CHANGE_ME'):
+    from panel_core.security_foundation import strong_secret, https_mode
+    for variable in ('WG_REQUIRE_HTTPS', 'WG_REQUIRE_NODE_HTTPS'):
+        if https_mode(variable) != 'strict':
+            app.logger.warning('%s: HTTP compatibility is permitted. Configure verified HTTPS and explicitly select strict mode.', variable)
+    from panel_core.field_encryption import configured_key
+    field_key = configured_key()  
+    if not strong_secret(app.secret_key):
         raise RuntimeError('Set a private FLASK_SECRET_KEY before starting WG Panel. Preserve existing valid keys.')
     if any(os.environ.get(k) for k in ('WG_RESELLER_ENCRYPTION_KEY','WG_RESELLER_PREVIOUS_KEYS','WG_RESELLER_LEGACY_SECRET')):
         from panel_core.encryption_keys import reseller_cipher
@@ -106,13 +119,30 @@ def configure_application(context):
         try:configured_cipher()
         except (ValueError, TypeError):raise RuntimeError('Invalid backup encryption key-ring configuration.') from None
 
-    if os.environ.get('WG_TRUSTED_HOSTS', '').strip():
-        app.config['TRUSTED_HOSTS'] = [host.strip() for host in os.environ['WG_TRUSTED_HOSTS'].split(',') if host.strip()]
+    from panel_core.web_security import trusted_hosts, csp_nonce
+    app.jinja_env.globals['web_csp_nonce'] = csp_nonce
+    allowed_hosts = trusted_hosts(os.environ.get('WG_TRUSTED_HOSTS', ''))
+    if allowed_hosts:
+        app.config['TRUSTED_HOSTS'] = allowed_hosts
+    else:
+        app.logger.warning('WG_TRUSTED_HOSTS is unset. Configure an explicit host allowlist after verifying proxy and bot connectivity.')
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
     from reseller_portal.database import configure as configure_database
     with app.app_context():
         configure_database(db.engine)
+        from panel_core.field_encryption import probe_database_key
+        with db.engine.connect() as connection:
+            from panel_core.postgres_security import enforce_connection, RISK_FLAGS
+            report = enforce_connection(connection, app.config['SQLALCHEMY_DATABASE_URI'])
+            risks = [name for name in RISK_FLAGS if report[name]]
+            if risks:
+                app.logger.warning('PostgreSQL role has unnecessary privileges: %s. Review database privilege policy.', ', '.join(risks))
+            if not report['tls'] and not report['unix_socket']:
+                from panel_core.postgres_security import normalize_database_url
+                if not normalize_database_url(app.config['SQLALCHEMY_DATABASE_URI'])[1]:
+                    app.logger.warning('Remote PostgreSQL transport is not using TLS. Verify certificates before enabling strict policy.')
+            probe_database_key(connection, field_key)
 
     register_profile_routes(app)
     context.namespace.update({

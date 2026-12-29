@@ -237,6 +237,8 @@ def bind_read_tail(_panel_context):
 
 def bind_norm_adminlog(_panel_context):
     def _norm_adminlog(entry: dict):
+        from flask import g, has_request_context
+        principal=getattr(g,'controller_api_principal',None) if has_request_context() else None
 
         channel = (entry.get("channel") or
                    ("web" if (hasattr(_panel_context.current_app, "login_manager") and
@@ -259,6 +261,7 @@ def bind_norm_adminlog(_panel_context):
             "result": entry.get("result") or "ok",
             "meta": {
                 "bot_host": entry.get("bot_host") or "",
+                "authenticated_credential": principal or "",
                 "user_agent": _panel_context.request.headers.get("User-Agent", "") if channel == "web" else "",
             },
         }
@@ -494,6 +497,12 @@ def initialize_root_logging(context):
 
 
     logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
+
+    
+    from panel_core.log_redaction import protect_handler
+    for logger in (root, app.logger, *(logging.getLogger(n) for n in ('werkzeug', 'gunicorn.error', 'gunicorn.access', 'urllib3', 'requests'))):
+        for handler in logger.handlers:
+            protect_handler(handler)
 
     logging.captureWarnings(True)
 

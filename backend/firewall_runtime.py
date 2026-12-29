@@ -234,15 +234,10 @@ def bind_private_networks(_panel_context):
             }
 
         try:
-            with open(
-                config_path,
-                "r",
-                encoding="utf-8",
-                errors="replace",
-            ) as handle:
-                original = handle.read()
+            from agent.network_security import read_private
+            original = read_private(config_path).decode("utf-8")
 
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return {
                 "changed": False,
                 "reason": "read_failed",
@@ -375,57 +370,8 @@ def bind_private_networks(_panel_context):
             + "\n"
         )
 
-        directory = (
-            _panel_context.os.path.dirname(config_path)
-            or "."
-        )
-
-        fd, temporary_path = _panel_context.tempfile.mkstemp(
-            prefix=".wg-panel-firewall.",
-            dir=directory,
-        )
-
-        try:
-            try:
-                original_mode = (
-                    _panel_context.os.stat(config_path).st_mode
-                    & 0o777
-                )
-            except OSError:
-                original_mode = 0o600
-
-            with _panel_context.os.fdopen(
-                fd,
-                "w",
-                encoding="utf-8",
-            ) as handle:
-                handle.write(updated)
-                handle.flush()
-                _panel_context.os.fsync(handle.fileno())
-
-            _panel_context.os.chmod(
-                temporary_path,
-                original_mode,
-            )
-
-            _panel_context.os.replace(
-                temporary_path,
-                config_path,
-            )
-
-            temporary_path = ""
-
-        finally:
-            if (
-                temporary_path
-                and _panel_context.os.path.exists(temporary_path)
-            ):
-                try:
-                    _panel_context.os.unlink(
-                        temporary_path
-                    )
-                except OSError:
-                    pass
+        from agent.network_security import atomic_private
+        atomic_private(config_path, updated)
 
         runtime_applied = False
         runtime_error = ""

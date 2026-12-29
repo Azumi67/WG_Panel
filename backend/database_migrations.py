@@ -1,3 +1,4 @@
+from panel_core.field_encryption import find_token
 def bind_admin_columns(_panel_context):
     def _admin_columns():
         insp = _panel_context.inspect(_panel_context.db.engine)
@@ -64,7 +65,7 @@ def bind_admin_columns(_panel_context):
                 skipped += 1
                 continue
 
-            existing_token = _panel_context.ShortLink.query.filter_by(token=token).first()
+            existing_token = find_token(_panel_context.ShortLink, token)
             if existing_token:
                 skipped += 1
                 continue
@@ -471,6 +472,9 @@ def bind_latest_peer_timer_event_ts(_panel_context):
         try:
             _panel_context.db.create_all()
             _panel_context._admin_columns()
+            from panel_core.field_encryption import ensure_schema
+            with _panel_context.db.engine.begin() as connection:
+                ensure_schema(connection)
             _panel_context._peer_schema()
             _panel_context._interface_schema()
             _panel_context._shortlink_schema()
