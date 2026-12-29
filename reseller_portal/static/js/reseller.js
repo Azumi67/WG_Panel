@@ -79,24 +79,23 @@
   const status = document.querySelector('[data-rp-health-url]');
   if (status) {
     const refresh = async () => {
-      if (document.hidden) return;
+      if (document.hidden || (status.hasAttribute('data-rp-directory-health') && window.rpDirectoryLiveActive?.())) return;
       try {
         const response = await fetch(status.dataset.rpHealthUrl, {credentials:'same-origin',cache:'no-store'});
         if (!response.ok) throw new Error('Health refresh failed');
         const health = await response.json();
+        document.querySelectorAll("[data-np-live-health]").forEach(el=>{el.textContent=health[el.dataset.npLiveHealth]?.label || "Unavailable";});
         ['worker','shop_worker','monitor','provision','telegram'].forEach(key => {
           const node = document.querySelector(`[data-rp-health="${key}"]`);
           if (!node) return;
-          node.className = `rp-status ${health[key].state}`;
-          node.textContent = [node.dataset.label, health[key].label].filter(Boolean).join(' · ');
-          node.title = [health[key].at || 'No heartbeat', ...(health[key].unhealthy || [])].join(' · ');
+          window.NovaWorkerStatus.render(node, health[key]);
           const detail = document.querySelector(`[data-rp-health-detail="${key}"]`);
-          if (detail) detail.textContent = health[key].at ? `Last seen ${health[key].age}s ago · ${health[key].at}` : 'No heartbeat received';
+          if (detail) detail.textContent = health[key]?.at ? `Last seen ${health[key].age ?? '—'}s ago · ${health[key].at}` : 'No heartbeat received';
         });
       } catch (_) {
+        document.querySelectorAll('[data-np-live-health]').forEach(el=>{el.textContent='Unavailable';});
         document.querySelectorAll('[data-rp-health]').forEach(node => {
-          node.className = 'rp-status stale';
-          node.textContent = [node.dataset.label,'Status unavailable'].filter(Boolean).join(' · ');
+          window.NovaWorkerStatus.render(node, null);
         });
       }
     };

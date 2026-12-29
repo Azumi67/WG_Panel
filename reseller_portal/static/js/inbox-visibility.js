@@ -20,12 +20,12 @@
     }
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.isIntersecting && entry.intersectionRect.height >= Math.min(14, entry.boundingClientRect.height)) {
+        if (entry.isIntersecting && entry.intersectionRect.height >= Math.min(entry.boundingClientRect.height, menu.getBoundingClientRect().height)*.6) {
           visible.add(entry.target);
         } else visible.delete(entry.target);
       }
       clearTimeout(timer);
-      timer = setTimeout(flush, 220);
+      timer = setTimeout(flush, 650);
     }, {threshold: [0, .01, .2, .5, 1]});
     document.addEventListener('visibilitychange', flush);
     return function (rows) {

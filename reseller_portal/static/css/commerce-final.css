@@ -1,0 +1,75 @@
+/* Commerce integration v9: explicit semantic controls and non-overlapping dialogs. */
+html[data-theme=dark] {--commerce-primary:#674bc6;--commerce-primary-ink:#fff;--commerce-danger:#ff9ea9;--commerce-danger-bg:#39252d;--commerce-danger-line:#90505c;--commerce-dialog:#1c202c;--commerce-field:#161a24;--commerce-ink:#edf0f8;--commerce-muted:#b2bbcf;--commerce-line:#41495b;--commerce-soft:#242a38}
+html[data-theme=light] {--commerce-primary:#5740ad;--commerce-primary-ink:#fff;--commerce-danger:#a21c31;--commerce-danger-bg:#fff0f2;--commerce-danger-line:#c98a96;--commerce-dialog:#fff;--commerce-field:#f8f9fc;--commerce-ink:#25283a;--commerce-muted:#515a70;--commerce-line:#c9cfda;--commerce-soft:#f0f2f8}
+html[data-layout=legacy]{--commerce-primary:#354152}html[data-layout=modern]{--commerce-primary:#365bb3}
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout) :is(.rp-btn.primary,.bill-primary):not(.finance-reject){background:var(--commerce-primary)!important;color:var(--commerce-primary-ink)!important;border-color:var(--commerce-primary)!important;box-shadow:none!important}
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout) :is(.rp-btn,.bill-primary) i{color:inherit!important;opacity:1!important;visibility:visible!important}
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout) :is(.finance-reject,.rp-unlink,.rp-btn.danger){background:var(--commerce-danger-bg)!important;color:var(--commerce-danger)!important;border-color:var(--commerce-danger-line)!important}
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout) :is(.rp-btn,.bill-primary):disabled{opacity:.55!important;cursor:not-allowed}
+html[data-theme] body .unified-commerce-nav{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:6px!important;padding:5px!important;border:1px solid var(--rp-line,var(--commerce-line))!important;border-radius:12px!important;background:var(--rp-card,var(--commerce-dialog))!important;margin:0 0 12px!important}
+html[data-layout=nova][data-theme] body .finance-admin.wallet-page .wallet-header:not(:has(>a)){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)!important;grid-template-areas:'copy art'!important;grid-template-rows:auto!important;min-height:var(--nuh-height,144px)!important}
+html[data-theme] body .finance-workspace-surface .compact-shop>.finance-heading{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:12px;flex-wrap:wrap}
+html[data-theme] body .finance-workspace-surface .compact-shop>.finance-heading>span:first-child{flex:1 1 220px;min-width:0}
+.shop-heading-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;min-width:0}
+html[data-theme] body .shop-heading-actions .finance-chip{width:auto!important;flex:0 1 auto;overflow-wrap:anywhere;white-space:normal}
+html[data-theme] body .shop-heading-actions .shop-disconnect-inline{display:inline-flex!important;margin:0!important;padding:0!important;gap:0!important;background:none!important;border:0!important;min-width:0!important;width:auto!important}
+html[data-theme] body .shop-heading-actions .shop-icon-action{display:inline-grid!important;place-items:center;min-height:36px!important;width:36px!important;min-width:36px!important;padding:0!important;border-radius:9px!important}
+html[data-theme] body .shop-applications .compact-shop-tabs>.rp-btn[aria-current=page]{border-color:var(--commerce-primary)!important;background:var(--commerce-soft)!important;color:var(--commerce-ink)!important}
+html[data-theme] body .shop-application-content{max-width:none!important;margin:0!important;padding:0!important;width:100%;min-width:0}
+html[data-theme] body .shop-application-content :is(.wg-feature-card,.wg-key-reveal,.wg-doc-detail){background:var(--commerce-dialog)!important;color:var(--commerce-ink)!important;border-color:var(--commerce-line)!important}
+html[data-theme] body .shop-application-content :is(.wg-small,.wg-card-head p,.wg-account-name small,.wg-permission p){color:var(--commerce-muted)!important}
+html[data-theme] body .shop-application-content .wg-input{background:var(--commerce-field)!important;color:var(--commerce-ink)!important;border-color:var(--commerce-line)!important}
+html[data-theme] body .shop-application-content :is(.wg-secondary,.btn){border-radius:9px;color:var(--commerce-ink)}
+html[data-theme] body .shop-application-content .btn{background:var(--commerce-primary)!important;color:#fff!important;border-color:var(--commerce-primary)!important}
+html[data-theme] body .shop-application-content .wg-danger{color:var(--commerce-danger)!important;border-color:var(--commerce-danger-line)!important;background:var(--commerce-danger-bg)!important}
+html[data-layout=nova] body .shop-application-content .wg-feature-card{border-radius:14px}
+html[data-layout=modern] body .shop-application-content .wg-feature-card{border-radius:20px}
+html[data-layout=legacy] body .shop-application-content .wg-feature-card{border-radius:6px}
+html[data-theme] body .finance-workspace-surface dialog#finance-settings{width:min(850px,calc(100vw - 24px))!important;max-height:calc(100dvh - 32px)!important;padding:0!important;overflow:hidden!important;background:var(--commerce-dialog)!important;color:var(--commerce-ink)!important;border-color:var(--commerce-line)!important;box-sizing:border-box}
+html[data-theme] body .finance-workspace-surface dialog#finance-settings[open]{display:flex!important;flex-direction:column!important}
+html[data-theme] body #finance-settings>.finance-dialog-head{position:static!important;flex:0 0 auto;background:var(--commerce-dialog)!important;border-color:var(--commerce-line)!important}
+html[data-theme] body #finance-settings>.finance-body{flex:1 1 auto!important;min-height:0!important;overflow:auto!important;overscroll-behavior:contain;padding:16px!important;max-height:none!important}
+html[data-theme] body #finance-settings .finance-config{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;margin:0!important}
+html[data-theme] body #finance-settings .finance-setup-grid{display:block!important;max-height:none!important;overflow:visible!important}
+html[data-theme] body #finance-settings .finance-inset{max-height:none!important;overflow:visible!important;background:var(--commerce-dialog)!important;border:1px solid var(--commerce-line)!important;border-radius:12px;padding:14px!important;gap:10px!important}
+html[data-theme] body #finance-settings .payment-destination{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#finance-settings .payment-destination>h3,#finance-settings .payment-destination>p,#finance-settings .payment-destination>label:has(textarea){grid-column:1/-1}
+#finance-settings .payment-destination>label:nth-of-type(1){grid-column:1/-1}
+html[data-theme] body #finance-settings :is(.payment-destination,.payment-policy)>h3{margin:0 0 4px!important;color:var(--commerce-ink)!important}
+html[data-theme] body #finance-settings :is(label,.finance-help,.finance-toggle small){color:var(--commerce-muted)!important}
+html[data-theme] body #finance-settings .finance-toggle{display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;max-width:none!important;margin:0!important;padding:12px!important;box-sizing:border-box;background:var(--commerce-soft)!important;border:1px solid var(--commerce-line)!important;border-radius:10px}
+#finance-settings .finance-toggle>span{min-width:0;flex:1;overflow-wrap:anywhere}#finance-settings .finance-toggle b{color:var(--commerce-ink)}
+html[data-theme] body .finance-workspace-surface :is(#finance-settings,#new-pack,.studio-pack-form) .rp-input{background:var(--commerce-field)!important;color:var(--commerce-ink)!important;border-color:var(--commerce-line)!important;min-width:0!important;box-sizing:border-box}
+html[data-theme] body .finance-workspace-surface :is(#finance-settings,#new-pack,.studio-pack-form) .rp-input::placeholder{color:var(--commerce-muted)!important;opacity:1}
+html[data-theme] body .finance-workspace-surface .finance-settings-actions{flex:0 0 auto;display:flex!important;justify-content:flex-end;gap:8px;padding:12px 16px!important;border-top:1px solid var(--commerce-line);background:var(--commerce-dialog)!important;margin:0!important}
+html[data-theme] body .finance-workspace-surface .finance-settings-actions .rp-btn{width:auto!important;min-height:40px}
+html[data-layout=nova] body .finance-workspace-surface :is(#new-pack,dialog:has(>.studio-pack-form)){border-radius:18px!important;border-top:3px solid var(--commerce-primary)!important;background:var(--commerce-dialog)!important;color:var(--commerce-ink)!important}
+html[data-layout=nova] body .finance-workspace-surface .studio-pack-form{padding:18px!important;gap:14px!important}
+html[data-layout=nova] body .finance-workspace-surface :is(#new-pack,dialog:has(>.studio-pack-form)) .finance-dialog-head{background:var(--commerce-dialog)!important}
+html[data-layout=nova] body .finance-workspace-surface .studio-pack-form .finance-toggle{background:var(--commerce-soft)!important;border:1px solid var(--commerce-line);border-radius:10px;padding:10px!important}
+html[data-layout=modern] body .finance-workspace-surface :is(#finance-settings,#new-pack){border-radius:22px!important}
+html[data-layout=legacy] body .finance-workspace-surface :is(#finance-settings,#new-pack){border-radius:7px!important}
+html[data-theme] body .finance-workspace-surface input.finance-switch:checked{background-color:var(--commerce-primary)!important;border-color:var(--commerce-primary)!important}
+@media(max-width:700px){html[data-layout=nova][data-theme] body .finance-admin.wallet-page .wallet-header:not(:has(>a)){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'copy' 'art'!important;height:auto!important;min-height:0!important}html[data-theme] body #finance-settings .payment-destination{grid-template-columns:minmax(0,1fr)}.shop-heading-actions{justify-content:flex-start}.shop-heading-actions .shop-queue{margin-inline-start:0}}
+html[data-theme] body .finance-workspace-surface .commerce-plus{display:inline-block!important;width:18px!important;height:18px!important;flex:0 0 18px;vertical-align:middle;stroke:currentColor!important;opacity:1!important;visibility:visible!important}
+.shop-heading-actions .shop-start-form{display:inline-flex;margin:0;padding:0}
+html[data-theme] body .shop-application-content .wg-feature-page{max-width:none!important;margin:0!important;padding:0!important;width:100%;min-width:0}
+
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout){--finance-bad:var(--commerce-danger)}
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout) .finance-chip.bad{color:var(--commerce-danger)!important;background:var(--commerce-danger-bg)!important;border-color:var(--commerce-danger-line)!important}
+html[data-theme] body :is(.finance-workspace-surface,.studio-checkout) .finance-reject i{color:inherit!important}
+html[data-theme] body .finance-workspace-surface .rp-btn:focus-visible,html[data-theme] body .studio-checkout button:focus-visible{outline:2px solid var(--commerce-primary);outline-offset:3px}
+html[data-theme] body .shop-heading-actions .finance-chip i{color:inherit!important}
+/* Clear payment actions. Semantic colors stay independent of ambient accents. */
+.finance-workspace-surface .pay-queue-grid,.finance-workspace-surface .pay-quick-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.finance-workspace-surface .pay-quick-grid{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0}
+.finance-workspace-surface :is(.pay-queue-grid,.pay-quick-grid)>.rp-btn{display:flex!important;align-items:center;justify-content:flex-start!important;gap:10px;padding:12px!important;text-align:left;white-space:normal!important;min-height:64px;min-width:0}
+.finance-workspace-surface :is(.pay-queue-grid,.pay-quick-grid)>.rp-btn>i{font-size:17px;flex-shrink:0;color:currentColor!important}
+.finance-workspace-surface :is(.pay-queue-grid,.pay-quick-grid)>.rp-btn>span{display:grid;gap:4px;min-width:0}
+.finance-workspace-surface :is(.pay-queue-grid,.pay-quick-grid)>.rp-btn small{font-weight:400;font-size:11px;line-height:1.35;color:inherit!important;opacity:.92}
+.finance-workspace-surface .pay-simple-note,.finance-workspace-surface .pay-exact{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid var(--na-line,var(--rp-line,#8b93a5));border-radius:10px;background:var(--na-soft,var(--rp-card));color:var(--na-text,var(--rp-text));margin:8px 0;font-size:13px;line-height:1.45}
+.finance-workspace-surface .pay-exact strong{font-size:21px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.finance-workspace-surface .pay-exact button{align-self:flex-start}.finance-workspace-surface .pay-result-count{display:block;color:var(--na-muted,var(--rp-muted));margin:8px 0}.finance-workspace-surface .pay-warning{color:var(--na-warn,var(--rp-text))!important}
+.wallet-admin .pay-pending-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:8px 0}.wallet-admin .pay-pending-row>div{display:grid;gap:4px;min-width:0}.wallet-admin .pay-pending-row small{color:var(--na-muted);overflow-wrap:anywhere}.wallet-admin .pay-pending-row .finance-chip{justify-self:start}.wallet-admin .pay-pending-row>a{grid-column:1/-1;justify-self:start}.wallet-admin .pay-pending-row strong{overflow-wrap:anywhere;text-align:right}.finance-member .finance-balance-sub>div>a{font-size:11px;line-height:1.4}
+@media(max-width:1100px){.finance-workspace-surface .pay-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.finance-workspace-surface .pay-queue-grid{grid-template-columns:minmax(0,1fr)}.finance-workspace-surface .pay-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-workspace-surface :is(.pay-queue-grid,.pay-quick-grid)>.rp-btn{min-height:60px;padding:9px!important;gap:7px}.finance-workspace-surface .pay-quick-grid>.rp-btn>i{font-size:14px}}
+.wallet-admin .wa-single-balance{grid-template-columns:minmax(0,1fr)!important}.wallet-admin .wa-single-balance>div{max-width:none}.finance-workspace-surface .pay-wallet-ack{margin-top:8px;align-items:flex-start!important;white-space:normal!important;line-height:1.4}.finance-workspace-surface .pay-wallet-ack>span{font-size:12px;line-height:1.4}

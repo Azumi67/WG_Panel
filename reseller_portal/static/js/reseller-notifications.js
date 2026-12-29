@@ -12,7 +12,8 @@
     const bell = byId('rp-bell'), menu = byId('rp-notification-menu'), list = byId('rp-notification-list');
     const prev = byId('rp-notice-prev'), next = byId('rp-notice-next'), read = byId('rp-mark-read');
     const path = '/r/api/notifications';
-    let page = 1, pages = 1, latest = 0, unread = 0, generation = 0;
+    let page = 1, pages = 1, latest = 0, unread = 0, generation = 0, writing = false;
+    const heldUnread = new Set();
     async function api(query, body) {
       const headers = {'X-Reseller-Account': root.dataset.notificationAccount};
       const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
@@ -36,30 +37,51 @@
       bell.setAttribute('aria-label', count ? 'Notifications, '+count+' unread' : 'Notifications');
       read.disabled = !count;
     }
-    const observe = window.observeInbox(menu, async rows => {
-      const data = await api('', {ids: rows.map(row => Number(row.dataset.id))});
-      rows.forEach(row => row.classList.remove('unread'));
-      badge(data.unread);
+    function state(row, isUnread){
+      row.classList.toggle('unread',isUnread);
+      const toggle=row.querySelector('[data-notice-toggle]');if(toggle){toggle.textContent=isUnread?'Mark read':'Mark unread';toggle.setAttribute('aria-pressed',String(isUnread));}
+    }
+    function watch(){observe([...list.querySelectorAll('.unread')].filter(row=>!heldUnread.has(Number(row.dataset.id))));}
+    async function change(rows, makeUnread=false){
+      if(writing)throw Error('Read state busy');
+      writing=true;generation++;
+      try{
+        const data=await api('',{ids:rows.map(row=>Number(row.dataset.id)),unread:makeUnread});
+        rows.forEach(row=>state(row,makeUnread));badge(data.unread);
+      }finally{writing=false;}
+    }
+    const observe=window.observeInbox(menu,async rows=>{
+      const eligible=rows.filter(row=>!heldUnread.has(Number(row.dataset.id))&&row.classList.contains('unread'));
+      if(eligible.length)await change(eligible);
     });
     function article(item) {
       const row = document.createElement('article'), icon = document.createElement('i');
       row.dataset.id = item.id;
       row.className = item.unread ? 'unread' : '';
-      icon.className = 'fas '+({expiry:'fa-clock', usage:'fa-chart-simple', admin:'fa-envelope'}[item.kind] || 'fa-bell');
+      icon.className = 'fas '+({expiry:'fa-clock', usage:'fa-chart-simple', admin:'fa-envelope', commerce:'fa-wallet'}[item.kind] || 'fa-bell');
       icon.setAttribute('aria-hidden','true');
       const content = document.createElement('div'), title = document.createElement('b');
       const body = document.createElement('p'), time = document.createElement('time');
-      title.textContent = {expiry:'Plan expiry', usage:'Usage alert', admin:'Account message'}[item.kind] || 'Notification';
+      title.textContent = {expiry:'Plan expiry', usage:'Usage alert', admin:'Account message',commerce:'Wallet update'}[item.kind] || 'Notification';
       body.textContent = item.body;
       time.dateTime = item.at;
       time.dataset.rpTime = '';
       time.textContent = window.rpHumanDate?.(item.at) || new Date(item.at).toLocaleString();
-      content.append(title, body, time);
-      row.append(icon, content);
+      const toggle=document.createElement('button');toggle.type='button';toggle.dataset.noticeToggle='';
+      toggle.addEventListener('click',async()=>{
+        if(writing)return;const next=!row.classList.contains('unread');
+        if(next)heldUnread.add(item.id);else heldUnread.delete(item.id);
+        toggle.disabled=true;
+        try{await change([row],next);watch();}
+        catch(_){if(next)heldUnread.delete(item.id);toggle.textContent='Retry read status';}
+        finally{toggle.disabled=false;}
+      });
+      content.append(title, body, time,toggle);
+      row.append(icon, content);state(row,item.unread);
       return row;
     }
     async function load(target=page) {
-      if (document.hidden) return;
+      if (document.hidden||writing) return;
       const current = ++generation, detailed = !menu.hidden;
       try {
         const data = await api(detailed ? '?page='+target : '?summary=1');
@@ -67,14 +89,15 @@
         badge(data.unread);
         if (!detailed || menu.hidden) return;
         latest = data.latest;
+        const savedScroll=target===page?list.scrollTop:0;
         page = data.pager.page; pages = data.pager.pages;
         list.replaceChildren(...data.items.map(article));
         if (!data.items.length) list.textContent = 'You’re all caught up.';
-        list.scrollTop = 0;
+        list.scrollTop = savedScroll;
         byId('rp-notice-page').textContent = page+' / '+pages;
         prev.disabled = page <= 1; next.disabled = page >= pages;
         window.rpRefreshDates?.();
-        observe(list.querySelectorAll('.unread'));
+        watch();
       } catch (_) {
         if (current === generation && !menu.hidden) {
           list.textContent = 'Notifications could not be loaded. ';
@@ -83,7 +106,7 @@
         }
       }
     }
-    function close() { menu.hidden = true; bell.setAttribute('aria-expanded','false'); observe([]); }
+    function close() { menu.hidden = true; bell.setAttribute('aria-expanded','false'); observe([]); heldUnread.clear(); }
     bell.onclick = () => {
       if (!menu.hidden) return close();
       menu.hidden = false; bell.setAttribute('aria-expanded','true');
@@ -91,13 +114,15 @@
     };
     prev.onclick = () => load(page-1); next.onclick = () => load(page+1);
     read.onclick = async () => {
-      try { await api('', {through: latest}); await load(); }
+      if(writing)return;writing=true;generation++;
+      try { await api('', {through: latest}); heldUnread.clear();writing=false;await load(); }
       catch (_) { list.textContent = 'Could not save read status. Reopen notifications to retry.'; }
+      finally{writing=false;}
     };
     document.addEventListener('click', e => { if (!root.contains(e.target) && !menu.hidden) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { close(); bell.focus(); } });
-    document.addEventListener('visibilitychange', () => { if (menu.hidden) load(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     if (document.body.dataset.page !== 'reseller.reseller_security') load();
-    setInterval(() => { if (menu.hidden) load(); }, 60000);
+    setInterval(() => { if (!document.hidden) load(); }, 15000);
   });
 })();

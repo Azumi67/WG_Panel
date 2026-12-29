@@ -51,10 +51,12 @@
           const job=await response.json();
           if(!delayedOperations.has(id))return;
           if(job.state==='completed'){
-            ui.label.textContent='Operation completed. Customer list refreshed when available. ';
+            if(job.result?.protection?.state==='pending'){ui.label.textContent='Customer created; protection assignment pending. ';schedule();return;}
+            ui.label.textContent=(job.message||'Operation completed. Customer list refreshed when available.')+' ';
+            if(job.result?.protection?.state==='review')ui.link.hidden=false;
             finish();
             window.dispatchEvent(new CustomEvent('rp-operation-completed',{detail:{id,delayed:true}}));
-            setTimeout(()=>ui.banner.remove(),8000);
+            if(job.result?.protection?.state!=='review')setTimeout(()=>ui.banner.remove(),8000);
             return;
           }
           if(['rejected','review','resolved'].includes(job.state)){
@@ -83,7 +85,7 @@
         const job=await status.json();
         if(job.state==='completed'){
           if(delayedOperations.has(id)){clearTimeout(delayedOperations.get(id));delayedOperations.delete(id);}
-          label.textContent='Operation completed. ';setTimeout(()=>banner.remove(),5000);
+          label.textContent=(job.message||'Operation completed.')+' ';if(job.result?.protection?.state==='pending')watchDelayed(id,ui);if(!job.result?.protection||job.result.protection.state==='confirmed')setTimeout(()=>banner.remove(),5000);
           const ids=job.result?.ids||[];
           return {response:operationResponse({ok:true,success:true,created:ids.length,id:ids[0],...job.result},200),final:true};
         }
@@ -230,12 +232,12 @@
     checkExpiry();
   }
   const rules = {
-    create: '#create-peer-btn,#open-sub-modal', bulk: '#bulk-btn',
+    create: '#create-peer-btn,#open-sub-modal,[data-peer-shortcut="create-peer-btn"]', bulk: '#bulk-btn,[data-peer-shortcut="bulk-btn"]',
     peer_template: '#peer-template-open', portal_design: '#open-sub-settings,[data-template]',
     edit: '[data-peer-action="edit"],[data-edit],[data-diagnosis-edit]',
     delete: '[data-peer-action="delete"],[data-del]',
     control_access: '[data-peer-action="enable"],[data-peer-action="disable"],[data-enable],[data-disable],[data-sub-enable],[data-sub-disable]',
-    download: '[data-peer-action="qr"],[data-peer-action="download"],[data-peer-action="link"],[data-copy],[data-open]',
+    download: '[data-peer-action="qr"],[data-peer-action="download"],[data-peer-action="link"],[data-copy],[data-recover-sub-link],[data-open]',
     reset_data:'[data-peer-action="reset-data"],[data-reset-data]',reset_timer:'[data-peer-action="reset-timer"],[data-reset-timer]',manage_inbounds:'[data-inbounds],[data-remove-inbound]',
     logs: '[data-peer-action="logs"],[data-logs],[data-subscription-logs]',
     profiles: '.peerx-profile-card,#profile-manager,#sub-profile-select,#studio-profile-select,[data-profile-action]',

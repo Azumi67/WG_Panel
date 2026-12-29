@@ -56,10 +56,12 @@
   while(body.firstElementChild&&body.firstElementChild.tagName!=='DETAILS')access.append(body.firstElementChild);
   const panels=[access,...body.querySelectorAll(':scope > details')];const nav=document.createElement('nav');nav.className='rp-manage-nav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Manage reseller');const content=document.createElement('div');content.className='rp-manage-content';
   body.tabIndex=0;body.setAttribute('role','region');body.setAttribute('aria-label','Account settings');content.append(...panels);body.replaceChildren(nav,content);
-  const buttons=panels.map((panel,i)=>{panel.classList.add('rp-manage-panel');if(panel.tagName==='DETAILS')panel.open=true;panel.id=dialog.id+'-panel-'+i;panel.setAttribute('role','tabpanel');const b=document.createElement('button');b.type='button';b.className='rp-btn';if(panel.classList.contains('rp-account-removal'))b.classList.add('rp-removal-tab');b.textContent=i===0?'Access & status':panel.querySelector('summary').textContent;b.id=dialog.id+'-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls',panel.id);panel.setAttribute('aria-labelledby',b.id);nav.append(b);return b;});
+  if(dialog.matches('.np-account-dialog')){const heading=document.createElement('header');heading.className='partner-section-heading';const title=document.createElement('h3');const sub=document.createElement('p');heading.append(title,sub);content.prepend(heading);}
+
+  const buttons=panels.map((panel,i)=>{panel.classList.add('rp-manage-panel');if(panel.tagName==='DETAILS')panel.open=true;panel.id=dialog.id+'-panel-'+i;panel.setAttribute('role','tabpanel');const b=document.createElement('button');b.type='button';b.className='rp-btn';if(panel.classList.contains('rp-account-removal'))b.classList.add('rp-removal-tab');b.textContent=i===0?'Access & status':panel.querySelector('summary').textContent;b.id=dialog.id+'-tab-'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls',panel.id);panel.setAttribute('aria-labelledby',b.id);if(document.documentElement.dataset.layout==='nova'){const glyph=['fa-shield-halved','fa-users','fa-network-wired','fa-shield-check','fa-gauge','fa-paper-plane','fa-comment','fa-trash-can'][i];if(glyph){const icon=document.createElement('i');icon.className='fas '+glyph;icon.setAttribute('aria-hidden','true');b.prepend(icon);}}nav.append(b);return b;});
   const picker=document.createElement('label');picker.className='rp-manage-picker';picker.textContent='Account section';const select=document.createElement('select');select.className='rp-input';select.setAttribute('aria-label','Account section');buttons.forEach((b,i)=>select.add(new Option(b.textContent,String(i))));picker.append(select);body.insertBefore(picker,nav);
-  const show=index=>{if(!Number.isInteger(index)||!panels[index])return;dialog.dataset.selectedPanel=String(index);select.value=String(index);body.scrollTop=0;content.scrollTop=0;panels.forEach((p,i)=>p.hidden=i!==index);buttons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===index));b.tabIndex=i===index?0:-1;});};
-  select.addEventListener('change',()=>show(Number(select.value)));buttons.forEach((b,i)=>{b.onclick=()=>show(i);b.onkeydown=e=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();const j=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;show(j);buttons[j].focus();};});sections.set(dialog,section=>{const i=panels.findIndex(p=>p.dataset.manageSection===section||(section==='customers'&&p.classList.contains('rp-customer-inventory')));if(i<0)return false;show(i);(picker.offsetWidth?select:buttons[i]).focus();return true;});access.querySelector('[data-open-removal]')?.addEventListener('click',()=>{const i=panels.findIndex(p=>p.classList.contains('rp-account-removal'));if(i>=0){show(i);(picker.offsetWidth?select:buttons[i]).focus();}});show(Math.min(selected,panels.length-1));
+  const show=index=>{if(!Number.isInteger(index)||!panels[index])return;dialog.dataset.selectedPanel=String(index);select.value=String(index);body.scrollTop=0;content.scrollTop=0;const heading=content.querySelector('.partner-section-heading');if(heading){heading.querySelector('h3').textContent=buttons[index].textContent;heading.querySelector('p').textContent=['Review account access, resources and status.','Review owned customers and configurations.','Reserve tunnels and configure connection defaults.','Control what this reseller can access.','Set request budgets and batch limits.','Control permitted bot operations.','Send a private account notification.','Review permanent account removal.'][index]||'Manage account settings.';}panels.forEach((p,i)=>p.hidden=i!==index);buttons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===index));b.tabIndex=i===index?0:-1;});};
+  select.addEventListener('change',()=>show(Number(select.value)));buttons.forEach((b,i)=>{b.onclick=()=>show(i);b.onkeydown=e=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();const j=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;show(j);buttons[j].focus();};});sections.set(dialog,section=>{const i=panels.findIndex(p=>p.dataset.manageSection===section||(section==='customers'&&p.classList.contains('rp-customer-inventory')));if(i<0)return false;show(i);(picker.offsetWidth?select:buttons[i]).focus();return true;});access.querySelector('[data-open-removal]')?.addEventListener('click',()=>{const i=panels.findIndex(p=>p.classList.contains('rp-account-removal'));if(i>=0){show(i);(picker.offsetWidth?select:buttons[i]).focus();}});if(dialog.matches('.np-account-dialog')&&document.documentElement.dataset.layout==='nova'){const groups=dialog.querySelectorAll('.rp-studio-permission');groups.forEach((g,i)=>g.open=i===0);}show(Math.min(selected,panels.length-1));
  }
  window.rpHydrateAccountDialog=hydrate;
  document.addEventListener('click',e=>{
@@ -108,7 +110,7 @@
        const current=await fetch('/resellers/accounts/'+dialog.id.slice(8)+'/dialog',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
        if(current.ok){
          const fresh=new DOMParser().parseFromString(await current.text(),'text/html').getElementById(dialog.id);
-         if(fresh){dialog.querySelector('.rp-dialog-body').replaceWith(fresh.querySelector('.rp-dialog-body'));hydrate(dialog,selected);(dialog.querySelector('.rp-manage-picker')?.offsetWidth?dialog.querySelector('.rp-manage-picker select'):dialog.querySelector('[role="tab"][aria-selected="true"]'))?.focus();}
+         if(fresh){dialog.querySelector('.rp-dialog-head').replaceWith(fresh.querySelector('.rp-dialog-head'));dialog.querySelector('.rp-dialog-body').replaceWith(fresh.querySelector('.rp-dialog-body'));hydrate(dialog,selected);(dialog.querySelector('.rp-manage-picker')?.offsetWidth?dialog.querySelector('.rp-manage-picker select'):dialog.querySelector('[role="tab"][aria-selected="true"]'))?.focus();}
        }
      } catch (_) {}
      return;
@@ -117,7 +119,7 @@
    if(!response.ok||!fresh){status(dialog,html.querySelector('.rp-alert,#error-title + p')?.textContent||'Save was not confirmed. Check the current account before trying again.',true);return;}
    const oldRow=document.querySelector('[data-dialog="'+dialog.id+'"]')?.closest('.rp-account');const newRow=html.querySelector('[data-dialog="'+dialog.id+'"]')?.closest('.rp-account');
    if(oldRow&&newRow)oldRow.replaceWith(newRow);
-   dialog.querySelector('.rp-dialog-body').replaceWith(fresh.querySelector('.rp-dialog-body'));
+   dialog.querySelector('.rp-dialog-head').replaceWith(fresh.querySelector('.rp-dialog-head'));dialog.querySelector('.rp-dialog-body').replaceWith(fresh.querySelector('.rp-dialog-body'));
    hydrate(dialog,selected);status(dialog,[...html.querySelectorAll('.rp-desk > .rp-alert')].map(n=>n.textContent).join(' ')||'Changes saved.');
    (dialog.querySelector('.rp-manage-picker')?.offsetWidth?dialog.querySelector('.rp-manage-picker select'):dialog.querySelector('[role="tab"][aria-selected="true"]'))?.focus();
   }catch(_){status(dialog,'Connection interrupted. The change may have been saved; check its status before retrying.',true);}
@@ -169,8 +171,39 @@
         : 'WireGuard interface state reported by the server.';
     }
   }
+  const planPages=['pricing','network','access'];
+  function showPlanPage(form,key,scroll=false){
+    if(!form.classList.contains('ns-plan-paged'))return;
+    if(!planPages.includes(key))key=planPages[0];
+    form.dataset.planPage=key;
+    form.querySelectorAll('[data-plan-page]').forEach(el=>el.hidden=el.dataset.planPage!==key);
+    form.querySelectorAll('[data-plan-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.planTab===key)));
+    const index=planPages.indexOf(key),prev=form.querySelector('[data-plan-prev]'),next=form.querySelector('[data-plan-next]');
+    prev.hidden=index===0;next.hidden=index===planPages.length-1;
+    form.querySelector('[data-plan-step-label]').textContent=`Section ${index+1} of ${planPages.length}`;
+    if(scroll)form.closest('dialog').querySelector('.rp-dialog-body')?.scrollTo({top:0,behavior:'instant'});
+  }
+  function updatePlanSummary(form){
+    const vals={name:form.elements.name.value.trim()||'New plan',currency:form.elements.currency.value.trim()||'Currency not set',days:(form.elements.days.value||'—')+' days'};
+    form.querySelectorAll('[data-plan-value]').forEach(el=>el.textContent=vals[el.dataset.planValue]);
+  }
+  function initPlanEditor(dialog){
+    const form=dialog.querySelector('.rp-plan-editor');if(!form)return;
+    if(document.documentElement.dataset.layout==='nova'||document.documentElement.dataset.design==='nova'){
+      form.classList.add('ns-plan-paged');form.querySelectorAll('[data-plan-nav]').forEach(el=>el.hidden=false);showPlanPage(form,'pricing');
+    }else{form.classList.remove('ns-plan-paged');form.querySelectorAll('[data-plan-page]').forEach(el=>el.hidden=false);form.querySelectorAll('[data-plan-nav]').forEach(el=>el.hidden=true);}
+    updatePlanSummary(form);
+  }
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('[data-plan-tab],[data-plan-next],[data-plan-prev],[data-plan-currency]');if(!button)return;
+    const form=button.closest('.rp-plan-editor');if(!form)return;
+    if(button.hasAttribute('data-plan-currency')){const field=form.elements.currency;field.value=button.dataset.planCurrency;field.dispatchEvent(new Event('input',{bubbles:true}));button.closest('details').open=false;field.focus();return;}
+    const current=planPages.indexOf(form.dataset.planPage);showPlanPage(form,button.dataset.planTab||planPages[current+(button.hasAttribute('data-plan-next')?1:-1)],true);
+  });
+  document.addEventListener('input',event=>{const form=event.target.closest('.rp-plan-editor');if(form)updatePlanSummary(form);});
   function opened(dialog) {
     if (!dialog) return;
+    initPlanEditor(dialog);
     const body = dialog.querySelector('.rp-dialog-body');
     if (body) body.scrollTop = 0;
     dialog.querySelectorAll('.rp-plan-invalid').forEach(n => n.remove());
@@ -190,10 +223,12 @@
 
     queueMicrotask(() => { if (d.open) opened(d); });
   });
+  const invalidForms=new WeakSet();
   document.addEventListener('invalid', event => {
     const control = event.target;
     const form = control.closest('.rp-plan-editor');
     if (!form) return;
+    const page=control.closest('[data-plan-page]');if(page&&!invalidForms.has(form)){invalidForms.add(form);showPlanPage(form,page.dataset.planPage);queueMicrotask(()=>invalidForms.delete(form));}
     for (let detail = control.closest('details'); detail; detail = detail.parentElement?.closest('details')) detail.open = true;
   }, true);
   document.addEventListener('submit', event => {
@@ -204,6 +239,7 @@
     event.preventDefault();
     const section = form.querySelector('.rp-plan-interfaces');
     if (!section) return;
+    showPlanPage(form,'network');
     const message = document.createElement('p');
     message.className = 'rp-plan-invalid';
     message.setAttribute('role','alert');
