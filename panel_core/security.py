@@ -10,7 +10,7 @@ def hash_recovery(code: str) -> str:
 
 
 def verify_recovery(code: str, stored: str) -> bool:
-    if not stored:
+    if not isinstance(code, str) or not isinstance(stored, str) or not stored or not stored.isascii() or len(code)>64:
         return False
     if stored.startswith("sha256$"):
         return secrets.compare_digest(stored, hash_recovery(code))
@@ -23,6 +23,6 @@ def verify_recovery(code: str, stored: str) -> bool:
     return False
 
 
-def generate_recovery_codes(n: int = 10, length: int = 10) -> list[str]:
+def generate_recovery_codes(n: int = 10, length: int = 24) -> list[str]:
     alphabet = string.ascii_uppercase + string.digits
     return ["".join(secrets.choice(alphabet) for _ in range(length)) for _ in range(n)]

@@ -95,7 +95,7 @@ def inspect_panel(archive):
             groups.setdefault(int(match[1]), []).append((name, match[2]))
     result = []
     for node_id, entries in sorted(groups.items()):
-        # Reuse the existing strict AWG archive validator with paths relative to the node.
+        
         buf = BytesIO()
         with ZipFile(buf, 'w', ZIP_DEFLATED) as nested:
             for path, relative in entries:

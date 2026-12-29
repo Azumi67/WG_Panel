@@ -17,7 +17,7 @@ def _http_security_normalize_networks(value):
     cleaned = []
     for item in value:
         raw = str(item or "").strip()
-        if not raw:
+        if not raw or "%" in raw:
             continue
         try:
             if "/" not in raw:
@@ -33,7 +33,7 @@ def _http_security_normalize_networks(value):
 
 def _http_security_normalize_ip(value):
     value = str(value or "").strip()
-    if not value:
+    if not value or "%" in value:
         return "unknown"
     try:
         return str(ipaddress.ip_address(value))
@@ -43,12 +43,25 @@ def _http_security_normalize_ip(value):
 def _http_security_network_contains(client_ip, networks):
     try:
         address = ipaddress.ip_address(str(client_ip).strip())
+        if getattr(address, "scope_id", None):
+            return False
     except ValueError:
         return False
     for value in networks or []:
         try:
-            if address in ipaddress.ip_network(value, strict=False):
+            if "%" in str(value):
+                continue
+            network = ipaddress.ip_network(value, strict=False)
+            if address in network:
                 return True
+            if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+                if address.ipv4_mapped in network:
+                    return True
+            elif (isinstance(address, ipaddress.IPv4Address)
+                  and network.version == 6 and network.prefixlen >= 96
+                  and network.network_address.ipv4_mapped is not None):
+                if ipaddress.IPv6Address("::ffff:" + str(address)) in network:
+                    return True
         except ValueError:
             continue
     return False

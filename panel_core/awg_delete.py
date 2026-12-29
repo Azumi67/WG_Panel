@@ -39,10 +39,10 @@ def prepare_catalog_delete(iface):
     from reseller_portal.models import Account, Plan, Order, CustomerProfile, ProvisionJob
     from reseller_portal.queue_scheduler import EXECUTION_STATES
     iid = iface.id
-    # A paid/pending order must not silently change its purchased entitlement.
+    
     if any(iid in (order.spec or {}).get('interfaces',[]) for order in Order.query.filter_by(state='pending').all()):
         raise RuntimeError('A pending reseller purchase includes this interface. Resolve that order before deleting the interface.')
-    # A worker may be between external staging and database commit. Do not delete underneath it.
+    
     if ProvisionJob.query.filter(ProvisionJob.state.in_(EXECUTION_STATES)).first():
         raise RuntimeError('A provisioning operation is running. Retry after it completes.')
     peers = Peer.query.filter_by(iface_id=iid).all()
@@ -52,7 +52,7 @@ def prepare_catalog_delete(iface):
 
     def finalize():
         try:
-            # Use ORM deletion so short links, events, subscription links and reseller ownership/usage hooks run.
+            
             for peer in peers:
                 db.session.delete(peer)
             db.session.flush()

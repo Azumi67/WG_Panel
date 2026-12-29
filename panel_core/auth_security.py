@@ -25,7 +25,7 @@ def session_valid(session, account, secret, now=None):
     binding = session.get('admin_binding')
     until = session.get('admin_until')
     return (isinstance(binding, str) and binding.isascii() and type(until) is int
-            and (time.time() if now is None else now) < until
+            and (time.time() if now is None else now) < until <= (time.time() if now is None else now) + ADMIN_SESSION_SECONDS + 60
             and hmac.compare_digest(binding, session_binding(account, secret)))
 
 
@@ -50,7 +50,7 @@ def consume_admin_factor(account, code, verify_recovery, now=None):
                 if candidate > last and hmac.compare_digest(totp_at_step(account.totp_secret,candidate), code):
                     account.last_totp_counter = candidate
                     return True
-        except (ValueError,TypeError,struct.error):
+        except (ValueError,TypeError,struct.error,AttributeError):
             
             pass
     codes = (account.recovery_codes or '').splitlines()
@@ -61,13 +61,7 @@ def consume_admin_factor(account, code, verify_recovery, now=None):
     return False
 
 
-def csrf_required(method, path, browser_session, blueprint=None):
-    if method in ('GET', 'HEAD', 'OPTIONS', 'TRACE'):
-        return False
-    if not path.startswith('/api/'):
-        return True
-    
-    return bool(browser_session and blueprint != 'bot_apps')
+from panel_core.web_security import csrf_required
 
 
 def match_secret(supplied, expected):

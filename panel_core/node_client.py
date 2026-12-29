@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 from contextlib import contextmanager
 from contextvars import ContextVar
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 import requests
+import os
+from panel_core.node_transport import DirectNodeAdapter, resolve_public
 
 
 _active_transport = ContextVar('node_http_transport', default=None)
@@ -17,7 +19,7 @@ def session_scope():
     if existing is not None:
         yield
         return
-    with requests.Session() as transport:
+    with _new_session() as transport:
         token = _active_transport.set(transport)
         try:
             yield
@@ -25,12 +27,26 @@ def session_scope():
             _active_transport.reset(token)
 
 
-def _sender():
-    transport = _active_transport.get()
-    if transport is None:
-        return requests
-    transport.cookies.clear()
+def _new_session():
+    transport = requests.Session()
+    
+    transport.trust_env = False
+    for scheme in ('http://', 'https://'):
+        transport.mount(scheme, DirectNodeAdapter(max_retries=0))
+    
+    
+    transport.verify = (os.environ.get('WG_NODE_CA_BUNDLE') or
+                        os.environ.get('REQUESTS_CA_BUNDLE') or
+                        os.environ.get('CURL_CA_BUNDLE') or True)
     return transport
+
+
+@contextmanager
+def _sender():
+    with session_scope():
+        transport = _active_transport.get()
+        transport.cookies.clear()
+        yield transport
 
 
 def validate_base_url(base_url):
@@ -40,13 +56,31 @@ def validate_base_url(base_url):
     parsed = urlsplit(base)
     if parsed.scheme not in ('http','https') or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
         raise ValueError('Invalid node URL.')
-    _ = parsed.port
+    if parsed.port == 0:
+        raise ValueError('Invalid node port.')
+    if '%' in parsed.netloc or any(part in ('.','..') for part in unquote(parsed.path).split('/')) or '%' in parsed.path:
+        raise ValueError('Invalid node URL path.')
     return base
 
 
-def _url(base_url: str, path: str) -> str:
+def _url(base_url: str, path: str, *, check_dns=True) -> str:
     base = validate_base_url(base_url)
+    parsed = urlsplit(base)
+    from panel_core.security_foundation import https_required
+    if parsed.scheme != 'https' and https_required('WG_REQUIRE_NODE_HTTPS'):
+        raise requests.RequestException('Node HTTPS is required.')
+    if check_dns:
+        try:
+            resolve_public(parsed.hostname, parsed.port or (443 if parsed.scheme == 'https' else 80))
+        except (OSError, ValueError):
+            raise requests.RequestException('Node destination is unavailable or not permitted.') from None
     rel = str(path or '').lstrip('/')
+    route = urlsplit(rel)
+    decoded = unquote(route.path)
+    if (route.scheme or route.netloc or route.fragment or '%' in decoded or '\\' in decoded or any(ord(c)<32 or ord(c)==127 for c in decoded)
+            or any(part in ('.','..') for part in decoded.split('/'))
+            or (rel and not route.path.startswith('api/'))):
+        raise ValueError('Invalid node API path.')
     return f"{base}/{rel}"
 
 
@@ -84,23 +118,48 @@ def _headers(api_key: str, *, json_body: bool = False) -> dict[str, str]:
     return headers
 
 
+@contextmanager
+def request_response(method, base_url, path, api_key, *, timeout=30, payload=None, stream=False):
+    """Shared transport for JSON operations and bounded streaming backups."""
+    url = _url(base_url, path, check_dns=False)
+    kwargs = {"headers": _headers(api_key, json_body=method == 'POST' or payload is not None),
+              "timeout": timeout, "allow_redirects": False, "stream": True}
+    if method == 'POST' or payload is not None:
+        kwargs['json'] = payload if payload is not None else {}
+    with _sender() as sender:
+        with sender.request(method, url, **kwargs) as response:
+            if 300 <= response.status_code < 400:
+                raise requests.HTTPError('Node redirects are not permitted. Configure its final URL.', response=response)
+            if not stream:
+                _bound_body(response)
+            yield response
+
+
+def _bound_body(response, limit=32*1024*1024):
+    
+    raw = bytearray()
+    for chunk in response.iter_content(chunk_size=65536):
+        if len(raw) + len(chunk) > limit:
+            raise requests.RequestException('Node response exceeds the configured limit.')
+        raw.extend(chunk)
+    response._content = bytes(raw)
+    response._content_consumed = True
+
+
+def _request(method, base_url, path, api_key, *, timeout, payload=None):
+    
+    
+    with request_response(method, base_url, path, api_key, timeout=timeout, payload=payload) as response:
+        return _check_response(response, mutation=method != 'GET')
+
+
 def get(base_url: str, path: str, api_key: str, *, timeout: float = 6):
-    response = _sender().get(_url(base_url, path), headers=_headers(api_key), timeout=timeout, allow_redirects=False)
-    return _check_response(response)
+    return _request('GET', base_url, path, api_key, timeout=timeout)
 
 
 def post(base_url: str, path: str, api_key: str, payload=None, *, timeout: float = 30):
-    response = _sender().post(
-        _url(base_url, path), headers=_headers(api_key, json_body=True),
-        json=payload or {}, timeout=timeout, allow_redirects=False,
-    )
-    return _check_response(response, mutation=True)
+    return _request('POST', base_url, path, api_key, timeout=timeout, payload=payload)
 
 
 def delete(base_url: str, path: str, api_key: str, payload=None, *, timeout: float = 30):
-    kwargs = {"headers": _headers(api_key), "timeout": timeout, "allow_redirects": False}
-    if payload is not None:
-        kwargs["headers"]["Content-Type"] = "application/json"
-        kwargs["json"] = payload
-    response = _sender().delete(_url(base_url, path), **kwargs)
-    return _check_response(response, mutation=True)
+    return _request('DELETE', base_url, path, api_key, timeout=timeout, payload=payload)

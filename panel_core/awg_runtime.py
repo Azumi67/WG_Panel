@@ -23,6 +23,8 @@ def is_awg_iface(iface):
 
 
 def tool(name):
+    from agent.network_security import interface_name
+    interface_name(name)
     if not is_awg(name):
         return 'wg'
     from agent.awg_interfaces import read_record
@@ -51,6 +53,8 @@ def locked_peer(fn):
 
 def service_action(name, action):
     from agent.awg_interfaces import read_record, service_owned, unit, command
+    if action not in ('start','stop','restart'):
+        raise ValueError('Invalid AWG service action.')
     with runtime_lock(name):
         record = read_record(name)
         if not record.get('managed'):
@@ -67,7 +71,8 @@ def persist_peer(name, key, block=None):
         return
     from services.wireguard_service import _write_conf_atomic
     path = managed_path(name).parent/'runtime.conf'
-    text = path.read_text()
+    from agent.network_security import read_private
+    text = read_private(path).decode('utf-8')
     sections = re.split(r'(?m)(?=^[ \t]*\[Peer\][ \t]*$)', text)
     if not sections[0].lstrip().startswith('[Interface]'):
         raise RuntimeError('Invalid AWG runtime configuration.')
