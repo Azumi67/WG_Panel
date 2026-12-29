@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 if __package__:
+    from .node_security import credentials_match, request_limit, authorize, allowed_source
+    from . import network_security as network_fs
     from .protocols import capabilities as protocol_capabilities, managed_protocol
     from .node_values import (_first_cidr, _upsert_peer_block_text, _traffic_host_addresses, _traffic_normalize_domain, _traffic_resolve_domains, _traffic_parse_cidrs)
 else:
+    from node_security import credentials_match, request_limit, authorize, allowed_source
+    import network_security as network_fs
     from protocols import capabilities as protocol_capabilities, managed_protocol
     from node_values import (_first_cidr, _upsert_peer_block_text, _traffic_host_addresses, _traffic_normalize_domain, _traffic_resolve_domains, _traffic_parse_cidrs)
 
 import os, json, subprocess, time, socket, ssl, sys, shutil, stat
 from pathlib import Path
-from flask import Flask, request, jsonify, abort, send_file
+from flask import Flask, request, jsonify, abort, send_file, g
 from io import BytesIO
 import zipfile
 from datetime import datetime
@@ -44,25 +48,38 @@ def private_node_response(response):
     response.headers.add('Vary', 'Authorization, X-API-KEY')
     return response
 
+def _node_authorized():
+    if hasattr(g, "node_authorized"):
+        return g.node_authorized
+    g.node_authorized = (allowed_source(request.remote_addr, os.getenv('WG_NODE_ALLOWED_SOURCES', '')) and
+            authorize(API_KEY, request.headers.get('Authorization') or '', request.headers.get('X-API-KEY') or '',
+                      request.endpoint, request.method, registry=os.getenv('WG_NODE_CREDENTIALS', '{}'),
+                      legacy=os.getenv('WG_NODE_LEGACY_API_ENABLED', '1') == '1'))
+    return g.node_authorized
+
+
+@app.before_request
+def secure_node_api():
+    
+    if request.path == '/api' or request.path.startswith('/api/'):
+        if request.endpoint is None:
+            return jsonify(error='Not found'), 404
+        if not _node_authorized():
+            return jsonify({'error': 'Unauthorized'}), 401
+        if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+            limit = request_limit(request.path)
+            if limit is not None:
+                request.max_content_length = limit
+                if request.content_length is not None and request.content_length > limit:
+                    return jsonify({'error': 'Request body too large'}), 413
+
+
 def require_api_key(f):
     @wraps(f)
     def inner(*a, **k):
-        want = (API_KEY or '').strip()
-        if not want:
+        if not _node_authorized():
             return jsonify({'error': 'Unauthorized'}), 401
-
-        auth = (request.headers.get('Authorization') or '').strip().split(None,1)
-        if auth and (len(auth)!=2 or auth[0].lower()!='bearer' or not auth[1].strip()):
-            return jsonify({'error':'Unauthorized'}),401
-        bearer = auth[1].strip() if auth else ''
-        xhdr = (request.headers.get('X-API-KEY') or '').strip()
-
-        supplied = bearer or xhdr
-        if bearer and xhdr and not hmac.compare_digest(bearer.encode(),xhdr.encode()):
-            return jsonify({'error':'Unauthorized'}),401
-        if supplied and hmac.compare_digest(supplied.encode(), want.encode()):
-            return f(*a, **k)
-        return jsonify({'error': 'Unauthorized'}), 401
+        return f(*a, **k)
     return inner
 
 
@@ -324,6 +341,7 @@ def _iface_live_public_key(name):
 
 
 def _read_iface(path):
+    network_fs.check_file(path)
     address = None
     listen_port = None
     private_key = None
@@ -400,9 +418,7 @@ def _read_iface(path):
     ):
         return None
 
-    name = os.path.splitext(
-        os.path.basename(path)
-    )[0]
+    name = _safe_iface_name(os.path.splitext(os.path.basename(path))[0])
 
     public_key = (
         _pubkey_from_priv(private_key)
@@ -931,12 +947,9 @@ def _node_ops_diagnostic():
 
 
 def _node_ops_snapshot_root():
-    path = Path(os.environ.get('WG_NODE_OPS_STATE_DIR','/var/lib/wg-panel-node/operations')).resolve()
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        path.chmod(0o700)
-    except Exception:
-        pass
+    path = Path(os.environ.get('WG_NODE_OPS_STATE_DIR','/var/lib/wg-panel-node/operations'))
+    with network_fs.directory_fd(path, create=True) as fd:
+        os.fchmod(fd, 0o700)
     return path
 
 
@@ -944,14 +957,7 @@ def _node_ops_snapshot_root():
 def _node_ops_locked():
     root = _node_ops_snapshot_root()
     lock_path = root / '.repair.lock'
-    flags = os.O_CREAT | os.O_RDWR
-    if hasattr(os, 'O_NOFOLLOW'):
-        flags |= os.O_NOFOLLOW
-    fd = os.open(str(lock_path), flags, 0o600)
-    try:
-        os.fchmod(fd, 0o600)
-    except Exception:
-        pass
+    fd = network_fs.lock_fd(lock_path)
     with os.fdopen(fd, 'a+', encoding='utf-8') as handle:
         try:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -969,9 +975,7 @@ def _node_ops_write_snapshot(payload):
     payload = dict(payload)
     payload.update({'token':token,'created_at':int(time.time()),'expires_at':int(time.time())+86400})
     path = _node_ops_snapshot_root() / (token + '.json')
-    fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-        json.dump(payload, handle, separators=(',', ':'))
+    network_fs.atomic_private(path, json.dumps(payload, separators=(',', ':')), exclusive=True)
     return {'token':token,'expires_at':payload['expires_at']}
 
 
@@ -982,7 +986,7 @@ def _node_ops_read_snapshot(token):
     path = _node_ops_snapshot_root() / (token + '.json')
     if not path.is_file() or path.is_symlink():
         raise ValueError('Rollback snapshot was not found.')
-    data = json.loads(path.read_text(encoding='utf-8'))
+    data = json.loads(network_fs.read_private(path))
     if int(data.get('expires_at') or 0) < int(time.time()):
         try: path.unlink()
         except Exception: pass
@@ -1035,10 +1039,7 @@ def _node_ops_repair(action, target=None):
         before_exists = sysctl_path.exists()
         before_text = sysctl_path.read_text(encoding='utf-8', errors='replace') if before_exists and sysctl_path.is_file() else None
         rollback = _node_ops_write_snapshot({'action':'enable_ipv4_forwarding','before_runtime':before_runtime,'before_exists':before_exists,'before_text':before_text,'expected_runtime':'1','expected_text':'net.ipv4.ip_forward = 1\n'})
-        tmp = sysctl_path.with_name('.99-wg-panel-forwarding.conf.tmp')
-        tmp.write_text('net.ipv4.ip_forward = 1\n', encoding='utf-8')
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, sysctl_path)
+        network_fs.atomic_private(sysctl_path, 'net.ipv4.ip_forward = 1\n', mode=0o644)
         if shutil.which('sysctl'):
             subprocess.run(['sysctl','-w','net.ipv4.ip_forward=1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
         else:
@@ -1050,12 +1051,11 @@ def _node_ops_repair(action, target=None):
     if action == 'start_interface':
         name = _safe_iface_name(target)
         conf = Path(_iface_conf_path(name))
-        if not conf.is_file() or conf.is_symlink():
-            raise RuntimeError('The selected interface configuration is missing or unsafe.')
+        network_fs.check_file(conf)
         was_up = _iface_up(name)
         if was_up:
             return {'action':action,'target':name,'verified':True,'message':f'{name} is already active.'}
-        subprocess.check_call(['wg-quick','up',name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        subprocess.check_call(['wg-quick','up',_iface_conf_path(name)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         if not _iface_up(name):
             raise RuntimeError('The interface did not verify as active.')
         return {'action':action,'target':name,'verified':True,'message':f'{name} is active and verified on the node.'}
@@ -1218,7 +1218,7 @@ def node_operations_rollback():
                 if current_text != snap.get('expected_text'):
                     raise RuntimeError('The forwarding configuration changed after the repair; refusing to overwrite the newer state.')
                 if snap.get('before_exists'):
-                    sysctl_path.write_text(str(snap.get('before_text') or ''), encoding='utf-8')
+                    network_fs.atomic_private(sysctl_path, str(snap.get('before_text') or ''), mode=0o644)
                     os.chmod(sysctl_path, 0o644)
                 elif sysctl_path.exists():
                     sysctl_path.unlink()
@@ -1243,42 +1243,8 @@ def node_operations_rollback():
         app.logger.exception('Node Operations rollback failed')
         return jsonify(ok=False, error='rollback_failed'), 500
 
-def _safe_iface_name(
-    name: str,
-) -> str:
-
-    name = str(
-        name or ''
-    ).strip()
-
-    if not name:
-        raise ValueError(
-            'Interface name is required.'
-        )
-
-    if len(name) > 32:
-        raise ValueError(
-            'Interface name must be 32 '
-            'characters or fewer.'
-        )
-
-    if not re.fullmatch(
-        r'[A-Za-z0-9_.-]+',
-        name,
-    ):
-        raise ValueError(
-            'Invalid interface name '
-            f'{name!r}. '
-            'Use only letters, numbers, '
-            'underscore, dot, or dash.'
-        )
-
-    if name.startswith('-') or name in {'.', '..'}:
-        raise ValueError(
-            'Invalid interface name.'
-        )
-
-    return name
+def _safe_iface_name(name: str) -> str:
+    return network_fs.interface_name(name.strip() if isinstance(name, str) else name)
 
 
 def _wg_conf_dir() -> str:
@@ -1286,7 +1252,7 @@ def _wg_conf_dir() -> str:
 
 
 def _iface_conf_path(name: str) -> str:
-    return os.path.join(_wg_conf_dir(), f'{name}.conf')
+    return os.path.join(_wg_conf_dir(), f'{_safe_iface_name(name)}.conf')
 
 
 class InterfaceBusy(RuntimeError):
@@ -1297,8 +1263,12 @@ class InterfaceBusy(RuntimeError):
 def _interface_operation(name, timeout=5):
     name = _safe_iface_name(name)
     path = _iface_conf_path(name) + '.lock'
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    fd = network_fs.lock_fd(path)
+    try:
+        network_fs.check_file(_iface_conf_path(name), missing=True)
+    except BaseException:
+        os.close(fd)
+        raise
     with os.fdopen(fd, 'r+') as handle:
         deadline = time.monotonic() + timeout
         while True:
@@ -1347,6 +1317,7 @@ def _creation_lock(fn):
 def _peer_interfaces(pub):
     names = set()
     for path in Path(_wg_conf_dir()).glob('*.conf'):
+        network_fs.check_file(path)
         with path.open(encoding='utf-8') as stream:
             if any('=' in line and line.split('=',1)[0].strip().lower()=='publickey' and line.split('=',1)[1].strip()==pub for line in stream):
                 names.add(_safe_iface_name(path.stem))
@@ -1381,36 +1352,12 @@ def _peer_mutation(fn):
 
 
 def _write_conf_atomic(path: str, text: str):
-
-    import tempfile
-
-    directory = os.path.dirname(path) or '.'
-    os.makedirs(directory, exist_ok=True)
-
-    try:
-        mode = os.stat(path).st_mode & 0o777
-    except OSError:
-        mode = 0o600
-
-    fd, tmp_path = tempfile.mkstemp(prefix='.wgconf.', dir=directory)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(tmp_path, mode)
-        os.replace(tmp_path, path)
-        tmp_path = None
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
+    network_fs.atomic_private(path, text, create=True)
 
 
 def _conf_has_peer(path: str, pub: str) -> bool:
     try:
+        network_fs.check_file(path)
         with open(path, 'r', encoding='utf-8') as handle:
             in_peer = False
             for raw in handle:
@@ -1435,7 +1382,8 @@ def _runtime_has_peer(iface: str, pub: str) -> bool:
 
 
 def _safe_conf_filename(filename: str) -> str:
-    filename = os.path.basename((filename or '').strip())
+    if not isinstance(filename, str) or filename != os.path.basename(filename) or '\\' in filename:
+        raise ValueError('Invalid configuration filename.')
 
     if not filename.endswith('.conf'):
         raise ValueError('Only .conf files are allowed')
@@ -1447,39 +1395,22 @@ def _safe_conf_filename(filename: str) -> str:
 
 
 def _read_node_wg_confs() -> list[tuple[str, bytes]]:
-    root = _wg_conf_dir()
-    out = []
+    from contextlib import ExitStack
+    root = Path(_wg_conf_dir())
+    if not root.exists() and not root.is_symlink():
+        return []
+    with network_fs.directory_fd(root) as fd:
+        names = sorted(_safe_conf_filename(name) for name in os.listdir(fd) if name.endswith('.conf'))
+    with ExitStack() as locks:
+        for filename in names:
+            locks.enter_context(_interface_operation(filename[:-5]))
+        return [(filename, network_fs.read_private(root / filename)) for filename in names]
 
-    if not os.path.isdir(root):
-        return out
-
-    for fn in sorted(os.listdir(root)):
-        if not fn.endswith('.conf'):
-            continue
-
-        try:
-            safe = _safe_conf_filename(fn)
-        except Exception:
-            continue
-
-        path = os.path.join(root, safe)
-
-        if not os.path.isfile(path):
-            continue
-
-        try:
-            with open(path, 'rb') as f:
-                out.append((safe, f.read()))
-        except Exception:
-            pass
-
-    return out
 
 def _node_env_path() -> str | None:
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(here, ".env"),
-        os.path.join(os.getcwd(), ".env"),
     ]
 
     for p in candidates:
@@ -1497,7 +1428,10 @@ def node_backup_wg():
 
     mem = BytesIO()
 
-    files = _read_node_wg_confs()
+    try:
+        files = _read_node_wg_confs()
+    except (OSError, ValueError, InterfaceBusy):
+        return jsonify(ok=False,error='unsafe_or_busy_node_configuration'),409
     env_path = _node_env_path()
     has_env = bool(env_path and os.path.isfile(env_path))
 
@@ -1507,11 +1441,11 @@ def node_backup_wg():
 
         if has_env:
             try:
-                z.write(env_path, arcname='env/.env')
-            except Exception:
-                has_env = False
+                z.writestr('env/.env', network_fs.read_private(env_path, limit=1024*1024))
+            except (OSError, ValueError):
+                return jsonify(ok=False,error='unsafe_node_environment'),409
 
-        # AWG files are collected under the same node maintenance lock as lifecycle mutations.
+        
         if str(_node_root()) not in sys.path:
             sys.path.insert(0, str(_node_root()))
         from scripts.deployment import deployment_lock
@@ -1545,182 +1479,64 @@ def node_backup_wg():
         download_name=f'node_wg_backup_{socket.gethostname()}_{ts}.zip',
     )
 
-def _restore_private_file(destination, content):
-    import tempfile
-    import shutil
-    from pathlib import Path
-    path=Path(destination)
-    if path.is_symlink() or (path.exists() and not path.is_file()):
-        raise ValueError('Unsafe existing restore destination.')
-    if path.exists():
-        fd, saved=tempfile.mkstemp(prefix=path.name+'.restorebak.',dir=path.parent)
-        with os.fdopen(fd,'wb') as out, path.open('rb') as source:
-            shutil.copyfileobj(source,out)
-            out.flush();os.fsync(out.fileno())
-    fd, tmp=tempfile.mkstemp(prefix='.restore-',dir=path.parent)
-    try:
-        with os.fdopen(fd,'w',encoding='utf-8') as out:
-            out.write(content);out.flush();os.fsync(out.fileno())
-        os.replace(tmp,path)
-    finally:
-        Path(tmp).unlink(missing_ok=True)
-
-
 @app.post('/api/backup/wg/restore')
 @require_api_key
 def node_restore_wg():
-    data = request.get_json(
-        silent=True
-    ) or {}
-
-    files = data.get('files') or {}
+    from contextlib import ExitStack
+    from agent import node_restore
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False,error='invalid_payload'),400
+    files = data.get('files', {})
     env_file = data.get('env_file')
-
-    bring_up = bool(
-        data.get('bring_up', False)
-    )
-
-    if not isinstance(files, dict):
-        return jsonify(
-            ok=False,
-            error='invalid_files',
-        ), 400
-
-    if (
-        not files
-        and env_file in (None, '')
-    ):
-        return jsonify(
-            ok=False,
-            error='no_restore_payload',
-        ), 400
-
-    root = _wg_conf_dir()
-    os.makedirs(
-        root,
-        exist_ok=True,
-    )
-
-    restored = []
-    errors = []
-
-    timestamp = datetime.utcnow().strftime(
-        '%Y%m%d_%H%M%S'
-    )
-
-    for raw_name, content in files.items():
-        try:
-            filename = _safe_conf_filename(
-                raw_name
-            )
-
-            interface_name = filename[:-5]
-
-            if isinstance(content, bytes):
-                text = content.decode(
-                    'utf-8',
-                    'replace',
-                )
-            else:
-                text = str(content or '')
-
-            if (
-                '[Interface]' not in text
-                or 'PrivateKey' not in text
-            ):
-                raise ValueError(
-                    f'{filename} does not look like '
-                    'a WireGuard interface config'
-                )
-
-            destination = os.path.join(
-                root,
-                filename,
-            )
-
-            with _interface_operation(interface_name):
-                _restore_private_file(destination,text.strip()+'\n')
-
-                restored.append(filename)
-
-                if bring_up:
+    bring_up = data.get('bring_up', False)
+    if type(bring_up) is not bool or not isinstance(files, dict) or len(files) > 256:
+        return jsonify(ok=False,error='invalid_restore_scope'),400
+    if not files and env_file in (None, ''):
+        return jsonify(ok=False,error='no_restore_payload'),400
+    try:
+        names = sorted(_safe_conf_filename(filename)[:-5] for filename in files)
+        root = Path(_wg_conf_dir())
+        with network_fs.directory_fd(root, create=True):
+            pass
+        with _node_ops_locked(), ExitStack() as locks:
+            for name in names:
+                locks.enter_context(_interface_operation(name))
+            
+            if env_file not in (None, ''):
+                env_path = _node_env_path() or os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+                if not isinstance(env_file, str) or network_fs.read_private(env_path, limit=1024*1024).decode('utf-8') != env_file:
+                    raise ValueError('Changed node environment requires local administrator restore.')
+            plan = node_restore.prepare(root, files)
+            if bring_up:
+                
+                for name in names:
+                    result = subprocess.run(['ip','link','show','dev',name],capture_output=True,timeout=3,check=False)
+                    if result.returncode == 0:
+                        raise ValueError('Active interface activation requires local maintenance.')
+                    if result.returncode != 1:
+                        raise RuntimeError('Cannot verify interface state.')
+            restored, recovery_reference = node_restore.apply(plan, _node_ops_snapshot_root())
+            activation_errors = []
+            if bring_up:
+                for name, destination, _, _ in plan:
                     try:
-                        subprocess.run(
-                            [
-                                'wg-quick',
-                                'down',
-                                interface_name,
-                            ],
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                            timeout=20,
-                            check=False,
-                        )
-                    except Exception:
-                        pass
-
-                    up_process = subprocess.run(
-                        [
-                            'wg-quick',
-                            'up',
-                            interface_name,
-                        ],
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.PIPE,
-                        text=True,
-                        timeout=20,
-                        check=False,
-                    )
-
-                    if up_process.returncode != 0:
-                        errors.append({
-                            'file': filename,
-                            'error': (
-                                up_process.stderr
-                                or up_process.stdout
-                                or (
-                                    'wg-quick up '
-                                    f'{interface_name} failed'
-                                )
-                            ).strip(),
-                        })
-
-        except Exception as exc:
-            errors.append({
-                'file': str(raw_name),
-                'error': str(exc),
-            })
-
-    env_restored = False
-
-    if env_file not in (None, ''):
-        try:
-            env_path = (
-                _node_env_path()
-                or os.path.join(
-                    os.path.dirname(
-                        os.path.abspath(__file__)
-                    ),
-                    '.env',
-                )
-            )
-
-            _restore_private_file(env_path,str(env_file))
-
-            env_restored = True
-
-        except Exception as exc:
-            errors.append({
-                'file': '.env',
-                'error': str(exc),
-            })
-
-    return jsonify(
-        ok=(len(errors) == 0),
-        restored=restored,
-        env_restored=env_restored,
-        errors=errors,
-    ), 200 if not errors else 207
+                        result = subprocess.run(['wg-quick','up',str(destination)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20,check=False)
+                        if result.returncode:
+                            raise RuntimeError('Activation failed.')
+                    except (OSError, subprocess.SubprocessError, RuntimeError):
+                        activation_errors.append({'file':name+'.conf','error':'Activation not confirmed; review locally.'})
+            return jsonify(ok=not activation_errors, restored=restored, env_restored=env_file not in (None,''),
+                           recovery_reference=recovery_reference, errors=activation_errors,
+                           review_required=bool(activation_errors)), 207 if activation_errors else 200
+    except (ValueError, UnicodeError, OSError, InterfaceBusy, BlockingIOError):
+        return jsonify(ok=False,error='restore_rejected',restored=[],message='Invalid, busy or unsafe node restore; review local configuration.'),409
+    except RuntimeError as exc:
+        app.logger.warning('Node file recovery requires review: %s',type(exc).__name__)
+        return jsonify(ok=False,error='restore_review',review_required=True,message='Review the private node recovery journal before retrying.'),409
+    except Exception as exc:
+        app.logger.warning('Node restore failed: %s',type(exc).__name__)
+        return jsonify(ok=False,error='restore_failed',review_required=True),409
 
 
 def _validate_new_interface(
@@ -2504,34 +2320,7 @@ def _write_interface_conf(
 
     lines.append('')
 
-    temporary_path = (
-        path
-        + '.tmp'
-    )
-
-    with open(
-        temporary_path,
-        'w',
-        encoding='utf-8',
-    ) as f:
-        f.write(
-            '\n'.join(lines)
-        )
-
-        f.flush()
-        os.fsync(
-            f.fileno()
-        )
-
-    os.chmod(
-        temporary_path,
-        0o600,
-    )
-
-    os.replace(
-        temporary_path,
-        path,
-    )
+    network_fs.atomic_private(path, '\n'.join(lines), create=True, exclusive=True)
 
 
 @app.route('/api/interfaces/create', methods=['POST'])
@@ -2618,7 +2407,7 @@ def create_interface():
                 [
                     'wg-quick',
                     'up',
-                    name,
+                    path,
                 ],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -3372,6 +3161,11 @@ def node_system_update_start():
     root = _node_root()
     if str(root) not in sys.path:
         sys.path.insert(0,str(root))
+    from scripts.deployment import require_update_idle
+    try:
+        require_update_idle(root, 'node')
+    except (OSError, ValueError, RuntimeError):
+        return jsonify(ok=False,error='interrupted_deployment',detail='Review the private node upgrade journal before updating.'),409
     from scripts.signed_release import load_trust_key
     try:
         load_trust_key()
@@ -4322,7 +4116,7 @@ def add_peer():
                     [
                         'wg-quick',
                         'up',
-                        iface,
+                        conf,
                     ],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
@@ -4604,7 +4398,8 @@ def add_peer():
 def _peer_conf(pub):
     for fn in os.listdir(_wg_conf_dir()):
         if not fn.endswith('.conf'): continue
-        iface = fn[:-5]
+        iface = _safe_iface_name(fn[:-5])
+        network_fs.check_file(os.path.join(_wg_conf_dir(), fn))
         with open(os.path.join(_wg_conf_dir(), fn)) as f:
             lines = [ln.strip() for ln in f]
         for i, ln in enumerate(lines):
@@ -4786,7 +4581,7 @@ def enable_peer(pub):
                 [
                     'wg-quick',
                     'up',
-                    interface_name,
+                    _iface_conf_path(interface_name),
                 ],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -5170,7 +4965,7 @@ def _change_interface_state(name, action):
         want_up = action == 'up'
         if (name in _active_interfaces()) == want_up:
             return jsonify(ok=True,already=True)
-        result = subprocess.run(['wg-quick',action,name],capture_output=True,text=True,timeout=30)
+        result = subprocess.run(['wg-quick',action,_iface_conf_path(name)],capture_output=True,text=True,timeout=30)
         if result.returncode or (name in _active_interfaces()) != want_up:
             return jsonify(ok=False,error='interface_state_change_failed'),500
         return jsonify(ok=True)
@@ -5242,7 +5037,7 @@ def iface_delete(name):
 
     try:
         if name in _active_interfaces():
-            result = subprocess.run(['wg-quick','down',name],capture_output=True,text=True,timeout=30)
+            result = subprocess.run(['wg-quick','down',_iface_conf_path(name)],capture_output=True,text=True,timeout=30)
             if result.returncode or name in _active_interfaces():
                 return jsonify(ok=False,error='interface_down_failed'),500
     except subprocess.TimeoutExpired:
@@ -5887,8 +5682,25 @@ def _traffic_test_policy_local(policy):
         return {"ok": False, "policy_id": pid, "policy_name": name, "checks": checks, "counters": {"packets": 0, "bytes": 0}}
     add("table", "Live policy table", "pass", "inet wgpanel_traffic is loaded in the kernel.")
 
-    iface_proc = subprocess.run(["wg", "show", iface], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
-    add("interface", "WireGuard interface", "pass" if iface_proc.returncode == 0 else "fail", f"{iface} is active." if iface_proc.returncode == 0 else f"{iface} is not active in the WireGuard runtime.")
+    
+    
+    try:
+        root = str(_node_root())
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from agent import protocols, awg_interfaces
+        record_path = protocols.ROOT / "interfaces" / iface / "config.json"
+        binary = "wg"
+        if record_path.is_file():
+            record = awg_interfaces.read_record(iface)
+            if protocols.selection() != record["generation"]:
+                raise RuntimeError("Installed AWG generation does not match the interface.")
+            binary = str(protocols.ROOT / record["generation"] / "bin" / "awg")
+        iface_proc = subprocess.run([binary, "show", iface], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+        active = iface_proc.returncode == 0
+        add("interface", "Tunnel interface", "pass" if active else "fail", f"{iface} is active." if active else f"{iface} is not active in the tunnel runtime.")
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        add("interface", "Tunnel interface", "fail", f"Tunnel runtime unavailable: {exc}")
 
     versions = {4, 6}
     if source_mode == "peer":
@@ -5925,7 +5737,7 @@ def _traffic_test_policy_local(policy):
     for version in (4, 6):
         if version not in versions:
             if direct_needed:
-                add(f"direct_v{version}", f"IPv{version} direct rule", "info", f"Skipped because this peer has no IPv{version} WireGuard source address.")
+                add(f"direct_v{version}", f"IPv{version} direct rule", "info", f"Skipped because this peer has no IPv{version} tunnel source address.")
             continue
         if not direct_needed:
             continue
@@ -6263,7 +6075,7 @@ def _traffic_manual_test_local(policy, target):
             'matches': matches,
             'note': (
                 '' if applicable
-                else f'This peer has no IPv{version} WireGuard source address.'
+                else f'This peer has no IPv{version} tunnel source address.'
             ),
         })
 
@@ -6297,7 +6109,7 @@ def _traffic_manual_test_local(policy, target):
         'results': results,
         'note': (
             'This evaluates the live nftables sets and exact scoped DROP rules. '
-            'It does not generate traffic as the WireGuard peer.'
+            'It does not generate traffic as the tunnel peer.'
         ),
     }
 
@@ -6323,6 +6135,57 @@ def traffic_control_test_destination():
     except Exception as exc:
         app.logger.exception('Traffic destination test failed')
         return jsonify(ok=False, error='traffic_destination_test_failed', detail=str(exc)), 500
+
+
+@app.get('/api/content-protection/status')
+@app.post('/api/content-protection/<action>')
+@require_api_key
+def node_content_protection(action='status'):
+    if action not in ({'status'} if request.method=='GET' else {'prepare','apply','confirm','rollback','disable','peers','diagnostics','import-list','assign-customer','assign-delegated','doh-library-save','doh-library-refresh','doh-library-use','master-pause','master-resume','clear-paused','delegate-switch','policy-pause','policy-resume','policy-discard'}):
+        abort(404)
+    if request.method=='POST' and (request.content_length is None or request.content_length>(20*1024*1024 if action=='import-list' else 65536)):
+        abort(413)
+    data=request.get_json(silent=True) if request.method=='POST' else {}
+    if not isinstance(data,dict): return jsonify(ok=False,error='JSON object required'),400
+    engine=Path('/usr/local/lib/wgpanel-content-protection/engine.py')
+    try:
+        if os.geteuid()!=0 or not all(p.exists() and not p.is_symlink() and p.stat().st_uid==0 and not p.stat().st_mode&0o022 for p in (engine,engine.parent,engine.parent/'engine_base.py',engine.parent/'content_protection_peers.py',engine.parent/'content_protection_categories.py',engine.parent/'content_protection_adguard.py',engine.parent/'content_protection_sources.py')):
+            return jsonify(ok=False,error='Install the optional AdGuard Home protection engine on this node'),409
+        module=engine.parent/'content_protection_doh.py'
+        if module.exists() and (module.is_symlink() or module.stat().st_uid!=0 or module.stat().st_mode&0o022):
+            return jsonify(ok=False,error='Unsafe endpoint library module permissions'),409
+        if action!='status':
+            preflight=subprocess.run(['/usr/bin/python3',str(engine),'status'],text=True,capture_output=True,timeout=30)
+            info=json.loads(preflight.stdout)
+            if info.get('code')=='host_busy': return jsonify(info),409
+            if action in ('apply','master-resume') and info.get('automatic_activation') is not True:
+                return jsonify(ok=False,error='Update the node controller for automatic policy application'),409
+            if action.startswith('policy-') and info.get('individual_policy_control') is not True:
+                return jsonify(ok=False,error='Update the host controller for individual policy controls'),409
+            if action in ('master-pause','master-resume','clear-paused') and info.get('master_control') is not True:
+                return jsonify(ok=False,error='Update the node engine for reversible protection controls'),409
+            if action in ('prepare','apply') and any(isinstance(p,dict) and (p.get('restrict_doh') is True or p.get('allow_customer_override') is True) for p in (data.get('profiles') if isinstance(data.get('profiles'),list) else [])) and info.get('enhanced_dns') is not True:
+                return jsonify(ok=False,error='Update the node engine to use enhanced DNS protection'),409
+            if (action.startswith('doh-library-') or (action in ('prepare','apply') and any(isinstance(p,dict) and p.get('doh_revision') for p in (data.get('profiles') if isinstance(data.get('profiles'),list) else [])))) and not isinstance(info.get('doh_library'),dict):
+                return jsonify(ok=False,error='Update the node engine to manage endpoint libraries'),409
+            if action=='delegate-switch' and info.get('delegate_switch') is not True:
+                return jsonify(ok=False,error='Update node for delegated protection switching'),409
+            if action=='assign-delegated' and info.get('delegated_assign') is not True:
+                return jsonify(ok=False,error='Update the node engine before managing reseller protection'),409
+            if action=='assign-customer' and info.get('auto_assign') is not True:
+                return jsonify(ok=False,error='Update the node engine before assigning customer protection'),409
+            if action=='import-list' and ('mode' in data or str(data.get('category','')).startswith('user-')) and info.get('named_lists') is not True:
+                return jsonify(ok=False,error='Update the node engine before importing named lists or appending domains'),409
+            if info.get('version')!=5 or info.get('category_scopes') is not True:
+                return jsonify(ok=False,error='AdGuard Home protection engine update required before mutation'),409
+        proc=subprocess.run(['/usr/bin/python3',str(engine),action],input=json.dumps(data),text=True,capture_output=True,timeout=210)
+        result=json.loads(proc.stdout)
+        if not isinstance(result,dict) or (result.get('ok') and result.get('version')!=5):
+            raise ValueError('Invalid or obsolete engine response')
+        return jsonify(result),200 if result.get('ok') else 409
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        return jsonify(ok=False,error='Engine unavailable; refresh status before retrying'),503
+
 
 if __name__ == "__main__":
     import os, multiprocessing, sys

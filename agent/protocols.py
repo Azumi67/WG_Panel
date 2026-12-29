@@ -433,7 +433,7 @@ def write_job(state, message, generation):
     init_root()
     identity=runtime_identity()
     previous=read_private_json('job.json')
-    # Preserve the last verified installed bundle before replacing job history.
+    
     if identity and not (ROOT/'verified.json').exists() and successful_test(previous,identity['generation']):
         remember_verification(identity)
     if identity and successful_test({'state':state,'message':message,'generation':generation},identity['generation']):
@@ -665,7 +665,7 @@ def enqueue(generation, *, node=False, verify=False, remove=False, replace=False
         if verify and inventory['prepared_generation'] != generation:
             raise RuntimeError('Prepare the selected generation before testing it.')
         if not verify and not remove and not replace and not rollback and inventory['prepared_generation'] == generation:
-            # Retrying preparation on the same installed bundle is a verification job.
+            
             verify = True
         if not verify and not remove and not replace and not rollback and (inventory['prepared_generation'] or inventory['system_tools_present'] or Path('/sys/module/amneziawg').exists()):
             raise RuntimeError('A runtime already exists. This release does not replace it automatically.')

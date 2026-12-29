@@ -29,6 +29,9 @@ import base64
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.root_service_policy import directives as root_service_directives, verify_venv, safe_path, write_unit, verify_effective
+
 
 def _exit(code: int = 130):
     print()
@@ -235,6 +238,19 @@ DEFAULT_CLONE_DIR = Path("/usr/local/bin/wg_panel")
 
 def _write(p: Path, text: str):
     p.parent.mkdir(parents=True, exist_ok=True)
+    if p.name == '.env' or p.suffix == '.conf':
+        if p.is_symlink():
+            raise ValueError('Refusing to replace a linked private file.')
+        fd, temporary = tempfile.mkstemp(prefix='.private-', dir=p.parent)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(text)
+                stream.flush(); os.fsync(stream.fileno())
+            os.replace(temporary, p)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+        return
     tmp = p.with_suffix(p.suffix + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(p)
@@ -256,7 +272,7 @@ def set_root(p: Path):
     _write(ROOT_MARKER, json.dumps({"root": str(p.resolve())}, indent=2) + "\n")
 
 def agent_dir(root: Path) -> Path:
-    return (root / "agent").resolve()
+    return (root / "agent").absolute()
 
 def _cmd(x: str) -> bool:
     return shutil.which(x) is not None
@@ -349,13 +365,20 @@ def install_requirements(root: Path):
         return False
     commands = [
         (["apt-get", "update", "-y"], "apt-get update"),
-        (["apt-get", "install", "-y", "-o", "Dpkg::Options::=--force-confnew",
+        (["apt-get", "install", "-y", "-o", "Dpkg::Options::=--force-confold",
           "git", "curl", "ca-certificates", "python3-venv", "python3-pip", "iptables",
-          "nftables", "iproute2"], "system deps"),
+          "nftables", "iproute2", "wireguard-tools", "openssl"], "system deps"),
     ]
     venv = a / "venv"
+    try:
+        safe_path(a)
+        from scripts.permission_policy import trusted_root
+        with trusted_root(a): pass
+        if venv.exists() or venv.is_symlink(): verify_venv(venv)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
     if not venv.exists():
-        commands.append((["python3", "-m", "venv", str(venv)], "create agent venv"))
+        commands.append((["/usr/bin/python3", "-I", "-m", "venv", str(venv)], "create agent venv"))
     for cmd, title in commands:
         if run(cmd, title):
             err(f"{title} failed. Correct the error and retry dependency installation.")
@@ -364,10 +387,16 @@ def install_requirements(root: Path):
     if not python.is_file():
         err("Agent virtual environment is incomplete.")
         return False
-    if _live([str(python), "-m", "pip", "install", "--require-hashes", "-r", str(req)],
+    try: verify_venv(venv)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
+    if _live([str(python), "-I", "-m", "pip", "install", "--require-hashes", "-r", str(req)],
              "Install pinned dependencies", timeout=1200):
         err("Dependency installation failed. Retry after correcting the package repository or network error.")
         return False
+    try: verify_venv(venv)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return False
     if not agent_dependencies_ready(python):
         err("Agent dependency verification failed.")
         return False
@@ -656,6 +685,9 @@ def wg_flow():
 
 AGENT_ENV_KEYS = [
     "API_KEY",
+    "WG_NODE_CREDENTIALS",
+    "WG_NODE_LEGACY_API_ENABLED",
+    "WG_NODE_ALLOWED_SOURCES",
     "WIREGUARD_CONF_PATH",
     "BIND",
     "AGENT_SSL_CERT",
@@ -700,6 +732,9 @@ def make_env(v: Dict[str, str]) -> str:
 
     order = [
         "API_KEY",
+        "WG_NODE_CREDENTIALS",
+        "WG_NODE_LEGACY_API_ENABLED",
+        "WG_NODE_ALLOWED_SOURCES",
         "WIREGUARD_CONF_PATH",
         "BIND",
         "AGENT_SSL_CERT",
@@ -716,6 +751,8 @@ def make_env(v: Dict[str, str]) -> str:
     ]
 
     defaults = {
+        "WG_NODE_CREDENTIALS": "{}",
+        "WG_NODE_LEGACY_API_ENABLED": "1",
         "WG_ONLINE_PROBE_FIRST": "1",
         "WG_ONLINE_HANDSHAKE_FALLBACK": "0",
         "WG_ONLINE_HANDSHAKE_WINDOW": "45",
@@ -723,7 +760,7 @@ def make_env(v: Dict[str, str]) -> str:
 
     lines: List[str] = []
     for k in order:
-        val = (v.get(k, defaults.get(k, "")) or "").strip()
+        val = (v.get(k) or defaults.get(k, "")).strip()
         lines.append(f"{k}={val}")
     return "\n".join(lines) + "\n"
 
@@ -1079,6 +1116,13 @@ def install_agent(root: Path):
         pause()
         return
 
+    try:
+        verify_venv(a / "venv")
+        service_policy = root_service_directives("node", a)
+        from scripts.permission_policy import repair_private
+        repair_private(a, deep=False)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return
     unit = Path("/etc/systemd/system/wg-node-agent.service")
     text = f"""[Unit]
 Description=WG Node Agent
@@ -1094,15 +1138,21 @@ Restart=always
 RestartSec=5
 TimeoutStopSec=60
 KillMode=mixed
-UMask=0077
-User=root
+{service_policy}
 
 [Install]
 WantedBy=multi-user.target
 """
-    _write(unit, text)
-    run(["systemctl","daemon-reload"], "daemon-reload")
-    run(["systemctl","enable","--now","wg-node-agent.service"], "enable --now")
+    try: write_unit(unit, text)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return
+    if run(["systemctl","daemon-reload"], "daemon-reload"):
+        err("systemd reload failed; node was not restarted."); return
+    try: verify_effective("wg-node-agent.service", "node", a)
+    except (OSError, ValueError, RuntimeError) as exc:
+        err(str(exc)); return
+    if run(["systemctl","enable","wg-node-agent.service"], "enable") or run(["systemctl","restart","wg-node-agent.service"], "restart") or run(["systemctl","is-active","--quiet","wg-node-agent.service"], "verify active"):
+        err("Node service installation did not complete. Review systemd journal."); return
     ok("wg-node-agent.service installed + started.")
     pause()
 
@@ -1146,11 +1196,10 @@ def install_step_1():
             return
     set_root(dest_path)
     ok(f"Root set: {_paths(str(dest_path))}")
-    if confirm("Install dependencies for this source?", True):
-        if not install_requirements(dest_path):
-            warn("Source retained. Retry step 1 before configuring the service.")
-            pause()
-            return
+    if not install_requirements(dest_path):
+        warn("Source retained. Retry step 1 before configuring the service.")
+        pause()
+        return
     node_command()
     pause()
 
@@ -1978,7 +2027,7 @@ def restore_backup(root: Path, backup_file: Path) -> None:
         m_env = next((m for m in members if m.name == "agent/.env"), None)
         if m_env:
             data = tar.extractfile(m_env).read().decode("utf-8", errors="ignore")
-            (a / ".env").write_text(data, encoding="utf-8")
+            _write(a / ".env", data)
             ok("Restored agent/.env")
 
         wg_members = [m for m in members if m.name.startswith("wireguard/") and m.name.endswith(".conf")]
@@ -2242,8 +2291,8 @@ def node_command():
     installed = root / "agent" / "node.py"
     script = installed.resolve() if installed.is_file() else Path(__file__).resolve()
     python = root / "agent" / "venv" / "bin" / "python"
-    executable = shlex.quote(str(python)) if python.is_file() else "/usr/bin/env python3"
-    launcher = '#!/usr/bin/env bash\n# WG_PANEL_NODE_LAUNCHER\nexec ' + executable + ' ' + shlex.quote(str(script)) + ' "$@"\n'
+    launcher = ('#!/usr/bin/env bash\n# WG_PANEL_NODE_LAUNCHER\nset -eu\numask 077\n'
+                + 'if [ -x ' + shlex.quote(str(python)) + ' ] && /usr/bin/python3 -I -S ' + shlex.quote(str(root / "scripts/root_service_policy.py")) + ' check-venv ' + shlex.quote(str(root / "agent/venv")) + '; then\nexec ' + shlex.quote(str(python)) + ' -E -s ' + shlex.quote(str(script)) + ' "$@"\nfi\nexec /usr/bin/python3 -E -s ' + shlex.quote(str(script)) + ' "$@"\n')
     target = Path("/usr/local/bin/wgnode")
     if target.is_symlink():
         warn("wgnode is a symlink; launcher was not changed.")
@@ -2254,15 +2303,13 @@ def node_command():
         if b"WG_PANEL_NODE_LAUNCHER" not in current:
             warn("wgnode belongs to another installation; launcher was not changed.")
             return
-    _write(target, launcher)
-    target.chmod(0o755)
+    write_unit(target, launcher, mode=0o755)
     legacy = Path("/usr/local/bin/node")
     if legacy.is_file() and not legacy.is_symlink():
         with legacy.open("rb") as handle:
             current = handle.read(8192)
         if b"#!/usr/bin/env bash" in current and (b"/agent/node.py" in current or b"WG_PANEL_NODE_LAUNCHER" in current):
-            _write(legacy, launcher)
-            legacy.chmod(0o755)
+            write_unit(legacy, launcher, mode=0o755)
 
 def action_menu(items: List[Tuple[str, str, str]]) -> str:
     width = ui()
@@ -2414,6 +2461,7 @@ def main_menu():
             time.sleep(0.25)
 
 def main():
+    os.umask(0o077)
     node_command()
     main_menu()
 

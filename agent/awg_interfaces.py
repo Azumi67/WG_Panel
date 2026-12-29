@@ -14,7 +14,7 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
-from agent import protocols
+from agent import protocols, network_security as network_fs
 
 SYSTEMD = Path('/etc/systemd/system')
 PREFIX = 'wgpanel-awg-'
@@ -69,9 +69,9 @@ def read_record(name):
         raise RuntimeError('Interface record unavailable or unsafe.')
     for file in ('config.json','private.key'):
         info = (path/file).lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or info.st_mode & 0o7077:
             raise RuntimeError('Unsafe interface record.')
-    data = json.loads((path/'config.json').read_text())
+    data = json.loads(network_fs.read_private(path/'config.json', limit=65536))
     record = validate(data)
     if record['name'] != name or data.get('generation') not in protocols.RELEASES:
         raise RuntimeError('Invalid interface record.')
@@ -84,7 +84,7 @@ def read_record(name):
             raise RuntimeError('Invalid AWG outbound interface.')
         for filename in ('panel.conf','runtime.conf'):
             info = (path/filename).lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or info.st_mode & 0o7077:
                 raise RuntimeError('Unsafe AWG configuration.')
         if 'settings' in data:
             record['settings'] = validate_settings(record, data['settings'])
@@ -231,7 +231,7 @@ def service_owned(record):
     name = record['name']
     path = SYSTEMD/unit(name)
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022 or path.read_text() != unit_contents(record):
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1 or info.st_mode & 0o7022 or path.read_text() != unit_contents(record):
         raise RuntimeError('The managed interface unit is missing or has changed. Review it over SSH.')
     fields = dict(line.split('=',1) for line in command('systemctl','show',unit(name),'--property=FragmentPath,DropInPaths').splitlines() if '=' in line)
     if fields.get('FragmentPath') != str(path) or fields.get('DropInPaths'):
@@ -459,17 +459,9 @@ def managed_configs(record, key):
 
 
 def atomic_replace(path, content, mode):
-    fd, tmp = tempfile.mkstemp(prefix=".awg-", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w") as out:
-            os.fchmod(out.fileno(), mode)
-            out.write(content)
-            out.flush()
-            os.fsync(out.fileno())
-        os.replace(tmp, path)
-        sync_directory(path.parent)
-    finally:
-        Path(tmp).unlink(missing_ok=True)
+    if mode != 0o600 and not (mode == 0o644 and path.parent == SYSTEMD and path.name.startswith(PREFIX) and path.suffix == '.service'):
+        raise ValueError('AWG configuration must be private.')
+    network_fs.atomic_private(path, content, mode=mode)
 
 
 def adopt(record):
@@ -550,8 +542,8 @@ def create(data):
 
 def configure(name):
     record = read_record(name)
-    # An emergency grant is tied to the previous runtime invocation, even
-    # across boot or agent environment changes. Review before restarting.
+    
+    
     from agent.awg_outage_guard import read as read_outage_grant
     grant = read_outage_grant(record) if record.get('managed') else None
     if grant:
@@ -622,12 +614,12 @@ def delete_interface(record, finalize=None):
             if boot in ('enabled','enabled-runtime'):
                 args=['systemctl','enable']+(['--runtime'] if boot=='enabled-runtime' else [])+[unit(name)]
                 command(*args,timeout=20)
-            # Leave a previously running interface stopped after a failed deletion.
+            
             shutil.rmtree(stage)
         except Exception:
             raise RuntimeError('Deletion recovery requires administrator review. Protected files remain in '+str(stage)+'.') from None
         raise
-    # Database is committed at this point. Do not attempt to undo it if cleanup fails.
+    
     try:
         shutil.rmtree(stage)
     except OSError:
@@ -652,7 +644,7 @@ def mutate(data, *, node=False, finalize=None):
             from scripts import startup_upgrade as startup, postgres_restore
             if startup.active_maintenance() or startup.manual_migration_running() or postgres_restore.active() or postgres_restore.blocked():
                 raise RuntimeError('Another maintenance operation is active or needs review.')
-        fd = os.open(directory()/'.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        fd = network_fs.lock_fd(directory()/'.lock')
         try:
             fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
             if protocols.job_active():
