@@ -1,0 +1,2 @@
+{% macro status(state) %}<span class="finance-chip {{'good' if state=='approved' else 'warn' if state in ['pending','scheduled','submitted'] else 'bad' if state in ['rejected','failed'] else 'neutral'}}"><i class="fas fa-circle" aria-hidden="true"></i> {{state|replace('_',' ')|title}}</span>{% endmacro %}
+{% macro empty(icon,title,description) %}<div class="finance-empty"><span class="finance-icon"><i class="fas fa-{{icon}}" aria-hidden="true"></i></span><div><b>{{title}}</b><small>{{description}}</small></div></div>{% endmacro %}

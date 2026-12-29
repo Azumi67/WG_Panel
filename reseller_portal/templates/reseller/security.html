@@ -10,9 +10,9 @@
 {% endblock %}
 {% block content %}
 <div class="rp-security-page" id="reseller-security">
-  <header class="rp-security-heading">
+  <header class="nova-pan-header rp-security-heading nrs-header nv-stable-hero">{% with pan_kind='security' %}{% include 'nova-panoramic-room.html' %}{% endwith %}
     <div class="rp-security-heading-icon"><i class="fas fa-shield-halved" aria-hidden="true"></i></div>
-    <div><h1>Security &amp; 2FA</h1><p>Secure your account with a one-time code from your authenticator.</p></div>
+    <div class="nv-hero-copy"><span class="nrs-kicker">NOVA / ACCESS ROOM</span><h1>Security &amp; 2FA</h1><p>Secure your account with a one-time code from your authenticator.</p></div>{% with room_kind='security' %}{% include 'nova-reseller-room.html' %}{% endwith %}
   </header>
   {% for category, message in get_flashed_messages(with_categories=true) %}
   <div class="rp-security-flash" role="{{ 'alert' if category == 'error' else 'status' }}">{{message}}</div>
@@ -25,7 +25,7 @@
     <p>Other sessions have been revoked. Your current session remains active.</p>
   </section>
   {% endif %}
-  <section class="rp-security-panel" aria-labelledby="auth-title">
+  <div class="security-studio-grid"><aside class="security-studio-summary"><div class="security-studio-icon"><i class="fas fa-shield-halved" aria-hidden="true"></i></div><h2>Account protection</h2><span class="rp-security-state {{'is-enabled' if security and security.totp_secret_enc else ''}}">{{'Protected by 2FA' if security and security.totp_secret_enc else 'Authenticator not enabled'}}</span><p>Keep your authenticator and recovery codes private.</p><div class="security-studio-steps"><span>01 · Confirm identity</span><span>02 · Scan and verify</span><span>03 · Save recovery codes</span></div></aside><section class="rp-security-panel" aria-labelledby="auth-title">
     <div class="rp-security-panel-heading">
       <div><h2 id="auth-title">Two-factor authentication</h2><p>Protects sign-in even when your password or private workspace link is exposed.</p></div>
       <span class="rp-security-state {{ 'is-enabled' if security and security.totp_secret_enc else 'is-pending' if pending else '' }}">
@@ -80,17 +80,17 @@
         </div>
       </div>
     {% else %}
-      <div class="rp-security-start">
-        <div class="rp-security-start-icon"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i></div>
+      <div class="partner-auth-studio"><div class="rp-security-start">
+        <div class="rp-security-start-icon"><svg class="nova-finance-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="m9 10 3-2 3 2v3l-3 3-3-3zM10 19h4"/></svg></div>
         <div><h3>Connect an authenticator</h3><p>You'll scan a QR code, enter one code, and receive one-time recovery codes.</p></div>
       </div>
-      <form class="rp-security-start-form" method="post" action="{{ url_for('reseller.reseller_security_action', action='prepare') }}">
+      <ol class="nrs-security-steps"><li><i class="fas fa-lock"></i><span><b>1. Confirm password</b><small>Verify your identity.</small></span></li><li><i class="fas fa-qrcode"></i><span><b>2. Scan and verify</b><small>Enter your authenticator code.</small></span></li><li><i class="fas fa-key"></i><span><b>3. Save recovery codes</b><small>Keep them somewhere private.</small></span></li></ol><form class="rp-security-start-form" method="post" action="{{ url_for('reseller.reseller_security_action', action='prepare') }}">
         <input type="hidden" name="csrf_token" value="{{csrf_token()}}">
         <label>Confirm current password<input type="password" name="password" autocomplete="current-password" required></label>
         <button type="submit" class="rp-security-button primary">Set up authenticator</button>
-      </form>
+      </form></div>
     {% endif %}
-  </section>
+  </section></div>
   <p class="rp-security-footnote"><i class="fas fa-lock" aria-hidden="true"></i> For your security, authentication secrets and recovery codes are not included in Telegram messages.</p>
 </div>
 {% endblock %}

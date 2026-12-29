@@ -1,6 +1,6 @@
 <dialog class="rp-dialog rp-plan-dialog" id="create-plan" aria-labelledby="create-plan-title" {% if request.endpoint=='reseller.plan_save' %}data-auto-open{% endif %}>
   <header class="rp-dialog-head">
-    <span class="rp-dialog-icon"><i class="fas fa-layer-group" aria-hidden="true"></i></span>
+    <span class="rp-dialog-icon"><img class="ns-plan-header-glyph" src="{{url_for('static',filename='img/nova-glyphs/action-new-plan.svg')}}" alt="" aria-hidden="true"><i class="fas fa-layer-group" aria-hidden="true"></i></span>
     <div><h2 id="create-plan-title">Create a plan</h2><p>Pricing, allowances and reseller capabilities</p></div>
     <button type="button" class="rp-btn rp-icon" data-dialog-close aria-label="Close">×</button>
   </header>

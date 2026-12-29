@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% from 'access-art.html' import icon,modal,footer %}
+{% block title %}Shield · WG Panel{% endblock %}
+{% block content %}
+{% macro fields(action) %}<input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="action" value="{{action}}">{% endmacro %}
+<div class="wg-report-workspace shield-page">
+<header class="wg-team-heading wg-report-card wg-report-hero">
+<div class="wg-hero-copy"><div class="wg-hero-title"><span class="wg-report-icon">{{icon('shield')}}</span><div><small class="wg-nova-kicker">NOVA / SECURITY ROOM</small><h1>Shield</h1><p>Review admin and team access.</p></div></div>
+<span class="ac-tag ac-ok {{'ac-warn' if freeze>now}}">{{'Paused until '~stamp(freeze)~' UTC' if freeze>now else 'Sign-ins open'}}</span></div>
+<div class="wg-report-room">{% with pan_kind='shield' %}{% include 'nova-panoramic-room.html' %}{% endwith %}</div></header>
+<section class="wg-report-card panel-inbox-summary"><div><strong>Notifications</strong><p data-inbox-summary="shield">Checking alerts…</p></div><button class="btn secondary" type="button" data-inbox-open="shield">View security alerts</button></section>
+{% macro device(r) %}
+{% set d=(r.device or '')|lower %}
+{{'Edge' if 'edg' in d else 'Opera' if 'opr/' in d else 'Firefox' if 'firefox' in d or 'fxios' in d else 'Chrome' if 'chrome' in d or 'crios' in d else 'Safari' if 'safari' in d else 'Browser'}}{{' on Android' if 'android' in d else ' on iPhone' if 'iphone' in d else ' on iPad' if 'ipad' in d else ' on Windows' if 'windows' in d else ' on macOS' if 'macintosh' in d else ' on Linux' if 'linux' in d}}
+{% endmacro %}
+{% macro changes(r) %}
+{% if r.alert %}{% for alert in r.alert.split(', ') %}<span class="ac-tag ac-warn">{{icon('globe' if 'Browser' not in alert else 'screen')}}{{'IP changed' if alert=='New IP address' else alert}}</span>{% endfor %}{% endif %}
+{% endmacro %}
+{% set current=live|selectattr('id','equalto',sid)|first %}
+{% set restricted=pref.networks and pref.expires>now %}
+{% set recognized=recognized_until|default(0)>now %}
+<div class="ac" data-start="{{'accounts' if setup else 'history' if 'result' in request.args|default({}) else 'sessions'}}">
+<div class="ac-line ac-nav">
+<nav aria-label="Shield sections" class="ac-tools">
+{% for page,label,g in [('sessions','Sessions','screen'),('history','Sign-in history','history'),('protection','Protection','shield'),('accounts','Accounts','team'),('activity','Activity','pulse')] %}
+<button class="ac-btn" data-page="{{page}}" type="button">{{icon(g)}}{{label}}{% if page=='sessions' %}<span id="shield-live">{{live|length}}</span>{% endif %}</button>
+{% endfor %}</nav>
+<button type="button" class="ac-btn {{'ac-risk' if freeze<=now else 'ac-main'}}" data-show="pause">{{icon('lock')}}{{'Pause sign-ins' if freeze<=now else 'Resume sign-ins'}}</button>
+</div>
+<div data-view="sessions" class="ac-layout">
+<section class="ac-card">
+<div class="ac-line"><h3>{{icon('screen')}}Active sessions</h3><span class="ac-muted"><span id="shield-team">{{live|selectattr('role','equalto','Team')|list|length}}</span> team · UTC</span></div>
+{% for r in live %}
+<div class="ac-session">
+<div class="ac-line"><div class="ac-flex"><span class="ac-symbol">{{icon('phone' if 'Mobile' in (r.device or '') else 'screen')}}</span><div>
+<div class="ac-tools"><strong>{{r.name}}</strong><span class="ac-tag">{{r.role}}</span>{% if r.id==sid %}<span class="ac-tag ac-ok">This browser</span>{% endif %}</div>
+<p>{{device(r)}}</p></div></div>
+<button type="button" class="ac-btn" data-show="session-{{loop.index}}">{{icon('info')}}Details</button></div>
+<div class="ac-meta"><div><small>IP address</small><bdi>{{r.address}} {{r.country or ''}}</bdi>{{changes(r)}}</div><div><small>Signed in</small>{{stamp(r.started)}}</div><div><small>Last active</small>{{stamp(r.seen)}}</div></div>
+</div>
+{% call modal('session-'~loop.index,'Session details','screen') %}
+<h4>{{r.name}} · {{r.role}}</h4><p>{{device(r)}} · {{r.address}} {{r.country or ''}}</p>
+{% if r.alert %}<div class="ac-note">{{changes(r)}}<p>Compared with the previous sign-in. Switching networks or updating a browser can explain a change. End any session you don’t recognize.</p></div>{% endif %}
+<div class="ac-line ac-row">Last activity <b>{{{'index':'Dashboard','users':'Peers','subscriptions_page':'Subscriptions','nodes':'Nodes'}.get(r.section,(r.section or 'No activity recorded').split('.')[-1]|replace('_',' ')|capitalize)}}</b></div>
+{% for name,t in [('Signed in',r.started),('Last active',r.seen),('Session expires',r.until)] %}<div class="ac-line ac-row">{{name}}<b>{{stamp(t)}} UTC</b></div>{% endfor %}
+{% if r.id!=sid %}<form method="post">{{fields('revoke')}}<input type="hidden" name="id" value="{{r.id}}">{{footer('End this session',true)}}</form>{% endif %}
+{% endcall %}
+{% endfor %}
+{% if live|length>1 %}<button class="ac-btn ac-risk" data-show="others">{{icon('exit')}}End other sessions</button>{% endif %}
+</section>
+<div class="ac-stack">
+<section class="ac-card">
+<div class="ac-line"><h3>{{icon('pulse')}}Sign-ins</h3><small>{{days[0].label}} – {{days[-1].label}} · UTC</small></div>
+<div class="ac-chart">
+{% for day in days %}<div title="{{day.ok}} successful, {{day.failed}} failed, {{day.blocked}} blocked"><div>{% for key in ['ok','failed','blocked'] %}<i class="ac-{{key}}" style="height:{{day[key]*100/([peak,1]|max)}}%"></i>{% endfor %}</div><small>{{day.label.split()[0]}}</small></div>{% endfor %}
+</div>
+<div class="ac-tools">{% for k,t in [('ok','Successful'),('failed','Failed'),('blocked','Blocked')] %}<small><i class="ac-dot ac-{{k}}"></i>{{t}} <b>{{days|sum(attribute=k)}}</b></small>{% endfor %}</div>
+</section>
+<section class="ac-card"><h3>{{icon('shield')}}Sign-in protection</h3>
+<div class="ac-line ac-row">Admin 2FA <span class="ac-tag {{'ac-ok' if admin_factor else 'ac-warn'}}">{{'On' if admin_factor else 'Off'}}</span></div>
+<div class="ac-line ac-row">IP access <b>{{'Restricted' if restricted else 'All addresses'}}</b></div>
+<div class="ac-line ac-row">This browser <b>{{'Remembered' if recognized else 'Not remembered'}}</b></div>
+<button type="button" class="ac-btn ac-accent" data-page="protection">{{icon('tune')}}Manage protection</button></section>
+</div></div>
+<div class="ac-layout" data-view="protection" hidden>
+<section class="ac-card">
+<div class="ac-line"><h3>{{icon('shield')}}Sign-in protection</h3><button class="ac-btn ac-accent" data-show="policy">{{icon('tune')}}Edit rules</button></div>
+<p>Applies to admin and team accounts.</p>
+{% for g,label,value in [('clock','Sign out after inactivity',pref.idle~' minutes' if pref.idle else 'Default session length'),('globe','Allowed IP addresses',pref.networks if restricted else 'All addresses'),('lock','Temporary IP block','10 failed attempts in 15 minutes')] %}
+<div class="ac-line ac-row"><span class="ac-tools">{{icon(g)}}{{label}}</span><b>{{value}}</b></div>
+{% endfor %}
+{% if restricted %}<p>IP restrictions end {{stamp(pref.expires)}} UTC.</p>{% endif %}
+<div class="ac-note">Current IP · <bdi>{{ip}}</bdi></div>
+</section>
+<section class="ac-card"><h3>{{icon('remember')}}Remembered browsers <span class="ac-tag">{{trusted}}</span></h3>
+<h4>{{device(current) if current else 'This browser'}}</h4>
+<p>{{'Remembered until '~stamp(recognized_until)~' UTC.' if recognized else 'Reduce IP and browser change alerts on this device for 30 days.'}} Password and two-factor checks still apply.</p>
+<div class="ac-tools">{% if not recognized %}<button class="ac-btn ac-main" data-show="trust">{{icon('remember')}}Remember this browser</button>{% endif %}
+{% if trusted %}<button class="ac-btn ac-risk" data-show="forget">Forget all browsers</button>{% endif %}</div></section>
+</div>
+<section class="ac-card" data-view="accounts" hidden>
+<h3>{{icon('team')}}Account security</h3>
+<p>Team members sign in at the same login page and enroll their own authenticator under My security. They then enter a fresh code with their password. Administrators can reset a lost authenticator.</p>
+<div class="ac-line ac-row"><div class="ac-tools"><strong>{{current.name if current else 'Your account'}}</strong><span class="ac-tag">Admin</span><span class="ac-tag {{'ac-ok' if admin_factor else 'ac-warn'}}">2FA {{'on' if admin_factor else 'off'}}</span></div><a class="ac-btn" href="{{url_for('settings_page',tab='admin')}}#twofa-section">My 2FA settings</a></div>
+{% for m in members %}
+{% set active=live|selectattr('role','equalto','Team')|selectattr('name','equalto',m.username)|list %}
+{% set latest=team_latest.get(m.id) %}
+{% set enrolled=m.id in factors %}{% set pending=setup and setup[0]==m.id %}
+<div class="ac-line ac-row"><div><div class="ac-tools"><strong>{{m.username}}</strong><span class="ac-tag">Team</span><span class="ac-tag {{'ac-ok' if m.enabled}}">{{'Enabled' if m.enabled else 'Disabled'}}</span><span class="ac-tag {{'ac-ok' if enrolled else 'ac-warn'}}">2FA {{'on' if enrolled else 'off'}}</span></div>
+<div class="ac-tools">{% for a in active %}<span class="ac-tag ac-ok">{{icon('screen')}}{{a.address}} · {{stamp(a.seen)}} UTC</span>{% else %}<small>{{'Last sign-in · '~latest.address~' · '~stamp(latest.started)~' UTC' if latest else 'No recent session details'}}</small>{% endfor %}</div></div>
+<button class="ac-btn" data-show="factor-{{m.id}}">{{'Reset 2FA' if enrolled else 'Confirm 2FA' if pending else 'Enrollment instructions'}}</button></div>
+{% call modal('factor-'~m.id,'Two-factor authentication','lock') %}
+<form method="post"><h4>{{m.username}}</h4><input type="hidden" name="staff" value="{{m.id}}">
+{% if enrolled %}{{fields('remove')}}<p>Remove the authenticator and end all sessions for this team member?</p>{{footer('Remove 2FA',true)}}
+{% elif pending %}{{fields('confirm')}}<p>Share this key privately. Enter a code from the team member’s authenticator within 10 minutes of starting setup.</p><code>{{setup[1]}}</code><label>Six-digit code<input name="code" inputmode="numeric" pattern="[0-9]{6}" required></label>{{footer('Confirm 2FA')}}
+{% else %}<p>Ask this team member to sign in and open My security. They can add their own authenticator after confirming their current password. You do not need to see their setup key or code.</p><button class="ac-btn" type="button" data-dismiss>Close</button>{% endif %}</form>
+{% endcall %}{% endfor %}
+</section>
+<section class="ac-card" data-view="history" hidden>
+<div class="ac-line"><h3>{{icon('history')}}Sign-in history</h3><small>{{history|length}} shown · Latest 50 · UTC</small></div>
+<form method="get" action="{{url_for('reseller.shield')}}#history" class="ac-tools ac-filter">
+<input name="q" value="{{search}}" maxlength="80" placeholder="Username or IP address" aria-label="Username or IP address">
+<div class="ac-tools">{% for value in ['all','success','failed','blocked'] %}<label class="ac-choice"><input type="radio" name="result" value="{{value}}" {{'checked' if result==value}}>{{value|capitalize}}</label>{% endfor %}</div>
+<button class="ac-btn ac-main">Search</button>{% if search or result!='all' %}<a class="ac-btn" href="{{url_for('reseller.shield')}}#history">Reset</a>{% endif %}</form>
+<p>For failed and blocked attempts, search by IP address.</p>
+<div class="ac-log ac-label"><span>Account or attempt</span><span>Address</span><span>Time</span><span>Result</span></div>
+{% for r in history %}
+<div class="ac-log" data-record><div><strong>{{r.name if not r.failed else 'Authenticator check' if '2FA' in r.name else 'Sign-in attempt'}}</strong>{% if not r.failed %} <span class="ac-tag">{{r.role}}</span>{% endif %}{% if not r.failed %}<small>{{device(r)}}</small>{% endif %}</div>
+<div><bdi>{{r.address}} {{r.country or ''}}</bdi>{{changes(r)}}</div><time>{{stamp(r.started)[:10]}}<small>{{stamp(r.started)[11:]}} UTC</small></time>
+<div>{% if r.failed %}<span class="ac-tag ac-warn">{{'Blocked' if r.name=='Blocked' else 'Failed'}}</span>{% else %}<span class="ac-tag ac-ok">Success</span><small>{{r.ended or ('Expired' if r.until<=now else 'Active')}}</small>{% endif %}</div></div>
+{% else %}<p class="ac-note">No sign-ins match these filters.</p>{% endfor %}
+</section>
+<section class="ac-card" data-view="activity" hidden>
+<div class="ac-line"><h3>{{icon('pulse')}}Security activity</h3><small>Latest 25 events · UTC</small></div>
+{% set labels={'team_login':'Signed in','team_edit':'Updated access','team_reset':'Reset password','team_enable':'Enabled account','staff_created':'Created account','staff_disabled':'Disabled account','shield_trust':'Remembered browser','shield_forget':'Forgot browsers','shield_confirm':'Enabled team 2FA','shield_remove':'Removed team 2FA','shield_freeze':'Paused sign-ins','shield_resume':'Resumed sign-ins','shield_policy':'Changed sign-in rules','shield_revoke':'Ended a session','shield_others':'Ended other sessions'} %}
+{% for e in events %}
+{% set team=e.actor.startswith('team:') %}
+{% set target=e.details if e.action in ['team_edit','team_reset','team_enable','staff_created','staff_disabled'] else '' %}
+<div class="ac-event" data-record>
+<div class="ac-tools"><span class="ac-symbol">{{icon('team' if team else 'shield')}}</span><strong>{{staff_names.get(e.actor[5:],e.details if e.action=='team_login' else 'Former team member') if team else admin_names.get(e.actor,'Admin #'~e.actor) if e.actor.isdigit() and not e.action.startswith('shield_') else e.actor}}</strong></div>
+<div class="ac-tools">{{labels.get(e.action,e.action|replace('_',' ')|capitalize)}}{% if target %}<span class="ac-tag">{{target}}</span>{% endif %}</div>
+<time>{{e.at.strftime('%Y-%m-%d · %H:%M')}}</time></div>
+{% else %}<p class="ac-note">No security activity recorded.</p>{% endfor %}</section>
+{% call modal('policy','Edit sign-in rules','tune') %}
+<form method="post">{{fields('policy')}}
+<h4>Sign out after inactivity</h4>
+<div class="ac-tools">{% for n in [0,15,30,60,120] %}<label class="ac-choice"><input type="radio" name="idle" value="{{n}}" {{'checked' if pref.idle==n}}>{{n~' min' if n else 'Default'}}</label>{% endfor %}</div>
+<div class="ac-line ac-ip-title"><label for="ac-address">Allowed IPs · 24 hours</label><small id="ac-count" aria-live="polite"></small></div>
+<input type="hidden" name="networks" value="{{pref.networks if restricted else ''}}">
+<div id="ac-ips" class="ac-tools"></div>
+<div class="ac-tools ac-entry"><input id="ac-address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="IP address or CIDR network" aria-describedby="ac-hint ac-error"><button type="button" class="ac-btn ac-accent" id="ac-add">Add</button></div>
+<small id="ac-hint">Press Enter or paste a list separated by commas or spaces.</small>
+<button type="button" class="ac-btn" id="ac-mine" data-ip="{{ip}}">{{icon('globe')}}Add my IP · {{ip}}</button>
+<p id="ac-error" role="alert" hidden></p>
+<p class="ac-note" id="ac-policy-info"></p>
+{{footer('Save rules')}}</form>{% endcall %}
+{% call modal('pause','Resume sign-ins?' if freeze>now else 'Pause sign-ins','lock') %}
+<form method="post">{% if freeze>now %}{{fields('resume')}}<p>Allow admins and team members to sign in again.</p>{{footer('Resume sign-ins')}}
+{% else %}{{fields('freeze')}}<p>End other admin and team sessions and prevent new sign-ins. This browser, reseller logins and VPN connections stay active.</p>
+<div class="ac-tools">{% for n in [5,15,30,60] %}<label class="ac-choice"><input name="minutes" type="radio" value="{{n}}" {{'checked' if n==15}}>{{n}} min</label>{% endfor %}</div>{{footer('Pause sign-ins',true)}}{% endif %}</form>{% endcall %}
+{% for act,label,info in [('trust','Remember this browser','Only use this on a private device. IP and browser change alerts are reduced for 30 days. Password and two-factor checks still apply.'),('forget','Forget all browsers','Restore change alerts for every browser remembered by this account.'),('others','End other sessions','Sign out every other admin and team browser. This session will stay open.')] %}
+{% call modal(act,label,'remember' if act=='trust' else 'exit') %}<form method="post">{{fields(act)}}<p>{{info}}</p>{{footer(label,act!='trust')}}</form>{% endcall %}
+{% endfor %}
+</div></div>
+{% endblock %}

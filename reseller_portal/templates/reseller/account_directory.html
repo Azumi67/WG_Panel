@@ -1,0 +1,5 @@
+{% from 'reseller/components.html' import pagination with context %}
+<section class="np-directory" data-rp-directory-snapshot="1" data-account-count="{{account_count}}" data-pending-count="{{pending_count}}" data-matching="{{pager.total}}" data-page="{{pager.page}}" data-page-size="{{pager.per_page}}">
+<header class="np-only np-directory-head"><span><i class="fas fa-users" aria-hidden="true"></i> Reseller directory</span><div class="rp119-directory-meta"><small data-rp-live-matching>{{pager.total}} matching</small><button type="button" class="rp-btn rp119-sync" data-rp-directory-sync title="Check account updates without reloading" aria-label="Check account updates" hidden><i class="fas fa-rotate" aria-hidden="true"></i><span data-rp-sync-label role="status">Live</span></button></div></header>
+<div class="rp-record-list">{% for row in accounts %}{% include 'reseller/account_row.html' %}{% else %}<div class="rp-empty">{{'No matching accounts.' if q or status else 'No reseller accounts yet.'}}</div>{% endfor %}</div>
+{{pagination(pager,tab,q,status)}}</section>

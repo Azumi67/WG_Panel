@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'access-art.html' import icon %}
+{% block title %}My security · WG Panel{% endblock %}
+{% macro glyph(name) %}<img class="ts-glyph" src="{{url_for('static',filename='img/nova-glyphs/'+name+'.svg')}}" alt="" aria-hidden="true">{% endmacro %}
+{% block content %}
+<div class="wg-report-workspace shield-page team-security-page ts-workspace">
+<header class="wg-team-heading wg-report-card wg-report-hero ts-hero">
+  <div class="wg-hero-copy"><div class="wg-hero-title"><span class="wg-report-icon">{{glyph('shield-check')}}</span><div><small class="wg-nova-kicker">NOVA / ACCESS ROOM</small><h1>My security</h1><p>Your identity, authenticator and sign-in protection.</p></div></div><div class="ts-chips"><span>{{glyph('user-circle')}} {{username}} · Team member</span><span class="{{'ts-good' if enrolled else 'ts-warning'}}">{{glyph('shield')}} {{'2FA enabled' if enrolled else 'Password only'}}</span></div></div>
+  <div class="wg-report-room">{% with pan_kind='security' %}{% include 'nova-panoramic-room.html' %}{% endwith %}</div>
+</header>
+<div class="ts-metrics">
+<article>{{glyph('user-check')}}<div><small>Account</small><strong>{{username}}</strong><span>Individual team identity</span></div></article>
+<article>{{glyph('security-authenticator')}}<div><small>Authenticator</small><strong>{{'Connected' if enrolled else 'Not configured'}}</strong><span>{{'Password + one-time code' if enrolled else 'Add a second layer of protection'}}</span></div></article>
+<article>{{glyph('lock')}}<div><small>Recovery</small><strong>Administrator reset</strong><span>Contact your administrator if access is lost</span></div></article>
+</div>
+<div class="ts-grid"><section class="ts-panel ts-enroll"><header>{{glyph('security-authenticator')}}<div><h2>{{'Authenticator connected' if enrolled else 'Connect your authenticator'}}</h2><p>Personal security settings</p></div><span class="ts-state {{'ts-good' if enrolled else 'ts-warning'}}">{{'Enabled' if enrolled else 'Not enabled'}}</span></header>
+{% if enrolled %}<div class="ts-success">{{glyph('circle-check')}}<div><b>Two-factor authentication is active</b><p>Sign in with your password and a fresh code from your own authenticator. The administrator cannot use their own code to sign in as you.</p></div></div>
+{% else %}<ol class="ts-steps"><li class="{{'done' if setup_key else 'active'}}">{{glyph('lock')}}<div><b>1. Confirm identity</b><small>Your current password</small></div></li><li class="{{'active' if setup_key else ''}}">{{glyph('qrcode')}}<div><b>2. Connect & verify</b><small>Scan a QR code or use a key</small></div></li><li>{{glyph('shield-check')}}<div><b>3. Sign in again</b><small>Use a fresh code</small></div></li></ol>
+{% if setup_key %}<div class="ts-qr-row">{% if qr_image %}<img class="ts-qr" src="{{qr_image}}" alt="Authenticator setup QR code">{% endif %}<div><b>Scan in your authenticator app</b><p>Or enter the time-based setup key below. Keep it private. Setup expires in 10 minutes.</p><code>{{setup_key}}</code></div></div>
+<form method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><label for="ts-code">Six-digit authenticator code</label><input id="ts-code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required><div class="ts-actions"><button class="btn" name="action" value="confirm">{{glyph('check')}} Enable authenticator</button><button class="btn secondary" name="action" value="cancel" formnovalidate>Cancel setup</button></div></form>
+{% else %}<form method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><label for="ts-password">{{glyph('lock')}} Current password</label><input id="ts-password" name="password" type="password" maxlength="256" autocomplete="current-password" required><div class="ts-actions"><button class="btn" name="action" value="begin">{{glyph('security-authenticator')}} Set up authenticator</button></div></form>{% endif %}{% endif %}</section>
+<aside class="ts-panel ts-guide"><header>{{glyph('shield-heart')}}<div><h2>Security guide</h2><p>Keep your account private</p></div></header><div>{{glyph('user-lock')}}<span><b>Your own authenticator</b><small>Independent from the administrator's authenticator.</small></span></div><div>{{glyph('key')}}<span><b>Keep your setup key private</b><small>Do not send it through Telegram or share it with anyone.</small></span></div><div>{{glyph('circle-info')}}<span><b>Lost access?</b><small>Ask the administrator to reset your team factor. Recovery codes are not available for team accounts.</small></span></div></aside></div>
+</div>
+{% endblock %}

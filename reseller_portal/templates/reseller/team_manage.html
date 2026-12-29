@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Team accounts · WG Panel{% endblock %}
+{% block content %}
+<div class="wg-report-workspace wg-team-page">
+<header class="wg-team-heading wg-report-card wg-report-hero">
+<div class="wg-hero-copy"><div class="wg-hero-title"><span class="wg-report-icon">{% with glyph='staff' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}</span><div><small class="wg-nova-kicker">NOVA / ACCESS STUDIO</small><h1>Team accounts</h1><p>Give your team access to the sections they need.</p></div></div><div class="wg-hero-actions"><button class="btn" type="button" data-staff-open="team-create">{% with glyph='create' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span>New account</span></button></div></div>
+<div class="wg-report-room">{% with pan_kind='staff' %}{% include 'nova-panoramic-room.html' %}{% endwith %}</div>
+</header>
+<section class="wg-report-card panel-inbox-summary"><div><strong>Notifications</strong><p data-inbox-summary="team">Checking alerts…</p></div><button class="btn secondary" type="button" data-inbox-open="team">View team alerts</button></section>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p role="status">{{message}}</p>{% endfor %}
+<section class="wg-report-card wg-team-login">
+  <div class="wg-team-signin-title">{% with glyph='link' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<div><h2>Sign-in link</h2><p>One login address for all accounts.</p></div></div>
+  <div class="wg-team-link"><input class="input" id="team-login-link" aria-label="Shared sign-in link" readonly value="{{url_for('login',_external=True)}}"><button class="btn secondary" type="button" data-team-copy="team-login-link">{% with glyph='copy' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span>Copy link</span></button></div>
+</section>
+{% if issued %}
+<section class="wg-report-card wg-team-issued" role="status">
+  <h2>Account credentials</h2><p>Copy these now and give them securely to the team member. The password cannot be shown again after leaving this page.</p>
+  <div class="wg-team-link"><label>Username<input class="input" id="issued-user" readonly value="{{issued.username}}"></label><button class="btn secondary" type="button" data-team-copy="issued-user">Copy</button></div>
+  <div class="wg-team-link"><label>Password<input class="input" id="issued-password" readonly value="{{issued.password}}" autocomplete="off"></label><button class="btn secondary" type="button" data-team-copy="issued-password">Copy</button></div>
+  <a class="btn secondary" href="{{url_for('reseller.staff_manage')}}">Done</a>
+</section>
+{% endif %}
+<section class="wg-report-card">
+  <div class="wg-report-heading"><h2>Your team</h2><div class="wg-team-counts"><span><b id="staff-total">{{staff|length}}</b> {{ "account" if staff|length==1 else "accounts" }}</span><span><b id="staff-active">{% set ns=namespace(count=0) %}{% for member in staff if member.enabled and staff_grants[member.id] %}{% set ns.count=ns.count+1 %}{% endfor %}{{ns.count}}</b> can sign in</span></div></div>
+  {% if staff %}
+  <div class="wg-report-table-wrap"><table class="wg-report-table"><thead><tr><th>Username</th><th>Allowed access</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  {% for row in staff %}
+  <tr><td><strong>{{row.username}}</strong>{% if team_telegram.get(row.id) %}<small class="rp-block">Telegram · {{team_telegram[row.id]}}</small>{% endif %}</td><td><div class="wg-team-chips">{% set short={'dashboard':'View','peers':'View','subscriptions':'View','nodes':'View','peer_create':'Create','peer_manage':'Manage','peer_export':'Export','peer_delete':'Delete','sub_create':'Create','sub_manage':'Manage','sub_export':'Links','sub_delete':'Delete'} %}
+  {% for family in ['Dashboard','Nodes','Peers','Subscriptions'] %}
+    {% set actions=[] %}
+    {% for key,label in grant_labels.items() if key in staff_grants[row.id] and label.startswith(family + ' · ') %}
+      {% set _=actions.append(short.get(key,key)) %}
+    {% endfor %}
+    {% if actions %}<span class="wg-access-chip" data-family="{{family}}"><span class="wg-team-nova-glyph wg-team-nova-{{family|lower}}" aria-hidden="true"></span>{% with glyph=family|lower %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<b>{{family}}</b> {% if actions|length>1 %}<details><summary aria-label="Show {{family}} permissions">{{actions|length}} actions</summary><small>{{actions|join(' · ')}}</small></details>{% else %}{{actions[0]}}{% endif %}</span>{% endif %}
+  {% endfor %}
+  {% if not staff_grants[row.id] %}<span>Choose permissions</span>{% endif %}</div></td><td><span class="wg-report-status {{'good' if row.enabled and staff_grants[row.id] else 'muted'}}">{{'Choose access' if not staff_grants[row.id] else 'Enabled' if row.enabled else 'Disabled'}}</span></td><td><div class="wg-team-actions">
+  <button class="btn secondary" type="button" data-staff-open="team-edit" data-team-id="{{row.id}}" data-team-name="{{row.username}}" data-team-telegram="{{team_telegram.get(row.id,'')}}" data-team-grants="{{staff_grants[row.id]|tojson|forceescape}}">{% with glyph='edit' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span>Edit access</span></button>
+  <button class="btn secondary" type="button" data-staff-open="team-reset" data-team-id="{{row.id}}" data-team-name="{{row.username}}">{% with glyph='key' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span>Reset password</span></button>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{row.id}}"><input type="hidden" name="action" value="{{'disable' if row.enabled else 'enable'}}"><button type="submit" class="btn secondary">{{'Disable' if row.enabled else 'Enable'}}</button></form>
+  </div></td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<div class="wg-report-empty"><strong>No team accounts yet</strong><button class="btn secondary" type="button" data-staff-open="team-create">Create account</button></div>{% endif %}
+</section>
+<dialog id="wg-staff-dialog" class="wg-staff-dialog" aria-labelledby="wg-staff-title">
+<form method="post" class="wg-staff-form" id="team-account-form">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="action" value="create"><input type="hidden" name="id" value="">
+<header class="wg-report-heading wg-team-dialog-head"><div class="wg-hero-title">{% with glyph='staff' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<h2 id="wg-staff-title">New team account</h2></div><button class="btn secondary" type="button" data-staff-close aria-label="Close">{% with glyph='close' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span class="wg-non-nova-close">×</span></button></header><div class="wg-team-dialog-scroll">
+<label>Username<input class="input" name="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.\-]{3,64}" required autocomplete="off" placeholder="support"></label>
+<label data-team-password>Password · leave blank to generate<input class="input" name="password" type="password" minlength="14" maxlength="256" autocomplete="new-password" placeholder="At least 14 characters"></label>
+<fieldset class="wg-team-telegram-fields" data-team-telegram-fields><legend>Telegram access</legend>
+<label><span>Enable private bot access</span><input type="checkbox" name="telegram_enabled" value="on" role="switch"></label>
+<label data-team-telegram-id>Numeric Telegram user ID<input class="input" name="telegram_id" inputmode="numeric" pattern="[1-9][0-9]{0,18}" maxlength="19" autocomplete="off" placeholder="123456789"></label>
+<p class="wg-report-note">Telegram never grants additional access. Select permissions below for this team member. They open the administrator bot privately and send /start using their own numeric Telegram ID.</p></fieldset>
+<fieldset class="wg-team-permissions"><legend>Allowed access <small id="access-count" aria-live="polite"></small></legend>
+<p class="wg-team-access-summary" data-team-bot-summary hidden>These permissions also limit Telegram access. Creation, advanced editing and configuration downloads remain web-only; supported bot actions include viewing, enable/disable, resets, confirmed deletion and share links when granted.</p>
+<div class="wg-team-preset" role="group" aria-label="Permission presets">
+{% for preset,title in [('monitor','Monitoring'),('support','Support'),('sales','Sales'),('clear','Clear all')] %}
+<button type="button" data-preset="{{preset}}" aria-pressed="false">{{title}}</button>
+{% endfor %}
+</div>
+{% for family in ['Dashboard','Nodes','Peers','Subscriptions'] %}
+<div class="wg-team-permission-group"><div class="wg-team-group-heading"><span class="wg-team-nova-glyph wg-team-nova-{{family|lower}}" aria-hidden="true"></span>{% with glyph=family|lower %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<strong>{{family}}</strong><small data-team-grant-count></small></div>{% for key,label in grant_labels.items() if label.startswith(family + ' · ') %}<label><span>{{label.split(' · ')[1]}}</span><input type="checkbox" name="permissions" value="{{key}}" role="switch"></label>{% endfor %}</div>
+{% endfor %}
+</fieldset>
+<p data-access-hint class="wg-report-note">Managing a section requires view access. Saving changes signs the member out.</p>
+</div><footer><button class="btn secondary" type="button" data-staff-close>Cancel</button><button class="btn" type="submit" id="team-submit">Create account</button></footer>
+</form>
+</dialog>
+</div>
+{% endblock %}

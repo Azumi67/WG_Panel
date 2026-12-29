@@ -1,0 +1,4 @@
+<nav class="rp-tabs unified-commerce-nav" aria-label="Reseller sections">
+{% for key,label,icon in [('accounts','Accounts','users'),('plans','Catalog','layer-group'),('payments','Payments','receipt'),('bot','Plan shop bot','paper-plane'),('audit','Audit trail','clock-rotate-left')] %}
+{% set selected=(tab|default('')==key) or (key=='plans' and view|default('')=='addons') or (key=='payments' and (view|default('') in ('payments','settings') or tab|default('')=='orders')) %}
+<a class="{{'active' if selected}}" {% if selected %}aria-current="page"{% endif %} href="{{url_for('reseller.admin_commerce',view='payments') if key=='payments' else url_for('reseller.admin_page',tab=key)}}"><i class="fas fa-{{icon}}"></i> {{label}}</a>{% endfor %}</nav>

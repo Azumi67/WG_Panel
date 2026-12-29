@@ -1,64 +1,90 @@
-<fieldset class="rp-form-section rp-plan-basics">
-  <legend>Plan &amp; pricing</legend>
+{% from 'reseller/permissions.html' import permissions_editor %}
+{% macro plan_icon(name) %}<img class="ns-field-icon" src="{{url_for('static',filename='img/nova-glyphs/'+name+'.svg')}}" alt="" aria-hidden="true">{% endmacro %}
+<div class="ns-plan-rail" aria-label="Current plan values"><span class="ns-mini-chip">{{plan_icon('layer-group')}} <span data-plan-value="name">{{form.get('name') or 'New plan'}}</span></span><span class="ns-mini-chip">{{plan_icon('coins')}} <span data-plan-value="currency">{{form.get('currency') or 'Currency not set'}}</span></span><span class="ns-mini-chip">{{plan_icon('calendar-days')}} <span data-plan-value="days">{{form.get('days',30)}} days</span></span></div>
+<nav class="ns-plan-nav" data-plan-nav hidden aria-label="Plan editor sections">
+{% for key,title,desc,icon in [('pricing','Plan & payment','Price, currency and checkout','layer-group'),('network','Network & DNS','Interfaces and protection','workflow-network'),('access','Capabilities','Permissions, limits and Telegram','shield-check')] %}
+<button type="button" data-plan-tab="{{key}}" aria-pressed="{{'true' if loop.first else 'false'}}">{{plan_icon(icon)}}<span><strong>{{loop.index}}. {{title}}</strong><small>{{desc}}</small></span></button>
+{% endfor %}</nav>
+<fieldset class="rp-form-section rp-plan-basics" data-plan-page="pricing">
+  <legend>{{plan_icon('receipt')}} Plan &amp; pricing</legend>
   <div class="rp-fields rp-pricing">
-    <label class="rp-name-field">Plan name
+    <label class="rp-name-field"><span>{{plan_icon('layer-group')}} Plan name</span>
       <input name="name" required maxlength="80" placeholder="e.g. Business monthly" value="{{form.get('name','')}}">
     </label>
-    <label>Price
+    <label><span>{{plan_icon('coins')}} Price</span>
       <input name="price" type="number" step="0.00000001" min="0.00000001" max="1000000000000" required placeholder="0.00" value="{{form.get('price','')}}">
       <small>Enter a value greater than zero.</small>
     </label>
-    <label>Currency
-      <input name="currency" list="rp-currencies-{{p.id if p is defined else 'new'}}" required maxlength="16" placeholder="Select or type" value="{{form.get('currency','')}}">
-      <datalist id="rp-currencies-{{p.id if p is defined else 'new'}}">{% for c in ['TOMAN','IRR','TRX','USDT_TRC20','USD'] %}<option value="{{c}}">{% endfor %}</datalist>
-      <small>Used for customer payments.</small>
-    </label>
+    <div class="ns-currency-field"><label><span>{{plan_icon('credit-card')}} Currency</span>
+      <input name="currency" required maxlength="16" placeholder="e.g. TOMAN" autocomplete="off" value="{{form.get('currency','')}}"></label>
+      <details class="ns-currency-picker"><summary>{{plan_icon('coins')}} Currency presets {{plan_icon('chevron-down')}}</summary><div class="ns-currency-options" aria-label="Currency presets">{% for code,title in [('TOMAN','Iranian toman'),('IRR','Iranian rial'),('USD','US dollar'),('EUR','Euro'),('TRX','TRON'),('USDT_TRC20','Tether · TRC20')] %}<button type="button" data-plan-currency="{{code}}"><strong>{{code}}</strong><small>{{title}}</small></button>{% endfor %}</div></details>
+      <small>Choose a preset or type a custom code. Wallet payment requires the settlement currency.</small>
+    </div>
   </div>
 </fieldset>
 
-<fieldset class="rp-form-section rp-plan-allowances">
-  <legend>Limits &amp; duration</legend>
+<fieldset class="rp-form-section rp-plan-payment" data-plan-page="pricing">
+  <legend>{{plan_icon('wallet-balance')}} Payment & checkout</legend>
+  <div class="ns-plan-payment-settings">
+    <div><strong>Shared payment settings</strong><small>Configure the transfer destination, settlement currency and wallet policy. Sharing applies only to matching-currency plans when enabled. Opens here without losing your plan draft.</small><small>Settlement currency: <strong data-plan-settlement>{{plan_settlement_currency|default('Not configured',true)}}</strong></small></div>
+    <button type="button" class="rp-btn" data-plan-payment>{{plan_icon('sliders')}} Payment settings</button>
+  </div>
+  <label class="rp-field">Plan-specific instructions for the buyer
+    <textarea class="rp-input" name="payment_instructions" minlength="1" maxlength="1500" rows="3" required placeholder="Send a payment screenshot, or contact us for payment details.">{{form.get('payment_instructions','')}}</textarea>
+    <small class="rp-field-help">Used when shared matching-currency instructions do not apply. Enter instructions for this plan; external transfers always require manual review.</small>
+  </label>
+</fieldset>
+
+<fieldset class="rp-form-section rp-plan-allowances" data-plan-page="pricing">
+  <legend>{{plan_icon('workflow-limits')}} Limits &amp; duration</legend>
   <div class="rp-fields rp-allowance">
     {% for name,label,value,min,max in [('days','Duration · days',30,1,3650),('traffic_gib','Shared traffic · GiB',100,1,10000000),('peers','Peer limit',20,1,100000),('subscriptions','Subscription limit',5,0,100000)] %}
-    <label>{{label}}<input name="{{name}}" type="number" min="{{min}}" max="{{max}}" value="{{form.get(name,value)}}" required></label>
+    <label><span>{{plan_icon({'days':'calendar-days','traffic_gib':'billing-resources','peers':'workflow-peer','subscriptions':'workflow-subscription'}[name])}} {{label}}</span><input name="{{name}}" type="number" min="{{min}}" max="{{max}}" value="{{form.get(name,value)}}" required></label>
     {% endfor %}
+  </div>
+  <div class="rp-fields rp-renewal-rules">
+    <label><span>{{plan_icon('billing-renewal')}} Renewal window (days)</span><input name="renewal_window_days" type="number" min="0" max="3650" value="{{form.get('renewal_window_days',7)}}" required><small>Before expiry; 0 means at expiry. Short plans keep at least one full day between healthy renewals.</small></label>
+    <label><span>{{plan_icon('calendar-check')}} Maximum approved renewals</span><input name="renewal_max" type="number" min="0" max="100000" value="{{form.get('renewal_max',0)}}" required><small>Lifetime account count; 0 means no lifetime limit. Exhausted traffic can be renewed early unless the limit is reached.</small></label>
   </div>
   <p class="rp-field-help">Each subscription location uses a peer slot. All customers share the traffic allowance.</p>
 </fieldset>
 
-<fieldset class="rp-form-section rp-plan-interfaces">
-  <legend>Network access</legend>
-  <p class="rp-field-help rp-intro-help">Select the interfaces customers can use.</p>
+<fieldset class="rp-form-section rp-plan-interfaces" data-plan-page="network">
+  <legend>{{plan_icon('workflow-network')}} Network access</legend>
+  <p class="rp-field-help rp-intro-help">Choose at least one dedicated interface. Availability is checked at checkout and approval.</p><details class="ns-plan-help"><summary>How interface assignment works</summary><p>Each interface can belong to only one reseller. Plans do not reserve an interface. Renewals keep the reseller’s current dedicated interfaces.</p></details>
   <div class="rp-checks rp-plan-interface-list" role="group" aria-label="Allowed interfaces">
-    {% for i in interfaces %}
+    {% for i in rp_interface_options() %}
       <label class="rp-plan-interface" data-rp-interface-id="{{i.id}}" data-rp-interface-node="{{i.node_id or ''}}">
         <input name="interfaces" type="checkbox" value="{{i.id}}" {{'checked' if i.id|string in form.getlist('interfaces') else ''}}>
-        <span class="rp-interface-copy"><strong>{{i.name}}</strong><small>{{'Node '~i.node_id if i.node_id else 'Local server'}}</small></span>
+        <span class="rp-interface-copy"><strong>{{plan_icon('workflow-interface')}} {{i.name}}</strong><span class="ns-interface-chips"><span class="ns-mini-chip">{{'Node '~i.node_id if i.node_id else 'Local server'}}</span><span class="ns-mini-chip">{% if i.conflict %}Conflict{% elif i.owners %}Renewal only{% else %}Available{% endif %}</span></span>{% if i.owners %}<small>{{i.owners.values()|join(', ')}}</small>{% endif %}</span>
         <span class="rp-interface-live" data-rp-interface-state aria-label="Interface status">Checking…</span>
       </label>
     {% else %}
       <p class="rp-muted">Add a WireGuard interface in the main panel before creating this plan.</p>
     {% endfor %}
   </div>
+  <div class="rp-cp-policy">
+    <label class="rp-field"><span>{{plan_icon('control-protection')}} Required DNS protection for new customers</span>
+      <select class="rp-input" name="content_protection">
+      {% for value,label in [('none','No required DNS profile'),('security','Require Security or Family DNS profile'),('family','Require Family DNS profile')] %}
+        <option value="{{value}}" {{'selected' if form.get('content_protection','none')==value else ''}}>{{label}}</option>
+      {% endfor %}</select>
+    </label>
+    <p class="rp-field-help">Require an AdGuard DNS profile for new customers. Existing interface protection is not disabled by selecting none.</p><details class="ns-plan-help"><summary>How DNS protection works</summary><p>Configure whole-interface protection in Settings → Traffic. If the required profile cannot be verified, creation is refused; existing customers retain the live host policy. DNS filtering is not guaranteed website blocking.</p></details>
+  </div>
 </fieldset>
 
-<fieldset class="rp-form-section rp-plan-payment">
-  <legend>Payment instructions</legend>
-  <label class="rp-field">Instructions for the buyer
-    <textarea class="rp-input" name="payment_instructions" minlength="1" maxlength="1500" rows="3" required placeholder="Send a payment screenshot, or contact us for payment details.">{{form.get('payment_instructions','')}}</textarea>
-    <small class="rp-field-help">Shown at checkout. A submitted receipt stays in the review queue until you approve or reject it.</small>
-  </label>
-</fieldset>
 
-<div class="rp-plan-extras" aria-label="Additional plan capabilities">
+
+<div class="rp-plan-extras" data-plan-page="access" aria-label="Additional plan capabilities">
   <div class="rp-plan-extras-heading"><strong>Advanced capabilities</strong><span>Optional settings and reseller permissions</span></div>
   <details class="rp-plan-advanced rp-plan-permissions">
-    <summary><span><i class="fas fa-shield-halved" aria-hidden="true"></i> Workspace permissions</span><small>Pages, customer actions &amp; tools</small></summary>
-    <div class="rp-advanced-inner">{{permissions_editor(permissions if not form else form.getlist('permissions'), not form or form.get('panel_access'), p is defined and 'customer_unlimited' in p.spec.permissions)}}</div>
+    <summary><span>{{plan_icon('shield-check')}} Workspace permissions</span><small>Pages, customer actions &amp; tools</small></summary>
+    <div class="rp-advanced-inner">{{permissions_editor((permissions|reject('equalto','manage_content_protection')|reject('equalto','manage_custom_content_protection')|list) if not form else form.getlist('permissions'), not form or form.get('panel_access'), p is defined and 'customer_unlimited' in p.spec.permissions)}}</div>
   </details>
-  <details class="rp-plan-advanced"><summary><span><i class="fas fa-gauge" aria-hidden="true"></i> Workspace usage limits</span><small>Request budgets</small></summary><div class="rp-advanced-inner">{% from 'reseller/limit_fields.html' import limit_editor %}{{limit_editor(form)}}</div></details>
+  <details class="rp-plan-advanced"><summary><span>{{plan_icon('workflow-limits')}} Workspace usage limits</span><small>Request budgets</small></summary><div class="rp-advanced-inner">{% from 'reseller/limit_fields.html' import limit_editor %}{{limit_editor(form)}}</div></details>
   <details class="rp-plan-advanced">
-    <summary><span><i class="fas fa-route" aria-hidden="true"></i> Connection policy</span><small>Endpoint &amp; network options</small></summary>
+    <summary><span>{{plan_icon('workflow-routing')}} Connection policy</span><small>Endpoint &amp; network options</small></summary>
     <div class="rp-advanced-inner">
       <p class="rp-field-help">Default endpoint settings apply when a reseller account starts or renews on this plan.</p>
       <div class="rp-fields">
@@ -74,10 +100,12 @@
   {% from 'reseller/telegram_access.html' import telegram_access with context %}
   <input type="hidden" name="plan_features_present" value="1">
   <details class="rp-plan-advanced rp-plan-telegram">
-    <summary><span><i class="fab fa-telegram" aria-hidden="true"></i> Telegram capabilities</span><small>Bot commands &amp; alerts</small></summary>
+    <summary><span>{{plan_icon('control-telegram')}} Telegram capabilities</span><small>Bot commands &amp; alerts</small></summary>
     <div class="rp-advanced-inner">
       {{telegram_access(form.get('approved')=='on',form.getlist('telegram_features'),'Enable Telegram for accounts on this plan')}}
       <p class="rp-field-help">The reseller provides their own bot token. Bot commands also require the corresponding workspace permission.</p>
     </div>
   </details>
 </div>
+
+<div class="ns-plan-step-actions" data-plan-nav hidden><button type="button" class="rp-btn" data-plan-prev>{{plan_icon('arrow-left')}} Back</button><small data-plan-step-label aria-live="polite"></small><button type="button" class="rp-btn" data-plan-next>Next {{plan_icon('arrow-right')}}</button></div>

@@ -10,7 +10,7 @@
 <div class="rp-peer-list">
 {% for row,p in peers %}{% if p %}{% set state=states[p.id] %}
 <article class="rp-peer-card" data-rp-peer data-search="{{p.name|lower}} {{p.address|lower}}" data-interface="{{p.iface_id}}" data-connection="{{state.connection}}">
-<div class="rp-peer-identity"><span class="rp-avatar">{{p.name[:1]|upper}}</span><div><strong>{{p.name}}</strong><small>{{p.iface.name if p.iface else 'Unavailable interface'}}</small></div><span class="rp-status {{'ready' if state.connection=='online' else ''}}">{{state.connection|title}}</span></div>
+<div class="rp-peer-identity"><span class="rp-avatar">{{p.name[:1]|upper}}</span><div><strong dir="auto">{{p.name}}</strong><small>{{p.iface.name if p.iface else 'Unavailable interface'}}</small></div><span class="rp-status {{'ready' if state.connection=='online' else ''}}">{{state.connection|title}}</span></div>
 <div class="rp-peer-cell"><span>Traffic used</span><strong>{{'%.3f'|format((p.used_bytes_total or 0)/1073741824)}} GiB</strong><small>Counts toward plan allowance</small></div>
 <div class="rp-peer-cell"><span>Network</span><strong>{{p.address}}</strong><small>{{'Enabled' if state.enabled else 'Disabled'}} · {{'Remote node' if p.iface and p.iface.node_id else 'Local interface'}}</small></div>
 <div class="rp-peer-cell"><span>Plan expiry</span><strong>{{account.expires_at.strftime('%d %b %Y')}}</strong><small>{{account.expires_at.strftime('%H:%M')}} UTC</small></div>

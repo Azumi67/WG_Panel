@@ -1,0 +1,78 @@
+{% from 'access-art.html' import icon,modal,footer %}
+{% set enabled='enabled' in limits %}
+{% macro hidden(scope) %}<input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="scope" value="{{scope}}">{% endmacro %}
+{% set paging=speed_panel.pages|default({}) %}
+{% set post=url_for('reseller.speed_limits', **(speed_panel.params|default({}))) %}
+{% macro directory_filters(pg) %}
+<form method="get" action="{{url_for('settings_page')}}" class="ac-tools ac-qos-filter" aria-label="Filter {{pg.kind}} policies">
+<input type="hidden" name="tab" value="qos"><input type="hidden" name="qos_view" value="{{pg.kind}}">
+{% for key,value in pg.preserved.items() if not (pg.kind=='customer' and key=='customer_kind') %}<input type="hidden" name="{{key}}" value="{{value}}">{% endfor %}
+{% if pg.kind=='customer' %}<label>Customer type <select name="customer_kind" class="input"><option value="peer" {{'selected' if speed_panel.customer_kind=='peer'}}>Peers</option><option value="subscription" {{'selected' if speed_panel.customer_kind=='subscription'}}>Subscriptions</option></select></label>{% endif %}
+<label>Search <input placeholder="Find {{'interfaces' if pg.kind=='interface' else 'resellers' if pg.kind=='account' else 'customers'}}…" class="input" type="search" name="{{pg.kind}}_q" value="{{pg.search}}" maxlength="128"></label>
+<label>Policies <select class="input" name="{{pg.kind}}_cap">{% for key,label in [('all','All policies'),('limited','Configured cap'),('uncapped','No configured cap')] %}<option value="{{key}}" {{'selected' if pg.cap==key}}>{{label}}</option>{% endfor %}</select></label>
+<label>Rows <select class="input" name="{{pg.kind}}_size">{% for size in [10,25,50] %}<option value="{{size}}" {{'selected' if pg.page_size==size}}>{{size}} / page</option>{% endfor %}</select></label>
+<button class="ac-btn" type="submit">Apply filters</button></form>
+{% endmacro %}
+{% macro directory_footer(pg) %}<div class="ac-tools ac-qos-page"><span class="ac-muted" role="status">{% if pg.start %}{{pg.start}}–{{pg.end}} of {{pg.total}}{% else %}No matching policies on this page{% endif %}</span>{% if pg.previous %}<a class="ac-btn" href="{{url_for('settings_page', **pg.previous)}}">Previous</a>{% endif %}{% if pg.next %}<a class="ac-btn" href="{{url_for('settings_page', **pg.next)}}">Next</a>{% endif %}</div>{% endmacro %}
+<div class="ac ac-speed">
+<section class="ac-card ac-band">
+<div class="ac-line"><div class="ac-flex"><span class="ac-symbol">{{icon('speed')}}</span><div>
+<h2>Speed limits <span class="ac-tag {{'ac-ok' if enabled}}">QoS {{'on' if enabled else 'off'}}</span></h2>
+<p>{{'Control local VPN speeds for peers and subscriptions.' if enabled else 'Prepare limits below. Enable QoS to apply them and show speed fields in customer forms.'}}</p></div></div>
+<div class="ac-tools">
+<button type="button" class="ac-btn {{'ac-main' if not enabled}}" data-show="power-qos">{{icon('power')}}{{'Turn off QoS' if enabled else 'Enable QoS'}}</button>
+{% if enabled or failure %}<form method="post" action="{{post}}">{{hidden('refresh')}}<button class="ac-btn">{{icon('refresh')}}Apply now</button></form>{% endif %}
+<button type="button" class="ac-btn" data-show="qos-help" aria-label="How limits work">{{icon('info')}}</button></div></div>
+{% if failure %}<p role="alert">QoS needs attention. {{failure}}</p>
+{% elif enabled %}<p role="status">{% if state and state.applied and state.fresh|default(true) %}Reconciled {{checked}} UTC · {{state.groups}} limit groups{% elif state and state.applied %}Last verified {{checked}} UTC · status is stale{% elif checked %}Last check {{checked}} UTC · enforcement not yet verified{% else %}Waiting for the server to apply changes…{% endif %}</p>{% endif %}
+</section>
+{% for kind,items,title in [('interface',devices,'Local interfaces'),('account',accounts,'Resellers')] %}
+{% set local=kind=='interface' %}
+<section class="ac-card" data-qos-directory="{{kind}}" {% if paging %}data-qos-server="1"{% endif %}>
+<h3>{{icon('network' if local else 'team')}}{{title}} <span class="ac-tag">{{paging[kind].total if paging else items|length}}</span></h3>
+<p>{{'Each limit is shared by traffic on that interface.' if local else 'Each limit covers all local customers of one reseller. Allow individual limits in reseller permissions.'}}</p>
+{% if paging %}{{directory_filters(paging[kind])}}{% endif %}
+<div class="ac-rate ac-label"><span>{{'Interface' if local else 'Account'}}</span><span>{{icon('down')}} Download</span><span>{{icon('up')}} Upload</span><span>{{'Fair queuing' if local else 'Customer controls'}}</span><span></span></div>
+{% for item in items %}
+{% set scope=kind~'-'~item.id %}{% set rule=limits.get(scope) %}{% set label=item.name if local else item.username %}
+{% set down=rule.down if rule else 0 %}{% set up=rule.up if rule else 0 %}
+{% set flag=(rule and rule.fair) if local else 'qos' in item.spec.get('permissions',[]) %}
+<div class="ac-rate" data-qos-row data-limited="{{1 if down or up else 0}}"><strong><bdi>{{label}}</bdi></strong>
+{% for direction,value in [('Download',down),('Upload',up)] %}
+<div><small class="ac-mobile">{{direction}}</small>{% if value %}<b>{{value}}</b> Mbps{% else %}<span class="ac-muted">No cap</span>{% endif %}</div>
+{% endfor %}
+<div><small class="ac-mobile">{{'Fair queuing' if local else 'Customer controls'}}</small><span class="ac-tag {{'ac-ok' if flag}}">{{('On' if flag else 'Off') if local else ('Allowed' if flag else 'Admin only')}}</span></div>
+<button type="button" class="ac-btn ac-accent" data-show="rate-edit" data-scope="{{scope}}" data-label="{{label}}" data-down="{{down}}" data-up="{{up}}" data-fair="{{1 if local and flag else 0}}">{{icon('tune')}}Edit limits</button></div>
+{% else %}<p>No {{title|lower}} available.</p>{% endfor %}
+{% if paging %}{{directory_footer(paging[kind])}}{% endif %}
+</section>{% endfor %}
+{% if paging %}
+<section class="ac-card" data-qos-directory="customer" data-qos-server="1" aria-label="Customer policies">
+<h3>{{icon('team')}} Customer policies <span class="ac-tag">{{paging.customer.total}}</span></h3>
+<p>Configured limits are editable in the existing Peers and Subscriptions editors. Shared limits constrain traffic; they do not guarantee available bandwidth.</p>
+{{directory_filters(paging.customer)}}
+<div class="ac-rate ac-label"><span>Customer</span><span>Download</span><span>Upload</span><span>Ceiling &amp; scope</span><span>Enforcement</span></div>
+{% for customer in speed_panel.customers %}<div class="ac-rate"><strong><bdi>{{customer.name}}</bdi></strong>
+{% for direction,value in [('Download',customer.down),('Upload',customer.up)] %}<div><small class="ac-mobile">{{direction}}</small>{{value~' Mbps' if value else 'No cap'}}</div>{% endfor %}
+<div><small class="ac-mobile">Ceiling &amp; scope</small>{% if customer.kind=='peer' and not customer.remote %}<b>{% if not customer.ceiling[0] and not customer.ceiling[1] %}No configured ceiling{% else %}{{customer.ceiling[0] or 'No cap'}}{% if customer.ceiling[0] %} Mbps{% endif %} ↓ / {{customer.ceiling[1] or 'No cap'}}{% if customer.ceiling[1] %} Mbps{% endif %} ↑{% endif %}</b><br>{% elif customer.kind=='subscription' %}Shared cap; per-connection limits also apply.<br>{% endif %}<bdi>{{customer.location}}</bdi></div>
+<div><small class="ac-mobile">Enforcement</small><span class="ac-tag">{% if customer.empty %}No connections{% elif customer.remote %}{{'Local only' if customer.kind=='subscription' and not customer.remote_only else 'Unsupported'}}{% elif not enabled %}Disabled{% else %}Local scope{% endif %}</span></div></div>
+{% else %}<p>No matching customers.</p>{% endfor %}
+{{directory_footer(paging.customer)}}
+</section>{% endif %}
+{% call modal('power-qos','Turn off QoS?' if enabled else 'Enable QoS?', 'power') %}
+<form action="{{post}}" method="post">{{hidden('enabled')}}<input type="hidden" name="on" value="{{0 if enabled else 1}}">
+<p>{{'Stop enforcing speed limits and hide speed fields. Your saved values will be kept.' if enabled else 'Apply all saved local limits, including existing customer limits. Speed fields will appear for local peers, bulk creation and subscription clients. Resellers need permission to edit them.'}}</p>
+{{footer('Turn off QoS' if enabled else 'Enable QoS',enabled)}}</form>{% endcall %}
+{% call modal('qos-help','How limits work','info') %}
+<p>No cap means this row adds no restriction. Other limits still apply. Traffic must fit within every applicable limit.</p>
+<p>Each peer in a batch receives its own speed limit. A subscription shares one limit across local connections. Remote nodes are excluded.</p>
+<p>Fair queuing balances download traffic between flows. To give a reseller access, grant “Set customer speed limits”.</p>{% endcall %}
+{% call modal('rate-edit','Edit limits','tune') %}
+<form method="post" action="{{post}}">{{hidden('')}}<h4 data-target></h4>
+<div class="ac-tools">{% for a,b in [(0,0),(10,5),(50,10),(100,20)] %}<button type="button" class="ac-btn" data-pair="{{a}},{{b}}">{{a~' ↓ '~b~' ↑' if a else 'No cap'}}</button>{% endfor %}</div>
+<div class="ac-pair">{% for key,title in [('down','Download'),('up','Upload')] %}<label>{{icon(key)}} {{title}} (Mbps)<input type="number" name="qos_{{key}}" required min="0" max="100000"></label>{% endfor %}</div>
+<p>Enter 0 for no limit here. Other limits still apply.</p>
+<label data-fair-row><input type="checkbox" role="switch" name="fair"> Balance download flows with fair queuing</label>
+{% if not enabled %}<p class="ac-note">These settings will apply when you enable QoS.</p>{% endif %}
+{{footer('Save limits')}}</form>{% endcall %}
+</div>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-auth-page="login" data-design-lock="nova" data-team-auth="true">
+<head>
+{% include 'nova-room-bootstrap.html' %}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Reseller team sign-in · WG Panel</title>
+<script nonce="{{ web_csp_nonce() }}" src="{{url_for('static',filename='js/auth-appearance.js')}}"></script>
+{% for css in ['style.css','auth-workspace.css','auth-compact.css','auth-mobile.css','auth-nova.css','nova-brand.css','nova-core.css','nova-auth-refine.css','nova-parity.css','nova-finance-refine.css','nova-team-login.css'] %}<link rel="stylesheet" href="{{url_for('static',filename='css/'+css)}}">{% endfor %}
+<link rel="icon" type="image/svg+xml" href="{{url_for('static',filename='img/nova-panel-mark.svg')}}">
+<script nonce="{{web_csp_nonce()}}" defer src="{{url_for('static',filename='js/nova-panoramic.js')}}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-accessibility.css') }}">
+<script nonce="{{ web_csp_nonce() }}" defer src="{{ url_for('static', filename='js/nova-adaptive.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-interaction-refinements.css') }}">
+</head><body class="team-auth"><div class="auth-wrap">
+{% with team_auth=true %}{% include 'auth-nova-scene.html' %}{% endwith %}
+<main class="auth-card" role="main">
+{% include 'auth-nova-heading.html' %}
+<header class="auth-header"><span class="team-room-kicker">TEAM / ACCESS ROOM</span><h2>Reseller team sign-in</h2><p class="muted">For reseller team accounts. Administrator team members use the normal panel sign-in.</p></header>
+{% if error %}<p class="team-auth-error" role="alert">{{error}}</p>{% endif %}
+<form method="post" action="{{url_for('reseller.staff_login')}}">
+<input type="hidden" name="csrf_token" value="{{csrf_token()}}">
+<div class="form-group"><label for="team-username">Username</label><input class="input" id="team-username" name="username" autocomplete="username" maxlength="64" required></div>
+<div class="form-group"><label for="team-password">Password</label><input class="input" id="team-password" name="password" type="password" autocomplete="current-password" maxlength="256" required></div>
+<button class="btn" type="submit">Sign in</button>
+</form>
+<div class="team-auth-note"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 21 6v7q0 5-9 9-9-4-9-9V6zM8 12l3 3 5-6"/></svg><span>You can only access the information allowed by your team role.</span></div>
+</main></div></body></html>

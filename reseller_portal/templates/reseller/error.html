@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en" data-design="modern" data-design-lock="modern">
+<html lang="en" data-reseller-auth="true" data-design="nova">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>{{title}} · WG Panel</title>
-<script>(function(){let mode='auto';try{mode=localStorage.getItem('wg-theme')||'auto';}catch(_){}const dark=mode==='dark'||(mode!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light';})();</script>
+<script src="{{url_for('static',filename='js/auth-appearance.js')}}"></script>
 <style>
 :root{--bg:#f4f5fb;--surface:#fff;--text:#192d4b;--muted:#637089;--line:#dce2ef;--accent:#6950eb}
 @media(prefers-color-scheme:dark){:root{--bg:#111624;--surface:#1b2333;--text:#edf1fc;--muted:#acb7cc;--line:#354056;--accent:#7454df}}
@@ -19,7 +19,8 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:12px;fl
 a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 15px;border-radius:8px;background:var(--accent);color:white;font-weight:650;text-decoration:none}
 a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 small{color:var(--muted)}
-</style></head><body><main aria-labelledby="error-title"><header><img src="{{url_for('static',filename='img/workspace-mark.svg')}}" alt="">WG Panel</header>
+</style><link rel="stylesheet" href="{{url_for('static',filename='css/nova-core.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/nova-auth-refine.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/nova-recovery.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/nova-accessibility.css')}}">
+</head><body class="nova-recovery"><main aria-labelledby="error-title"><header><img class="recovery-modern-mark" src="{{url_for('static',filename='img/workspace-mark.svg')}}" alt=""><img class="recovery-nova-mark" src="{{url_for('static',filename='img/nova-panel-mark.svg')}}" alt="">WG Panel <span class="recovery-nova-tag">Nova</span></header>
 <h1 id="error-title">{{'Reconnecting to your workspace…' if retry_read|default(false) else title}}</h1>
 <p role="status">{{'We’ll try loading this page again shortly.' if retry_read|default(false) else message}}</p>
 <footer>{% if recovery_url %}<a href="{{recovery_url}}">{{recovery_label}}</a>{% endif %}{% if reference %}<small>Support reference <code>{{reference}}</code></small>{% endif %}</footer></main>{% if retry_read|default(false) %}<script>

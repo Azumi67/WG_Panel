@@ -142,6 +142,7 @@
       href="{{ url_for('static', filename='css/base-responsive.css') }}"
     />
     {% block final_styles %}{% endblock %}
+
     <link
       rel="stylesheet"
       href="{{ url_for('static', filename='css/shell-design.bundle.css') }}"
@@ -164,10 +165,19 @@
       href="{{ url_for('static', filename='css/shell-controls.bundle.css') }}"
     />
     
-  <script defer src="{{url_for('static',filename='js/panel-dialog.js',v='dialogs')}}"></script>
+  <script defer src="{{url_for('static',filename='js/panel-dialog.js')}}"></script>
+<script defer src="{{ url_for('static', filename='js/toast.js') }}"></script>
   <link rel="stylesheet" href="{{url_for('static',filename='css/dashboard-modern.css')}}">
-<link rel="stylesheet" href="{{ url_for('reseller.static',filename='css/reseller.css') }}"><meta name="csrf-token" content="{{csrf_token()}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-desk.css')}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-workspace.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/workspace-interactions.css')}}"></head>
+<link rel="stylesheet" href="{{ url_for('reseller.static',filename='css/reseller.css') }}"><meta name="csrf-token" content="{{csrf_token()}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-desk.css')}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/reseller-workspace.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/workspace-interactions.css')}}"><link rel="stylesheet" href="{{url_for('reseller.static',filename='css/commerce-final.css')}}"><link rel="stylesheet" href="{{url_for('static',filename='css/panel-confirm-layouts.css')}}"><link rel="stylesheet" href="{{ url_for('static', filename='css/nova-peer-content-protection.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-reseller-notifications.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-control-refinement.css') }}">
+<script defer src="{{ url_for('static', filename='js/nova-control-refinement.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nova-workflow-studio.css') }}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-parity.css')}}">
+<link rel="stylesheet" href="{{url_for('static',filename='css/nova-accessibility.css')}}">
+</head>
 <body class="rp-shell tenant-workspace {{'peers-page' if section=='peers' else ''}}" data-page="{{'users' if section=='peers' else 'subscriptions_page' if section=='subscriptions' else 'index'}}">
+<a class="wg-skip-link" href="#main-content">Skip to main content</a>
 <button class="rp-backdrop" id="rp-backdrop" aria-label="Close navigation" tabindex="-1"></button>
 <aside class="sidebar sb2 rp-sidebar" id="rp-sidebar" aria-label="Reseller navigation">
 <div class="logo rp-brand"><img class="rp-modern-mark" src="{{url_for('static',filename='img/workspace-mark.svg')}}" alt=""><img class="rp-legacy-mark" src="{{url_for('static',filename='img/wireguard-badge.svg')}}" alt=""><strong class="brand-title">WG Panel</strong><button type="button" class="rp-mobile-close" data-rp-close aria-label="Close navigation">×</button></div>
@@ -177,4 +187,6 @@
 <a class="sb2-link" href="{{url_for('reseller.operations')}}"><i class="fas fa-list-check" aria-hidden="true"></i><span class="sb2-text">Operations</span></a>
 <a class="sb2-link {{ 'active' if section=='security' else '' }}" href="{{url_for('reseller.reseller_security')}}" {% if section=='security' %}aria-current="page"{% endif %}><i class="fas fa-shield-halved" aria-hidden="true"></i><span class="sb2-text">Security</span></a>
 </nav><div class="rp-sidebar-footer"><div class="rp-appearance"><div class="rp-segment" aria-label="Color theme"><button type="button" data-rp-theme="light">Light</button><button type="button" data-rp-theme="dark">Dark</button><button type="button" data-rp-theme="auto">System</button></div></div><form method="post" action="{{url_for('reseller.logout')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><button class="rp-btn rp-signout" type="submit"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>Sign out</button></form></div></aside>
-<main class="rp-content main" id="main-content"><header class="rp-topbar"><button type="button" id="rp-menu" aria-label="Open navigation" aria-controls="rp-sidebar" aria-expanded="false">☰</button><div class="rp-breadcrumb">Workspace <span>/</span> <b>{{section|title}}</b></div><span class="rp-user-label">{{account.username}}</span></header><div class="rp-wrap" id="tenant-workspace" data-section="{{section}}">{% for category,msg in get_flashed_messages(with_categories=true) %}<div class="rp-alert rp-alert-{{category}}" role="status">{{msg}}</div>{% endfor %}{% block content %}{% endblock %}</div></main><script defer src="{{url_for('reseller.static',filename='js/reseller.js')}}"></script><script defer src="{{url_for('static',filename='vendor/chartjs/chart.umd.min.js')}}"></script><script>window.RESELLER_ACCOUNT_ID={{account.id|tojson}};window.RESELLER_SECTION={{section|tojson}};window.RESELLER_PERMISSIONS={{account.spec.permissions|tojson}};</script><script src="{{url_for('reseller.static',filename='js/reseller-shared.js')}}"></script><script defer src="{{url_for('reseller.static',filename='js/reseller-workspace.js')}}"></script></body></html>
+<main class="rp-content main" id="main-content" tabindex="-1"><header class="rp-topbar"><button type="button" id="rp-menu" aria-label="Open navigation" aria-controls="rp-sidebar" aria-expanded="false">☰</button><div class="rp-breadcrumb">Workspace <span>/</span> <b>{{section|title}}</b></div><span class="rp-user-label" dir="auto">{{account.username}}</span></header><div class="rp-wrap" id="tenant-workspace" data-section="{{section}}">{% for category,msg in get_flashed_messages(with_categories=true) %}<div class="rp-alert rp-alert-{{category}}" role="status">{{msg}}</div>{% endfor %}{% block content %}{% endblock %}</div></main><script defer src="{{url_for('reseller.static',filename='js/reseller.js')}}"></script><script defer src="{{url_for('static',filename='vendor/chartjs/chart.umd.min.js')}}"></script><script>window.RESELLER_ACCOUNT_ID={{account.id|tojson}};window.RESELLER_SECTION={{section|tojson}};window.RESELLER_PERMISSIONS={{account.spec.permissions|tojson}};</script><script src="{{url_for('reseller.static',filename='js/reseller-shared.js')}}"></script><script defer src="{{url_for('reseller.static',filename='js/reseller-workspace.js')}}"></script><script defer src="{{ url_for('static', filename='js/peer-content-protection.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/nova-notification-position.js') }}"></script>
+</body></html>

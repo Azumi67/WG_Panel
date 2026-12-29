@@ -1,0 +1,3 @@
+{% macro reseller_avatar(account,extra='') -%}
+{% set presets=['nova-operator','astronaut','fox','owl','robot','prism','orbit','wave'] %}{% set avatar=presets[(account.id|int) % (presets|length)] %}<span class="partner-avatar {{extra}}" data-partner-avatar="{{account.id}}" data-partner-default="{{avatar}}"><img src="{{url_for('static',filename='img/avatars/' ~ avatar ~ '.svg')}}" alt="" width="42" height="42" loading="lazy" decoding="async"></span>
+{%- endmacro %}

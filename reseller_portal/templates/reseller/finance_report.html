@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Financial reports · WG Panel{% endblock %}
+{% macro fg(name) %}<img class="ts-glyph" src="{{url_for('static',filename='img/nova-glyphs/'+name+'.svg')}}" alt="" aria-hidden="true">{% endmacro %}
+{% block content %}
+{% macro money(value) %}{% set parts=(value|string).split('.') %}{% if parts[0].lstrip('-').isdigit() %}{{ "-" if parts[0].startswith("-") else "" }}{{ "{:,}".format(parts[0].lstrip("-")|int) }}{% if parts|length > 1 %}.{{parts[1]}}{% endif %}{% else %}{{value}}{% endif %}{% endmacro %}
+<div class="wg-report-workspace rp-finance-report wg-finance-page">
+<header class="wg-team-heading wg-report-card wg-report-hero"><div class="wg-hero-copy"><div class="wg-hero-title"><span class="wg-report-icon">{% with glyph='finance' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}</span><div><small class="wg-nova-kicker">NOVA / FINANCE STUDIO</small><h1>Finance</h1><p>Your sales, expenses and estimated earnings.</p></div></div><div class="wg-hero-actions"><a class="btn secondary" href="{{url_for('reseller.admin_commerce',view='payments')}}">{% with glyph='pending' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span>Review payments</span></a></div></div><div class="wg-report-room">{% with pan_kind='finance' %}{% include 'nova-panoramic-room.html' %}{% endwith %}</div></header>
+<section class="wg-report-card" id="finance-overview"><div class="ts-finance-filter-title">{{fg('calendar-days')}}<b>Reporting period</b><span class="ns-mini-chip">UTC · {{report.days}} days</span></div><form method="get" class="wg-finance-period"><label>Show activity for <select name="days" class="input">{% for d in [30,90,180] %}<option value="{{d}}" {% if report.days==d %}selected{% endif %}>{{d}} days</option>{% endfor %}</select></label><label>Reseller <select name="account" class="input"><option value="">All resellers</option>{% for id,name in finance_accounts|default([]) %}<option value="{{id}}" {% if finance_account and finance_account.id==id %}selected{% endif %}>{{name}}</option>{% endfor %}</select></label><button class="btn" type="submit">Apply</button><button class="btn secondary" type="submit" name="export" value="csv">{% with glyph='download' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}<span>Export CSV</span></button><small>{% if report.start_date %}{{report.start_date}} – {{report.end_date}} (UTC).{% endif %} Sales and expenses use this period. Pending payments are current.</small></form></section>
+<div class="wg-finance-status"><span>{{fg('circle-check')}} <b id="finance-approved">{{report.approved}}</b> approved {{'plan' if report.approved==1 else 'plans'}}</span><a href="{{url_for('reseller.admin_commerce',view='payments')}}">{{fg('clock')}} <b id="finance-pending">{{report.pending + report.pending_requests}}</b> pending payments</a></div>
+{% if report.unknown %}<section class="wg-report-card" role="status">{{report.unknown}} approved order(s) have no valid price or currency and are not included in the totals.</section>{% endif %}
+{% for c in report.currencies %}
+<section class="wg-money-overview" data-currency="{{c.currency}}">
+  <div class="money-heading">
+    <h2>{{fg('chart-simple')}} {{'Sales' if finance_account else 'Financial overview'}} <span>{{c.currency}}</span></h2>
+    {% if not finance_account and expense_nonce is defined %}<button type="button" class="wg-add-cost" data-add-cost aria-haspopup="dialog" aria-controls="expense-dialog" aria-label="Add expense" title="Add expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l-2 2-3-2-3 2V3h14v8M8 8h6M8 12h3M18 14v8m-4-4h8"/></svg><span>Add expense</span></button>{% endif %}
+  </div>
+  <div class="money-values">
+    {% for label,value,detail,glyph in [('Sales',c.gross,'Plans and extra resources','finance'),('Expenses',c.expenses if not finance_account else '—','Recorded business costs','expense'),('Estimated profit',c.expense_estimate if c.expense_estimate is not none else '—','Sales minus expenses','result')] if not finance_account or glyph=='finance' %}
+    <article class="money-item money-{{glyph}}">
+      <div class="ts-money-top"><span class="money-art">{{fg({'finance':'arrow-trend-up','expense':'receipt','result':'wallet-balance'}[glyph])}}</span><span class="ns-mini-chip money-unit">{{c.currency}}</span></div>
+      <h3>{{label}}</h3><strong dir="ltr">{{money(value)}}</strong><small>{{detail}}</small>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<div class="wg-finance-split"><section class="wg-report-card wg-trends">
+  <h2>{{fg('chart-line')}} Monthly sales{% if not finance_account %} and expenses{% endif %}</h2>
+  <div class="wg-trend-key"><span>Sales</span>{% if not finance_account %}<span>Expenses</span>{% endif %}<small>{{c.currency}}</small></div>
+  <div class="wg-columns">
+  {% for m in c.months %}
+    <div class="wg-month">
+      <div class="wg-finance-track" role="img" aria-label="{{m.month}} sales {{m.amount}}{% if not finance_account %}, expenses {{m.expenses}}, profit {{m.profit}}{% endif %}">
+        <i style="height:{{m.percent|default(0)}}%"></i>
+        {% if not finance_account %}<i style="height:{{m.expense_percent|default(0)}}%"></i>{% endif %}
+      </div>
+      <strong>{{m.month}}</strong>
+      <span>{{money(m.amount)}}</span>
+      {% if not finance_account %}<span>{{money(m.expenses)}}</span>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+</section><section class="wg-report-card ns-finance-breakdown"><h2>{{fg('chart-pie')}} Sales breakdown</h2>{% for label,value in [('Plan sales',c.plans),('Extra resource sales',c.addons)] %}<div class="wg-finance-line"><span>{{label}}</span><b>{{money(value)}}</b></div>{% endfor %}<h3>{{fg('clock')}} Waiting for approval</h3>{% for label,value in [('Plan orders',c.pending_plans|default('0')),('Extra resource purchases',c.pending_addons)] %}<div class="wg-finance-line"><span>{{label}}</span><b>{{money(value)}}</b></div>{% endfor %}<p>Pending purchases are not included in sales.</p></section></div>
+{% else %}<section class="wg-report-card wg-report-empty"><span class="wg-report-icon">{% with glyph='finance' %}{% include 'workspace-tool-glyph.html' %}{% endwith %}</span><strong>No payments or purchases yet</strong><p>Approved purchases and recorded expenses will appear here.</p></section>{% endfor %}
+{% if not finance_account and expense_nonce is defined %}<section class="wg-report-card" id="finance-expenses"><div class="wg-report-heading"><div><h2>{{fg('receipt')}} Business expenses</h2><p>Latest 50 records across all dates</p></div><button type="button" class="wg-add-cost" data-add-cost aria-haspopup="dialog" aria-controls="expense-dialog" aria-label="Add expense" title="Add expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19l-2 2-3-2-3 2V3h14v8M8 8h6M8 12h3M18 14v8m-4-4h8"/></svg><span>Add expense</span></button></div>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p role="status">{{message}}</p>{% endfor %}
+<dialog id="expense-dialog" aria-labelledby="expense-title">
+<header class="wg-report-heading"><h2 id="expense-title">Add expense</h2><button class="btn secondary" type="button" data-cost-close aria-label="Close">×</button></header>
+<form class="wg-expense-form" action="{{url_for('reseller.finance_expenses')}}" method="post">
+  <input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="days" value="{{report.days}}">
+  <input type="hidden" name="action" value="add"><input type="hidden" name="nonce" value="{{expense_nonce}}">
+  <fieldset><legend>What did you pay for?</legend>
+  {% for key,label in expense_categories.items() %}
+    <label><input type="radio" name="category" value="{{key}}" required><span>{{label}}</span></label>
+  {% endfor %}
+  </fieldset>
+  <label>Unit price<input class="input" name="amount" id="cost-price" inputmode="decimal" placeholder="0.00" maxlength="21" pattern="[0-9]{1,12}([.][0-9]{1,8})?" required></label>
+  <label>Quantity<input class="input" type="number" name="quantity" id="cost-count" value="1" min="1" max="999999" step="1" required></label>
+  <label>Currency<input class="input" name="currency" id="cost-code" list="expense-codes" value="{{report.currencies[0].currency if report.currencies|length==1 else ''}}" placeholder="TOMAN" maxlength="16" minlength="2" required>
+    <datalist id="expense-codes">{% for code in (report.currencies|map(attribute="currency")|list + ["TOMAN","IRR","USD","EUR"])|unique %}<option value="{{code}}"></option>{% endfor %}</datalist></label>
+  <label>Date (UTC)<input class="input" type="date" name="date" value="{{expense_today}}" min="2000-01-01" max="{{expense_today}}" required></label>
+  <label class="wg-expense-note">Description<input class="input" name="note" minlength="3" maxlength="260" placeholder="Provider, server or invoice number" required></label>
+  <div class="cost-total">Total expense <output for="cost-price cost-count cost-code" aria-live="polite">—</output></div>
+  <footer><button type="button" class="btn secondary" data-cost-close>Cancel</button><button class="btn" type="submit">Record expense</button></footer>
+</form>
+</dialog>
+{% if expenses %}<div class="wg-report-table-wrap"><table class="wg-report-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for item in expenses %}<tr><td>{{item.incurred_at.date()}}</td><td>{{expense_categories.get(item.category,item.category)}}</td><td>{{item.note}}</td><td>{{item.currency}} {{money(expense_display(item.amount))}}</td><td>{{'Removed' if item.voided_at else 'Recorded'}}</td><td>{% if not item.voided_at %}<form method="post" action="{{url_for('reseller.finance_expenses')}}"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><input type="hidden" name="days" value="{{report.days}}"><input type="hidden" name="action" value="void"><input type="hidden" name="id" value="{{item.id}}"><button type="submit" class="btn secondary">Remove</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div><p>Removed expenses are kept in the history but not included in totals.</p>{% else %}<div class="wg-cost-empty">{% with glyph="expense" %}{% include "workspace-tool-glyph.html" %}{% endwith %}No expenses recorded yet.</div>{% endif %}</section>{% endif %}<details class="wg-report-card wg-report-help"><summary>How are these amounts calculated?</summary><p>Sales include approved plans and extra resources. Estimated profit subtracts the expenses you enter across all resellers. Each reseller view shows sales only. Different currencies are never added together.</p></details></div>
+{% endblock %}
