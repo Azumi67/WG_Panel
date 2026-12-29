@@ -14,11 +14,12 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, current_app, g, jsonify, render_template, request
 from flask_login import current_user
 
 from auth import admin_required
 from .checks import collect, collect_node, collect_node_report
+from .performance import ApiTiming, build_report
 from .platform import command_guide, detect_platform, package_install_argv
 
 
@@ -33,6 +34,19 @@ _PACKAGE_ACTIONS = {
 def register_operations(app, context):
     bp = Blueprint("operations", __name__)
     root = Path(app.instance_path) / "operations"
+    timing = ApiTiming()
+
+    @app.before_request
+    def start_operations_timing():
+        if request.url_rule is not None and request.path.startswith('/api/') and request.endpoint != 'operations.performance':
+            g.ops_timing_start = time.monotonic()
+
+    @app.after_request
+    def finish_operations_timing(response):
+        start = getattr(g, 'ops_timing_start', None)
+        if start is not None:
+            timing.record(start, response.status_code)
+        return response
 
     @contextmanager
     def locked():
@@ -362,6 +376,9 @@ def register_operations(app, context):
         name = str(getattr(iface, "name", "") or "")
         if not _INTERFACE_RE.fullmatch(name):
             raise RuntimeError("Interface name is not safe for automatic repair.")
+        from panel_core.awg_runtime import is_awg_iface, is_awg
+        if is_awg_iface(iface) or is_awg(name):
+            raise RuntimeError('Use the AmneziaWG interface inspector for AWG runtime actions.')
         path = Path(str(getattr(iface, "path", "") or ""))
         if not path.is_file() or path.is_symlink():
             raise RuntimeError("Interface configuration is missing or is not a regular file.")
@@ -389,7 +406,14 @@ def register_operations(app, context):
     @bp.get("/operations")
     @admin_required
     def page():
-        return render_template("operations.html")
+        from panel_core.security_foundation import https_mode
+        return render_template("operations.html", transport_mode=https_mode('WG_REQUIRE_HTTPS'),
+                               node_transport_mode=https_mode('WG_REQUIRE_NODE_HTTPS'), browser_https=request.is_secure)
+
+    @bp.get("/api/operations/performance")
+    @admin_required
+    def performance():
+        return jsonify(build_report(context, current_app.instance_path, current_app.config, timing))
 
     @bp.get("/api/operations/history")
     @admin_required

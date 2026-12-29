@@ -223,6 +223,13 @@ def _enrich_guidance(items, host, *, remote=False, root_path=None, instance_path
             ]
             verification = {"text": "A recent backup should exist and a test restore should periodically be performed on an isolated installation.", "commands": []}
 
+        elif key == "db_integrity" and status == 'review':
+            severity = 'low'
+            cause = item.get('guide') or 'The current database check does not establish physical integrity.'
+            actions = [action('Open Backup', '/backup?from=operations', 'fa-box-archive', 'Review database backup and restore readiness')]
+            steps = [_manual_step('Review backup readiness', 'Verify a current backup and perform a restore test on an isolated instance using tools appropriate for the configured database backend.')]
+            verification = {'text': 'A successful connectivity query is not a full integrity check. Verify a restored copy using the database vendor’s tools.', 'commands': []}
+
         elif key == "db_integrity":
             severity = "critical"
             cause = "SQLite quick_check reported a structural issue. The diagnostic withholds row/content details."
@@ -263,6 +270,14 @@ def _enrich_guidance(items, host, *, remote=False, root_path=None, instance_path
                 _manual_step("Resolve only real conflicts", "Interfaces active in the same namespace normally require unique listen ports. Change a port only after confirming the collision."),
             ]
             verification = {"text": "Each simultaneously active interface in the same namespace should have a non-conflicting UDP listen port.", "commands": ["wg show", "ss -lnup"]}
+
+        elif key.startswith('awg_iface_'):
+            severity = 'medium'
+            cause = 'The AmneziaWG runtime or saved configuration could not be confirmed as ready.'
+            actions = [action('Open AmneziaWG', '/amneziawg', 'fa-shield-halved', 'Inspect the correct runtime and interface')]
+            steps = [_manual_step('Inspect the AWG interface', 'Open AmneziaWG and check the installed generation, service state and configuration. Use the interface inspector for any intended start or restart.')]
+            verification = {'text': 'Check the interface in AmneziaWG, then rerun the diagnostic.', 'commands': []}
+            item['when_ok'] = 'An intentionally stopped interface does not need repair.'
 
         elif key.startswith("iface_"):
             severity = "high" if "missing" in str(item.get("evidence", "")).lower() else "medium"
@@ -473,6 +488,36 @@ def network_path_snapshot(app, context):
     })
     return stages
 
+def _local_tunnel_states(rows):
+    """Use each installed protocol's own read-only runtime query. Failed queries are unknown, not down."""
+    from panel_core.awg_runtime import is_awg_iface, is_awg, tool
+    inventories = {}
+    result = {}
+    for row in rows:
+        name = str(row.name or '')
+        awg = is_awg_iface(row) or is_awg(name)
+        state = 'unknown'
+        try:
+            if awg and not is_awg_iface(row):
+                result[row.id] = (True, 'unknown')
+                continue
+            binary = tool(name) if awg else shutil.which('wg')
+            if binary and (not awg or binary != 'wg'):
+                if binary not in inventories:
+                    try:
+                        proc = subprocess.run([binary, 'show', 'interfaces'], capture_output=True, text=True, timeout=4, check=False)
+                        inventories[binary] = set(proc.stdout.split()) if proc.returncode == 0 else None
+                    except (OSError, subprocess.SubprocessError):
+                        inventories[binary] = None
+                active = inventories[binary]
+                if active is not None:
+                    state = 'up' if name in active else 'down'
+        except (OSError, RuntimeError, ValueError, KeyError):
+            pass
+        result[row.id] = (awg, state)
+    return result
+
+
 def collect(app, context):
     results = []
     host = detect_platform()
@@ -625,7 +670,7 @@ def collect(app, context):
                 "No .env file at the application root; environment may be supplied by the service.",
                 "Review ownership and mode of the actual service environment file without printing its contents.",
                 category="security",
-                commands=["stat -c '%a %U:%G %n' .env 2>/dev/null || true"],
+                commands=[f"stat -c '%a %U:%G %n' {shlex.quote(str(path))} 2>/dev/null || true"],
             )
             return
         mode = stat.S_IMODE(path.lstat().st_mode)
@@ -638,7 +683,7 @@ def collect(app, context):
             "Only the panel service account should read this file. The automatic repair removes group/other access while preserving owner bits.",
             _repair("restrict_env", "Restrict .env permissions", risk="low") if mode & 0o077 and eligible else None,
             category="security",
-            commands=["chmod go-rwx .env", "stat -c '%a %U:%G %n' .env"],
+            commands=[f"chmod go-rwx {shlex.quote(str(path))}", f"stat -c '%a %U:%G %n' {shlex.quote(str(path))}"],
             impact="An overly permissive .env can expose API keys, encryption keys, bot tokens, or service credentials to other local users.",
         )
 
@@ -858,12 +903,7 @@ def collect(app, context):
         if model is None:
             raise RuntimeError("interface model unavailable")
         rows = model.query.filter_by(node_id=None).all()
-        if not shutil.which("wg"):
-            raise RuntimeError("wg unavailable")
-        completed = subprocess.run(["wg", "show", "interfaces"], capture_output=True, text=True, timeout=4, check=False)
-        if completed.returncode != 0:
-            raise RuntimeError("wg show failed")
-        active = set(completed.stdout.split())
+        runtime = _local_tunnel_states(rows)
         ports = {}
         for row in rows:
             ports.setdefault(row.listen_port, []).append(row.name)
@@ -879,13 +919,21 @@ def collect(app, context):
         )
         for row in rows:
             present = bool(row.path and Path(row.path).is_file())
-            online = row.name in active
+            awg, state = runtime[row.id]
+            online = state == 'up'
+            if awg:
+                add('awg_iface_' + str(row.id), 'AmneziaWG interface: ' + str(row.name),
+                    'unknown' if state == 'unknown' else 'pass' if present and online else 'warning',
+                    f"Configuration file: {'present' if present else 'missing'}; AWG runtime: {state}.",
+                    'Use AmneziaWG to inspect the installed generation and interface state. Do not start it using WireGuard tools.',
+                    category='network')
+                continue
             repair = None
             commands = []
             safe_name = str(row.name or "")
             if safe_name and all(ch.isalnum() or ch in "_.-" for ch in safe_name):
-                commands = [f"wg show {safe_name}", f"wg-quick up {safe_name}"]
-            if present and not online and callable(context.get("_check_iface_up")):
+                commands = [f"wg show {safe_name}"] + ([f"wg-quick up {safe_name}"] if state == "down" else [])
+            if present and state == "down" and callable(context.get("_check_iface_up")):
                 repair = _repair(
                     "start_interface",
                     "Start interface",
@@ -896,8 +944,8 @@ def collect(app, context):
             add(
                 "iface_" + str(row.id),
                 "Local interface: " + str(row.name),
-                "pass" if present and online else "warning",
-                f"Configuration file: {'present' if present else 'missing'}; runtime: {'up' if online else 'down'}.",
+                "unknown" if state == 'unknown' else "pass" if present and online else "warning",
+                f"Configuration file: {'present' if present else 'missing'}; runtime: {state}.",
                 "A deliberately stopped interface can be expected. Back up the configuration, confirm Address/ListenPort and firewall hooks, then start it. Restore missing files only from a verified backup; private keys are never regenerated automatically.",
                 repair,
                 category="wireguard",
@@ -918,17 +966,13 @@ def collect(app, context):
             for row in rows
         )
 
-        wg = shutil.which("wg")
-        active = set()
-        if wg:
-            proc = subprocess.run([wg, "show", "interfaces"], capture_output=True, text=True, timeout=4, check=False)
-            if proc.returncode == 0:
-                active = set(proc.stdout.split())
-        runtime_ok = bool(active.intersection(names)) if names else True
+        runtime = _local_tunnel_states(rows)
+        active_count = sum(state == 'up' for _, state in runtime.values())
+        unknown_count = sum(state == 'unknown' for _, state in runtime.values())
         stages.append({
-            "id": "wireguard", "label": "WireGuard",
-            "state": "ready" if runtime_ok else ("attention" if names else "not_required"),
-            "detail": (f"{len(active.intersection(names))} local interface(s) active" if names else "No local interface configured"),
+            "id": "wireguard", "label": "Tunnel runtime",
+            "state": "not_required" if not names else "ready" if active_count else "review" if unknown_count else "attention",
+            "detail": (f"{active_count} local tunnel(s) active; {unknown_count} unavailable for verification" if names else "No local interface configured"),
         })
 
         forwarding_value = Path("/proc/sys/net/ipv4/ip_forward").read_text().strip() if Path("/proc/sys/net/ipv4/ip_forward").exists() else "unknown"
