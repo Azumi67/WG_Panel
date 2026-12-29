@@ -304,7 +304,7 @@ def create_or_reuse_database():
         secret = unquote(urlsplit(url).password or '')
         if not re.fullmatch(r'[A-Za-z0-9_-]{30,}', secret):
             raise Stopped('Generated PostgreSQL credentials are not valid.')
-        postgres_psql(f"CREATE ROLE {ROLE} LOGIN PASSWORD '{secret}';")
+        postgres_psql(f"CREATE ROLE {ROLE} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '{secret}';")
     if not db_exists:
         postgres_psql(f'CREATE DATABASE {DATABASE} OWNER {ROLE};')
     return url, state

@@ -19,11 +19,11 @@ from panel_core.backup_integrity import verify_archive
 from scripts import deployment, postgres_restore, startup_upgrade
 
 
-def load_reconstruction(archive, execute):
+def load_reconstruction(archive, execute, environ=None):
     rows = backup.inspect(archive)
     if not rows:
         raise ValueError('Backup contains no managed local AWG interfaces.')
-    backup.validate_database_snapshot(archive, execute)
+    backup.validate_database_snapshot(archive, execute, environ)
     metadata = json.loads(archive.read(backup.META))
     inventory = protocols.capabilities()['amneziawg']
     if any(row['generation'] != inventory['prepared_generation'] for row in rows):
@@ -41,7 +41,7 @@ def load_reconstruction(archive, execute):
         if awg.command(binary,'pubkey',input=key+'\n') != public_keys.get(name):
             raise RuntimeError('AWG public key differs from the restored database.')
         runtime,panel=awg.managed_configs(record,key)
-        # The DB snapshot check rejects a disabled peer in the saved runtime.
+        
         result.append((row,record,{'config.json':json.dumps(record)+'\n','private.key':key+'\n',
                                     'panel.conf':backup.peer_config(panel,peers).decode(),
                                     'runtime.conf':backup.peer_config(runtime,peers,set(enabled)).decode()}))
@@ -137,7 +137,9 @@ def main():
                 try:
                     from sqlalchemy import text
                     with engine.connect() as conn:
-                        items=load_reconstruction(archive,lambda sql:conn.execute(text(sql)))
+                        from dotenv import dotenv_values
+                        env = dotenv_values(postgres_restore.ROOT / '.env', interpolate=False)
+                        items=load_reconstruction(archive,lambda sql:conn.execute(text(sql)),env)
                 finally:
                     engine.dispose()
                 postgres_restore.verify_no_sessions(url,url.database)

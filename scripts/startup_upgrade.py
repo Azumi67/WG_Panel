@@ -187,6 +187,7 @@ def schedule():
         raise RuntimeError('systemd-run is unavailable; use the documented manual migration.')
     command(['systemd-run', '--unit=' + UNIT, '--collect', '--no-block',
              '--property=Type=exec', '--property=TimeoutStopSec=120',
+             '--property=User=root', '--property=Group=root', '--property=UMask=0077', '--property=NoNewPrivileges=yes', '--property=LimitCORE=0',
              '--property=WorkingDirectory=' + str(ROOT), str(PYTHON), '-u',
              str(Path(__file__).resolve()), '--run'], timeout=30)
     log('Independent maintenance requested. Follow: journalctl -u ' + UNIT + ' -f')
@@ -205,7 +206,7 @@ def stop_legacy_entry():
 
 
 def startup_gate():
-    if os.environ.get('WG_AUTO_UPGRADE') == '0' or os.environ.get('WG_ALLOW_SQLITE_LEGACY') == '1' or not managed_entrypoint():
+    if os.environ.get('WG_AUTO_UPGRADE') == '0' or not managed_entrypoint():
         return
     effective = os.environ.get('DATABASE_URL', '').strip()
     kind = database_kind(effective)
@@ -218,8 +219,8 @@ def startup_gate():
         kind = database_kind(configured)
         if effective and effective != configured:
             raise RuntimeError('Service DATABASE_URL differs from .env; manual review required.')
-        if kind == 'unsupported':
-            return
+        if kind != 'postgresql':
+            raise RuntimeError('PostgreSQL is required. Historical SQLite import requires independent offline review.')
         if not standard_panel():
             if kind == 'sqlite':
                 raise RuntimeError('Nonstandard systemd configuration; use the manual migration guide.')
@@ -239,14 +240,7 @@ def startup_gate():
                 return
             schedule()
             return
-        if state.get('phase') in ('running', 'starting', 'failed', 'completed') and not running:
-            stop_legacy_entry()
-        if not running:
-            schedule()
-        while True:
-            time.sleep(2)
-            if not active_maintenance():
-                stop_legacy_entry()
+        stop_legacy_entry()
     except Exception as exc:
         log('Startup preflight stopped: ' + (str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__))
         if kind == 'sqlite':

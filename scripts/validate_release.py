@@ -8,9 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import tinycss2
-import yaml
-from jinja2 import Environment, nodes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,11 +51,7 @@ def validate_pyright_names():
     print('Pyright undefined and unbound variable analysis passed.')
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--js-names', action='store_true')
-    parser.add_argument('--pyright-names', action='store_true')
-    args = parser.parse_args()
+def validate_python():
     unresolved = []
     for path in source_files('.py'):
         compile(path.read_bytes(), str(path), 'exec')
@@ -66,6 +59,10 @@ def main():
     if unresolved:
         raise ValueError('\n'.join(unresolved))
     print('Python global name resolution passed.')
+    print("python component passed.")
+
+
+def validate_vendor():
     inventory = json.loads((ROOT/'static/vendor/inventory.json').read_text())
     expected = {str(p.relative_to(ROOT)) for p in (ROOT/'static/vendor').rglob('*') if p.is_file() and p.name!='inventory.json'}
     expected |= {str(p.relative_to(ROOT)) for p in (ROOT/'static/fonts').rglob('*') if p.is_file()}
@@ -73,8 +70,11 @@ def main():
     if set(inventory['files']) != expected or any(hashlib.sha256((ROOT/p).read_bytes()).hexdigest()!=digest for p,digest in inventory['files'].items()):
         raise ValueError('Vendored asset inventory mismatch; review provenance and regenerate hashes.')
     print('Vendored asset integrity inventory passed.')
-    if args.pyright_names:
-        validate_pyright_names()
+    print("vendor component passed.")
+
+
+def validate_templates():
+    from jinja2 import Environment, nodes
     for path in source_files('.html'):
         body=path.read_text(encoding='utf-8')
         template = Environment().parse(body)
@@ -89,22 +89,66 @@ def main():
         for asset in re.findall(r"""filename\s*=\s*['"]([^'"]+)['"]\s*(?=[,)])""", body):
             if not any((ROOT/folder/asset).is_file() for folder in ('static','reseller_portal/static','installer/static')):
                 raise ValueError(f'Missing literal asset {asset} in {path.relative_to(ROOT)}')
+    print("templates component passed.")
+
+
+def validate_css():
+    import tinycss2
     for path in source_files('.css'):
         for rule in tinycss2.parse_stylesheet(path.read_text(encoding='utf-8'),skip_whitespace=True,skip_comments=True):
             if rule.type=='error':
                 raise ValueError(f'{path.relative_to(ROOT)}:{rule.source_line}: {rule.message}')
+    print("css component passed.")
+
+
+def validate_syntax():
     for suffix,command in (('.js',['node','--check']),('.cjs',['node','--check']),('.sh',['bash','-n'])):
         for path in source_files(suffix):
             subprocess.run([*command,str(path)],check=True)
+    print("syntax component passed.")
+
+
+def validate_yaml():
+    import yaml
     for path in source_files('.yml')+source_files('.yaml'):
         yaml.safe_load(path.read_text(encoding='utf-8'))
-    if args.js_names:
-        subprocess.run(['node', str(ROOT / 'scripts/validate_js_names.cjs')], cwd=ROOT, check=True)
+    print("yaml component passed.")
+
+
+def validate_generated():
     for script in ('build_frontend_assets.py','build_application_spec.py','build_native_specs.py'):
         subprocess.run([sys.executable,str(ROOT/'scripts'/script),'--check'],cwd=ROOT,check=True)
-    for suffix in ('.py','.html','.css','.js','.cjs','.sh','.yml','.yaml'):
-        print(f'{suffix}: {len(source_files(suffix))} files checked')
-    print('Release source validation passed.')
+    print("generated component passed.")
+
+
+COMPONENTS = {
+    'python': validate_python, 'vendor': validate_vendor,
+    'templates': validate_templates, 'css': validate_css,
+    'syntax': validate_syntax, 'yaml': validate_yaml,
+    'generated': validate_generated,
+}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--js-names', action='store_true')
+    parser.add_argument('--pyright-names', action='store_true')
+    parser.add_argument('--component', action='append', choices=COMPONENTS,
+                        help='Run only selected source checks; not full validation.')
+    args = parser.parse_args()
+    # Full validation remains the default; optional phases never mask failures.
+    for name in args.component or COMPONENTS:
+        COMPONENTS[name]()
+    if args.pyright_names:
+        validate_pyright_names()
+    if args.js_names:
+        subprocess.run(['node', str(ROOT / 'scripts/validate_js_names.cjs')], cwd=ROOT, check=True)
+    if args.component:
+        print('Selected source components passed (not full release validation).')
+    else:
+        for suffix in ('.py','.html','.css','.js','.cjs','.sh','.yml','.yaml'):
+            print(f'{suffix}: {len(source_files(suffix))} files checked')
+        print('Release source validation passed.')
 
 
 if __name__=='__main__':

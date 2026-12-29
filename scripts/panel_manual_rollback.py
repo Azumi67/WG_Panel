@@ -24,7 +24,7 @@ def selected_archive(root, name):
     if archive.is_symlink() or not archive.is_file() or archive.resolve().parent != directory:
         raise ValueError('Update snapshot unavailable')
     info = archive.stat()
-    if info.st_uid != os.geteuid() or info.st_mode & 0o022:
+    if info.st_uid != os.geteuid() or info.st_nlink != 1 or info.st_mode & 0o077:
         raise ValueError('Unsafe update snapshot permissions')
     if info.st_size > 500 * 1024 * 1024:
         raise ValueError('Oversized update snapshot')
@@ -49,6 +49,8 @@ def run_rollback(root, name, status_file):
         status = Status(Path(status_file))
         try:
             archive = selected_archive(root,name)
+            from scripts.major_upgrade import check_code_rollback
+            check_code_rollback(root,archive,verify_digest=True)
             status.set(status='running',stage='validate',percent=10,message='Validating selected code snapshot')
             with tempfile.TemporaryDirectory(prefix='wg-panel-manual-rollback-') as tmp:
                 stage = Path(tmp)/'stage'; stage.mkdir()

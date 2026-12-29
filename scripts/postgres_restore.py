@@ -20,16 +20,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 UNIT = 'wg-maintenance-restore-' + hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:20] + '.service'
 DUMP_MEMBER = 'db/wgpanel-postgresql.dump'
-SETTINGS = frozenset({'peer_profiles.json', 'subscription_profiles.json', 'template_settings.json',
-                      'subscription_settings.json', 'subscription_portal_overrides.json', 'endpoint_presets.json'})
+if __name__ == '__main__':
+    sys.path.insert(0, str(ROOT))
+from panel_core.secure_restore import SETTINGS
 TERMINAL = {'completed', 'failed', 'review'}
 
 
 def private_dir(path):
-    path.mkdir(mode=0o700, exist_ok=True)
-    info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
-        raise RuntimeError('Unsafe restore maintenance directory.')
+    from panel_core.backup_storage import directory as checked_directory
+    with checked_directory(path, create=True, private=True):
+        pass
     return path
 
 
@@ -56,6 +56,9 @@ def clear_marker(marker):
 
 
 def startup_guard():
+    fence = ROOT / "instance" / "major-upgrade.blocked"
+    if fence.exists() or fence.is_symlink():
+        raise RuntimeError("Major upgrade maintenance is incomplete. Review the private journal before starting writers.")
     if blocked():
         raise RuntimeError('PostgreSQL restore maintenance is incomplete. Review the restore service journal before starting panel writers.')
 
@@ -105,7 +108,7 @@ def list_status():
         status = path / 'status.json'
         try:
             info = status.lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_size > 1024 * 1024:
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1 or info.st_mode & 0o077 or info.st_size > 1024 * 1024:
                 continue
             jobs.append((info.st_mtime, path.name))
         except OSError:
@@ -133,7 +136,7 @@ def read_status(reference):
         raise FileNotFoundError
     status = job / 'status.json'
     info = status.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_size > 1024 * 1024:
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1 or info.st_mode & 0o077 or info.st_size > 1024 * 1024:
         raise RuntimeError('Unsafe restore status file.')
     result = json.loads(status.read_text())
     if not isinstance(result, dict) or result.get('reference') != reference:
@@ -180,11 +183,20 @@ def check_keys(archive):
         saved = dotenv_values(stream=StringIO(archive.read('env/.env').decode()), interpolate=False)
         if any(saved.get(key) != live.get(key) for key in keys):
             raise ValueError('Backup encryption keys differ from this installation. Use the manual recovery procedure.')
+        for key in ('WG_BACKUP_ENCRYPTION_KEY', 'WG_BACKUP_PREVIOUS_KEYS'):
+            if saved.get(key) and saved.get(key) != live.get(key):
+                raise ValueError('Backup credential keyring differs. Use coordinated manual recovery.')
+        
+        
+        if saved.get('WG_FIELD_ENCRYPTION_KEY') and saved.get('WG_FIELD_ENCRYPTION_KEY') != live.get('WG_FIELD_ENCRYPTION_KEY'):
+            raise ValueError('Backup database field encryption key differs. Use coordinated manual recovery.')
 
 
 def validate_source(archive, kind):
     from panel_core.backup_integrity import verify_archive, validate_restore_files
-    verify_archive(archive)
+    integrity = verify_archive(archive)
+    from panel_core.backup_snapshot import read_inventory
+    expected_counts = read_inventory(archive, integrity)
     validate_restore_files(archive)
     members = [n for n in archive.namelist() if n.startswith('db/') and not n.endswith('/')]
     if members != [DUMP_MEMBER]:
@@ -197,9 +209,15 @@ def validate_source(archive, kind):
     if kind == 'full' and not any(n.startswith('instance/') and not n.endswith('/') for n in archive.namelist()):
         raise ValueError('Full restore requires instance settings in the archive.')
     check_keys(archive)
+    if kind == 'full':
+        from panel_core.secure_restore import selected_settings
+        selected_settings(archive)
+    return expected_counts
 
 
 def preflight():
+    from scripts.major_upgrade import require_idle
+    require_idle(ROOT)
     from scripts import deployment as d, startup_upgrade as s, easy_postgres_migrate as m
     if os.geteuid() != 0 or not s.standard_panel():
         raise RuntimeError('Managed restore requires the standard root systemd installation.')
@@ -237,6 +255,8 @@ def preflight():
 def submission_lock():
     fd = os.open(directory() / 'submit.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
+        from panel_core.backup_storage import checked
+        checked(fd, private=True)
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
     except BlockingIOError:
@@ -262,7 +282,8 @@ def enqueue(path, kind, actor, restore_wg=False):
                 raise RuntimeError('Not enough free disk space for restore staging.')
             job = private_dir(operation_path(secrets.token_hex(16)))
             try:
-                with open(path, 'rb') as stream:
+                from panel_core.backup_storage import open_file
+                with open_file(Path(path), private=True) as stream:
                     atomic_write(job / 'backup.zip', stream)
                 payload = write_status(job, 'queued', 'Restore accepted. Preparing independent maintenance.', kind=kind, restore_wg=restore_wg)
                 from scripts.startup_upgrade import command
@@ -275,6 +296,7 @@ def enqueue(path, kind, actor, restore_wg=False):
                 return payload
             except BaseException:
                 write_status(job, 'failed', 'Restore could not be scheduled. No database was changed.')
+                (job / 'backup.zip').unlink(missing_ok=True)
                 raise
 
 
@@ -466,6 +488,39 @@ def data_inventory(url, tables):
         engine.dispose()
 
 
+def validate_dump_toc(listing):
+    """Ordinary WGPanel dumps contain tables/sequences/indexes/constraints only.
+
+    A custom PostgreSQL archive is executable SQL; this allowlist is an extra
+    structural guard, not a sandbox. Only use independently trusted backups.
+    """
+    allowed = ('SEQUENCE OWNED BY', 'TABLE DATA', 'SEQUENCE SET', 'FK CONSTRAINT',
+               'CHECK CONSTRAINT', 'CONSTRAINT', 'DEFAULT', 'INDEX', 'SEQUENCE', 'TABLE')
+    count = 0
+    for line in listing.splitlines():
+        if not line.strip() or line.startswith(';'):
+            continue
+        match = re.fullmatch(r'\d+;\s+\d+\s+\d+\s+(.+)', line)
+        if not match:
+            raise ValueError('Unexpected PostgreSQL archive table of contents.')
+        entry = match.group(1)
+        if entry.startswith(('SCHEMA - public ', 'COMMENT - SCHEMA public ', 'ACL - SCHEMA public ')):
+            continue
+        if not any(entry.startswith(kind + ' public ') for kind in allowed):
+            raise ValueError('PostgreSQL dump includes unsupported executable or non-public schema objects; manual recovery required.')
+        count += 1
+    if not count:
+        raise ValueError('PostgreSQL archive contains no supported table objects.')
+
+
+def inspect_dump(path):
+    result = subprocess.run(['pg_restore', '--list', str(path)], stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, timeout=60, check=False)
+    if result.returncode or len(result.stdout) > 8*1024**2:
+        raise RuntimeError('PostgreSQL dump table of contents cannot be read.')
+    validate_dump_toc(result.stdout.decode('utf-8', errors='strict'))
+
+
 def run_pg_restore(url, dump, section=None):
     options = [] if section is None else ['--data-only'] if section == 'data' else ['--section=' + section]
     result = subprocess.run(['pg_restore', '--exit-on-error', '--no-owner', '--no-acl', '--single-transaction', '--no-password', '--no-tablespaces',
@@ -507,12 +562,37 @@ def align_staging_schema(url, staged, job, expected, actual, kind):
         schema.unlink(missing_ok=True)
 
 
-def validate_network_and_keys(url, original, restore_wg=False):
+def upgrade_staged_credential_schema(url):
+    from panel_core.field_encryption import ensure_schema
+    engine = engine_for(url)
+    try:
+        with engine.begin() as connection:
+            ensure_schema(connection)
+    finally:
+        engine.dispose()
+
+
+def verify_staged_credentials(url):
+    from dotenv import dotenv_values
+    from panel_core.field_encryption import configured_key, verify_database
+    key = configured_key(dotenv_values(ROOT / '.env', interpolate=False))
+    engine = engine_for(url)
+    try:
+        with engine.begin() as connection:
+            verify_database(connection, key, apply=key is not None)
+            counts = verify_database(connection, key)
+            if key is not None and any(row['total'] != row['encrypted'] for row in counts.values()):
+                raise RuntimeError('Staged database credential encryption verification failed.')
+    finally:
+        engine.dispose()
+
+
+def validate_network_and_keys(url, original, restore_wg=False, *, environment=None):
     from sqlalchemy import text
     from dotenv import dotenv_values
     from panel_core.encryption_keys import reseller_cipher
     from cryptography.fernet import InvalidToken
-    env = dotenv_values(ROOT / '.env', interpolate=False)
+    env = dotenv_values(ROOT / '.env', interpolate=False) if environment is None else environment
     cipher = reseller_cipher(env.get('FLASK_SECRET_KEY') or '', env.get('WG_RESELLER_ENCRYPTION_KEY'),
                              env.get('WG_RESELLER_PREVIOUS_KEYS'), env.get('WG_RESELLER_LEGACY_SECRET'))
     old = engine_for(original)
@@ -525,6 +605,8 @@ def validate_network_and_keys(url, original, restore_wg=False):
         with old.connect() as conn:
             current_interfaces, current_peers = inventory(conn)
         with target.connect() as conn:
+            from panel_core.field_encryption import configured_key, verify_database
+            verify_database(conn, configured_key(env))
             restored_interfaces, restored_peers = inventory(conn)
             if current_interfaces != restored_interfaces:
                 raise RuntimeError('Backup interface identities differ from the current server. Use coordinated manual recovery.')
@@ -543,12 +625,24 @@ def validate_network_and_keys(url, original, restore_wg=False):
                             raise RuntimeError('AWG peer records differ. Use a compatible Full backup with network recovery.')
             if not restore_wg and current_peers - restored_peers:
                 raise RuntimeError('Current customers are absent from the backup. Reconcile their WireGuard access before restoring older database data.')
-            for query in ("SELECT link_enc FROM rp_account WHERE state!='deleted'", 'SELECT token_enc FROM rp_management_bot WHERE token_enc IS NOT NULL', 'SELECT totp_secret_enc FROM rp_account_security WHERE totp_secret_enc IS NOT NULL'):
-                for value, in conn.execution_options(stream_results=True).execute(text(query)):
+            queries = (
+                "SELECT link_enc FROM rp_account WHERE state!='deleted'",
+                'SELECT token_enc FROM rp_management_bot WHERE token_enc IS NOT NULL',
+                'SELECT totp_secret_enc FROM rp_account_security WHERE totp_secret_enc IS NOT NULL',
+                'SELECT pending_secret_enc FROM rp_account_security WHERE pending_secret_enc IS NOT NULL',
+                'SELECT body_enc FROM rp_notice WHERE body_enc IS NOT NULL',
+                'SELECT payload_enc FROM rp_provision_job WHERE payload_enc IS NOT NULL',
+                'SELECT image_enc FROM rp_order_receipt WHERE image_enc IS NOT NULL',
+                'SELECT image_enc FROM rp_commerce_receipt WHERE image_enc IS NOT NULL',
+                'SELECT file_enc FROM rp_commerce_receipt WHERE file_enc IS NOT NULL',
+                "SELECT value #>> '{}' FROM rp_setting WHERE key='bot_token'",
+            )
+            for query in queries:
+                for value, in conn.execution_options(stream_results=True, yield_per=16).execute(text(query)):
                     if not value:
                         continue
                     try:
-                        cipher.decrypt(value.encode())
+                        cipher.decrypt(value.encode() if isinstance(value,str) else bytes(value))
                     except (InvalidToken, TypeError, ValueError, AttributeError):
                         raise RuntimeError('A restored encrypted reseller record cannot be decrypted with the current keys.') from None
     finally:
@@ -673,7 +767,7 @@ def wireguard_plan(job, archive, staged, original, kind):
     awg_names = {name for name, fields in interfaces.items() if awg_backup.is_awg_path(name,fields[0])}
     if set(members) != {'wg/' + name + '.conf' for name in interfaces if name not in awg_names}:
         raise RuntimeError('The backup must contain exactly the managed local interface files.')
-    root = Path(dotenv_values(ROOT / '.env', interpolate=False).get('WIREGUARD_CONF_PATH') or '/etc/wireguard').resolve(strict=True)
+    root = Path(dotenv_values(ROOT / '.env', interpolate=False).get('WIREGUARD_CONF_PATH') or '/etc/wireguard')
     active_names = set(wg_command('show', 'interfaces').decode().split())
     network = private_dir(job / 'network')
     plan = []
@@ -684,7 +778,9 @@ def wireguard_plan(job, archive, staged, original, kind):
         if Path(path).absolute() != dest or not dest.is_file():
             raise RuntimeError('Managed local interface configuration path differs.')
         saved = archive.read(member)
-        current = dest.read_bytes()
+        from panel_core.backup_storage import open_file, MAX_SMALL
+        with open_file(dest, limit=MAX_SMALL) as source:
+            current = source.read(MAX_SMALL + 1)
         header, restored_peers = parse_wireguard(saved)
         old_header, current_peers = parse_wireguard(current)
         header_bytes = lambda raw: re.split(rb"(?m)^\s*\[Peer\]\s*$", raw, maxsplit=1)[0].strip()
@@ -799,26 +895,13 @@ def swap_databases(url, staged, recovery):
 
 
 def snapshot_settings(job, archive, kind):
-    from panel_core.backup_integrity import destination, atomic_write
-    selected = []
-    if kind == 'full':
-        for name in sorted(SETTINGS):
-            member = 'instance/' + name
-            if member not in archive.namelist():
-                continue
-            dest = destination(ROOT / 'instance', name)
-            if dest.exists():
-                with dest.open('rb') as source:
-                    atomic_write(job / ('previous-' + name), source)
-            selected.append((member, dest))
-    return selected
+    from panel_core.secure_restore import snapshot_settings as snapshot
+    return snapshot(job, archive, ROOT / 'instance') if kind == 'full' else []
 
 
 def apply_settings(archive, selected):
-    from panel_core.backup_integrity import atomic_write
-    for member, dest in selected:
-        with archive.open(member) as source:
-            atomic_write(dest, source)
+    from panel_core.secure_restore import apply_settings as apply
+    apply(archive, selected)
 
 
 def restart_original(services, probe):
@@ -847,6 +930,41 @@ def migration_lock():
         os.close(fd)
 
 
+def verify_staged_inventory(url, expected):
+    if expected is None:
+        return
+    from panel_core.backup_snapshot import verify_counts
+    from sqlalchemy import text
+    engine = engine_for(url)
+    try:
+        with engine.connect() as connection:
+            connection.execute(text('SET TRANSACTION READ ONLY'))
+            connection.execute(text("SET LOCAL statement_timeout = '30s'"))
+            verify_counts(connection, expected)
+    finally:
+        engine.dispose()
+
+
+def cleanup_restore_inputs(job, marker):
+    """Retain private inputs on uncertain outcomes or an unreadable journal."""
+    from panel_core.backup_storage import open_file
+    from panel_core.backup_integrity import strict_json
+    try:
+        with open_file(job / 'status.json', private=True, limit=1024 * 1024) as source:
+            status = strict_json(source)
+        if (not isinstance(status, dict) or status.get('reference') != job.name
+                or status.get('state') not in ('completed', 'failed')
+                or marker.exists() or marker.is_symlink()):
+            return False
+        for filename in ('incoming.dump', 'backup.zip'):
+            (job / filename).unlink(missing_ok=True)
+        sync_directory(job)
+        return True
+    except (OSError, ValueError, TypeError, RuntimeError):
+        # Never hide the original restore error with a cleanup failure.
+        return False
+
+
 def execute(reference, kind, restore_wg=False):
     from scripts import deployment as d, startup_upgrade as s
     from panel_core.backup_integrity import atomic_write
@@ -856,7 +974,8 @@ def execute(reference, kind, restore_wg=False):
     if job.is_symlink() or not job.is_dir():
         raise RuntimeError('Restore request is not queued.')
     queued = read_status(reference)
-    if queued['state'] != 'queued' or bool(queued.get('restore_wg', False)) != restore_wg:
+    if (queued['state'] != 'queued' or queued.get('kind') != kind
+            or bool(queued.get('restore_wg', False)) != restore_wg):
         raise RuntimeError('Restore request is not queued or its recovery scope differs.')
     deadline = time.monotonic() + 30
     while d.lock_active(ROOT):
@@ -875,7 +994,7 @@ def execute(reference, kind, restore_wg=False):
         try:
             with zipfile.ZipFile(job / 'backup.zip') as archive:
                 write_status(job, 'validating', 'Validating backup and current database schema.', kind=kind)
-                validate_source(archive, kind)
+                expected_counts = validate_source(archive, kind)
                 if restore_wg:
                     validate_wireguard_scope(archive, kind)
                 signature, original_oid = check_database(url)
@@ -883,17 +1002,20 @@ def execute(reference, kind, restore_wg=False):
                     raise RuntimeError('Restore database names are already in use.')
                 with archive.open(DUMP_MEMBER) as source:
                     atomic_write(job / 'incoming.dump', source)
-                if subprocess.run(['pg_restore', '--list', str(job / 'incoming.dump')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode:
-                    raise RuntimeError('PostgreSQL dump table of contents cannot be read.')
+                inspect_dump(job / 'incoming.dump')
                 write_status(job, 'staging', 'Restoring backup into a separate database. Existing services remain online.', kind=kind)
                 admin_sql(url, 'CREATE DATABASE ' + sql_ident(staging) + ' OWNER ' + sql_ident(url.username) + ' TEMPLATE template0;')
                 stage_created = True
                 staged = url.set(database=staging)
                 run_pg_restore(staged, job / 'incoming.dump')
+                verify_staged_inventory(staged, expected_counts)
+                upgrade_staged_credential_schema(staged)
                 staged_signature, staged_oid = check_database(staged)
                 if staged_signature != signature:
                     report_schema_differences(signature, staged_signature)
                     staged_oid = align_staging_schema(url, staged, job, signature, staged_signature, kind)
+                verify_staged_inventory(staged, expected_counts)
+                verify_staged_credentials(staged)
                 if database_defaults(url, staging) != database_defaults(url, url.database):
                     raise RuntimeError('Database defaults or grants differ from standard staging settings. Use manual recovery.')
                 write_status(job, 'stopping', 'Stopping panel, bots and workers for the final recovery backup.', kind=kind)
@@ -930,7 +1052,12 @@ def execute(reference, kind, restore_wg=False):
                 switched = True
                 if database_oid(url, url.database) != staged_oid or database_oid(url, recovery) != original_oid:
                     raise RuntimeError('Database identity after cutover could not be verified.')
-                apply_settings(archive, selected)
+                try:
+                    apply_settings(archive, selected)
+                except BaseException:
+                    from panel_core.secure_restore import rollback_settings
+                    rollback_settings(job, selected)
+                    raise
                 clear_marker(marker)
                 write_status(job, 'restarting', 'Database restored. Starting and checking the original panel services.', kind=kind, recovery_database=recovery)
                 restart_original(services, probe)
@@ -938,7 +1065,7 @@ def execute(reference, kind, restore_wg=False):
                              recovery_database=recovery, restored={'db': True, 'settings': bool(selected), 'wg': restore_wg, 'awg': bool(restore_wg and any(str(entry[1]).startswith('/opt/wgpanel/amneziawg/interfaces/') for entry in network_plan if isinstance(entry,tuple))), 'node_wg': False},
                              warnings=['Server settings and keys were kept. Compatible local network files were restored. Stopped AWG interfaces remain stopped; review and start them manually.' if restore_wg else 'Server settings and keys were kept. WireGuard files were not replaced from the archive; normal startup reconciliation may change peer state.', 'Restored unfinished operations were quarantined or cancelled. Review network state before allowing heavy traffic.'])
         except BaseException as exc:
-            reason = str(exc) if isinstance(exc, (RuntimeError, ValueError)) else type(exc).__name__
+            reason = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
             print('[WG Panel restore] Failure: ' + reason, flush=True)
             if original_oid is not None:
                 try:
@@ -961,8 +1088,7 @@ def execute(reference, kind, restore_wg=False):
                     write_status(job, 'review', 'Original database retained but service recovery requires review. Check the journal.', kind=kind)
             raise
         finally:
-            (job / 'incoming.dump').unlink(missing_ok=True)
-            (job / 'backup.zip').unlink(missing_ok=True)
+            cleanup_restore_inputs(job, marker)
 
 
 def main():

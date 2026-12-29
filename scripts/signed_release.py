@@ -29,7 +29,7 @@ def read_trusted(path, limit, missing=False, owner=0):
         raise RuntimeError('Install the independently verified release public key first.') from None
     with os.fdopen(fd, 'rb') as stream:
         info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_nlink != 1 or info.st_mode & 0o022:
             raise RuntimeError('Unsafe ownership or permissions on release trust state.')
         data = stream.read(limit + 1)
     if len(data) > limit:
@@ -159,21 +159,36 @@ def get_asset(repo, target, filename, limit, output=None):
     req = Request(url, headers={'User-Agent':'WGPanel-Signed-Updater','Accept':'application/octet-stream','Cache-Control':'no-cache'})
     deadline = time.monotonic() + (180 if output else 15)
     with build_opener(ReleaseRedirect()).open(req, timeout=15 if output else 8) as response:
-        if output is None:
-            data = response.read(limit+1)
-            if len(data)>limit:
-                raise RuntimeError('Release asset exceeds its limit.')
-            return data
-        with Path(output).open('xb') as stream:
+        def chunks():
+            # read1 returns after at most one buffered/raw read, so slow
+            # trickle bodies cannot hide inside a large read(n) indefinitely.
             size = 0
             while True:
-                chunk = response.read(1024*1024)
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Release asset exceeded download time limit.')
+                chunk = response.read1(min(64 * 1024, limit - size + 1))
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Release asset exceeded download time limit.')
                 if not chunk:
                     break
                 size += len(chunk)
-                if size > limit or time.monotonic() > deadline:
-                    raise RuntimeError('Release archive exceeds download limit.')
-                stream.write(chunk)
+                if size > limit:
+                    raise RuntimeError('Release asset exceeds its limit.')
+                yield chunk
+        if output is None:
+            return b''.join(chunks())
+        path = Path(output)
+        created = False
+        try:
+            with path.open('xb') as stream:
+                created = True
+                for chunk in chunks():
+                    stream.write(chunk)
+        except BaseException:
+            # Never remove an existing destination that rejected exclusive open.
+            if created:
+                path.unlink(missing_ok=True)
+            raise
 
 
 def authenticated_manifest(root, repo, target='latest', *, key_path=TRUST_KEY, raw=None, signature=None):
@@ -243,5 +258,12 @@ def latest_metadata(root, repo):
     try:
         data = authenticated_manifest(root,repo)
     except Exception:
-        return {'release_verified':False,'detail':'Signed release unavailable. Check the installed public key, release assets and update history.'}
+        
+        
+        try:
+            installed=(Path(root)/'VERSION').read_text().strip().lstrip('vV')
+            if installed!='4.0.2': raise RuntimeError('No bridge transition fallback.')
+            data=authenticated_manifest(root,repo,'v4.0.2')
+        except Exception:
+            return {'release_verified':False,'detail':'Signed release unavailable. Check the installed public key, release assets and update history.'}
     return {'version':data['version'],'revision':data['revision'],'revision_short':data['revision'][:8], 'target':data['tag'],'source':'signed-release','release_verified':True,'url':f'https://github.com/{repo}/releases/tag/{data["tag"]}'}

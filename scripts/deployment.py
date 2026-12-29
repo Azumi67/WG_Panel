@@ -18,12 +18,16 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit
+try:
+    from scripts.permission_policy import source_file_mode, source_directory_mode, repair_source, repair_private, trusted_root, _child, mount_id, _mode
+except ModuleNotFoundError:
+    from permission_policy import source_file_mode, source_directory_mode, repair_source, repair_private, trusted_root, _child, mount_id, _mode
 
 PANEL_UNITS = ('wg-panel.service', 'WG_Panel.service', 'wg_panel.service', 'wgpanel.service')
 NODE_UNITS = ('wg-node-agent.service', 'wg-panel-agent.service', 'wg-node.service', 'wg_panel_agent.service', 'wgpanel-agent.service')
 WORKER_UNITS = ('wg-panel-bot.service', 'wg-monitor.service', 'wg-provision.service', 'wg-reseller-worker.service', 'wg-plan-shop.service')
 WATCHDOG = 'wg-reseller-watchdog.timer'
-PROTECTED = {'.git', '.env', 'instance', 'venv', '.venv', 'backups', 'restore_snapshots', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.panel-update-backups', 'update_backups', 'db'}
+PROTECTED = {'.git', '.env', 'instance', 'venv', '.venv', 'backups', 'restore_snapshots', 'node_modules', '__pycache__', '.pytest_cache', '.mypy_cache', '.panel-update-backups', 'update_backups', 'db', 'logs'}
 PROTECTED_SUFFIXES = ('.pyc', '.pyo', '.db', '.sqlite', '.sqlite3', '.db-wal', '.db-shm', '.sqlite-wal', '.sqlite-shm', '.sqlite3-wal', '.sqlite3-shm', '.log', '.pem', '.key', '.p12', '.zip', '.tar', '.tar.gz', '.bak')
 WORKER_PROGRESS = {'wg-reseller-worker.service': ('workspace-bots',), 'wg-provision.service': ('provision-lane-0','provision-lane-1','provision-results','provision-results-1'), 'wg-monitor.service': ('quota-monitor','reseller-history-cleanup'), 'wg-plan-shop.service': ('plan-shop','plan-shop-delivery','plan-shop-notices','purchase-alerts')}
 
@@ -33,13 +37,29 @@ def protected(name):
             or name.lower().endswith(PROTECTED_SUFFIXES+('.env',)))
 
 
+def documentation(name):
+    name = name.lower()
+    return name == "docs" or name.startswith("readme") or name.endswith(".md")
+
+
 @contextmanager
 def deployment_lock(root):
+    
+    
+    with trusted_root(root, repair_root=True) as rootfd:
+        try:
+            os.mkdir('instance', mode=0o700, dir_fd=rootfd)
+        except FileExistsError:
+            pass
+    repair_private(root, deep=False)
     directory = Path(root) / 'instance'
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     marker = directory / 'update.lock'
     fd = os.open(directory / 'update.guard', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'r+') as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1:
+            raise RuntimeError('Unsafe deployment lock file.')
+        os.fchmod(handle.fileno(), 0o600)
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -87,14 +107,35 @@ def lock_active(root):
     return legacy_active(directory / 'update.lock')
 
 
+def require_update_idle(root, scope):
+    """Check durable recovery state before any new update or code rollback.
+
+    Call again under deployment_lock before mutating files or services.
+    Restore workers already use that same lock; do not use this from their
+    own recovery path.
+    """
+    root = Path(root)
+    if scope == 'panel':
+        from scripts.major_upgrade import require_idle
+        require_idle(root)
+        marker = root / 'instance' / 'restore-maintenance' / 'blocked'
+        if marker.exists() or marker.is_symlink():
+            raise RuntimeError('Outstanding PostgreSQL restore recovery; inspect the private restore journal.')
+    elif scope == 'node':
+        from scripts.node_upgrade import require_idle
+        require_idle(root)
+    else:
+        raise ValueError('Unknown deployment scope.')
+
+
 def code_files(root):
     root = Path(root)
     result = set()
     for directory, dirs, files in os.walk(root, followlinks=False):
-        dirs[:] = [name for name in dirs if not protected(name) and not (Path(directory)/name).is_symlink()]
+        dirs[:] = [name for name in dirs if not protected(name) and not documentation(name) and not (Path(directory)/name).is_symlink()]
         for name in files:
             path = Path(directory)/name
-            if not protected(name) and not path.is_symlink() and path.is_file():
+            if not protected(name) and not documentation(name) and not path.is_symlink() and path.is_file():
                 result.add(path.relative_to(root))
     return result
 
@@ -112,13 +153,66 @@ def validate_destinations(source, root):
             raise RuntimeError('Deployment destination is not a regular file: '+str(relative))
 
 
+def require_trusted_parent(parent):
+    for path in (parent, *parent.parents):
+        info = path.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise RuntimeError('Installation parent must be a root-owned directory without group/other write access or symlinks: '+str(path))
+
+
+def _real_source_directory(path):
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise RuntimeError('Unsafe source directory (symlink or non-directory): '+str(path))
+    return info
+
+
+def secure_deployment_directories(root, incoming):
+    """Secure only reviewed code destination directories, using no-follow FDs."""
+    root = Path(os.path.abspath(root))
+    directories = set()
+    for relative in incoming:
+        if relative.is_absolute() or '..' in relative.parts or any(protected(p) for p in relative.parts):
+            raise RuntimeError('Unsafe source path: '+str(relative))
+        directories.update(p for p in relative.parents if p != Path('.'))
+    with trusted_root(root, repair_root=True) as rootfd:
+        mount = mount_id(rootfd)
+        for relative in sorted(directories, key=lambda p: (len(p.parts), str(p))):
+            parent = os.dup(rootfd)
+            try:
+                for part in relative.parts:
+                    try:
+                        os.mkdir(part, mode=0o755, dir_fd=parent)
+                    except FileExistsError:
+                        pass
+                    child, info, is_dir = _child(parent, part, relative, mount)
+                    os.close(parent)
+                    parent = child
+                    if not is_dir:
+                        raise RuntimeError('Not a source directory: '+str(relative))
+                    _mode(parent, source_directory_mode(info.st_mode))
+            finally:
+                os.close(parent)
+    return root
+
+
+def repair_source_permissions(root):
+    """Offline permission repair of independently reviewed controller code."""
+    root = Path(os.path.abspath(root))
+    if not all((root/name).is_file() and not (root/name).is_symlink() for name in ('VERSION','app.py','wg.py','requirements.txt')):
+        raise RuntimeError('Not a WGPanel controller source directory: '+str(root))
+    result = repair_source(root, protected)
+    return result['files'], result['directories']
+
+
 def overlay(source, root, *, remove=(), include=None):
     source, root = Path(source), Path(root)
     validate_destinations(source, root)
-    incoming = code_files(source) if include is None else set(include)
-    
+    incoming = code_files(source) if include is None else {p for p in include if not any(documentation(x) for x in p.parts)}
+    root = secure_deployment_directories(root, incoming)
+    validate_destinations(source, root)
     for relative in sorted(set(remove) - incoming):
-        if relative.is_absolute() or '..' in relative.parts or any(protected(part) for part in relative.parts):
+        if relative.is_absolute() or '..' in relative.parts or any(protected(part) or documentation(part) for part in relative.parts):
             continue
         target = root/relative
         if target.is_file() and not any(p.is_symlink() for p in (target,*target.parents) if p != root.parent):
@@ -132,7 +226,8 @@ def overlay(source, root, *, remove=(), include=None):
                 shutil.copyfileobj(inp, out)
                 out.flush()
                 os.fsync(out.fileno())
-            os.chmod(temp, stat.S_IMODE((source/relative).stat().st_mode) & 0o755)
+            os.chown(temp, 0, 0)
+            os.chmod(temp, source_file_mode(relative, (source/relative).stat().st_mode))
             os.replace(temp, target)
         finally:
             Path(temp).unlink(missing_ok=True)
@@ -154,6 +249,22 @@ def check_compatible(root, source, scope):
         if a.is_file()!=b.is_file() or (a.is_file() and a.read_bytes()!=b.read_bytes()):
             raise RuntimeError('Migration, dependency or service definition change requires a manual upgrade: '+name)
     if scope == 'panel':
+        
+        if root.resolve()==Path('/usr/local/bin/WGPanel'):
+            from panel_core.bot_migration import DROP, ENV, JOURNAL, record_data
+            if DROP.exists() or DROP.is_symlink() or ENV.exists() or ENV.is_symlink() or JOURNAL.exists():
+                try: migration=record_data()
+                except (OSError,ValueError,RuntimeError):raise RuntimeError('Security migration state unavailable; review before updating.') from None
+                if migration.get('owned') or DROP.exists() or ENV.exists() or DROP.is_symlink() or ENV.is_symlink():
+                    for name in ('telegram_bot.py','telegram_admin.py','panel_core/bot_isolation.py','panel_core/bot_migration.py','scripts/security_bot.py','scripts/security_migration.py'):
+                        a,b=root/name,source/name
+                        if not a.is_file() or not b.is_file() or a.read_bytes()!=b.read_bytes():
+                            raise RuntimeError('Use scripts/security_migration.py rollback in reviewed offline maintenance before updating its isolation code.')
+        
+        
+        a,b = root/'panel_core/field_encryption.py',source/'panel_core/field_encryption.py'
+        if a.is_file()!=b.is_file() or (a.is_file() and a.read_bytes()!=b.read_bytes()):
+            raise RuntimeError('Private-key storage codec changed; use a reviewed manual upgrade.')
         migrations = {'_admin_columns','_peer_schema','_interface_schema','_shortlink_schema','_migrate_schema','_migrate_schema_locked','_migrate_shortlinks_json_to_db','_repair_legacy_timer_rows','_backfill_peer_address_hosts','_latest_peer_timer_event_ts','_assign_repaired_expiry','bootstrap'}
         for name, funcs in [('app.py', migrations), ('reseller_portal/__init__.py', {'migrate','init_schema'})]:
             if schema_signature(root/name,funcs)!=schema_signature(source/name,funcs):
@@ -170,6 +281,18 @@ def validate_source(root, scope):
     if any(not (root/name).is_file() for name in required):
         raise RuntimeError('Incomplete source tree.')
     if scope == 'panel':
+        
+        compat = root/'reseller_portal/worker_compat.py'
+        if compat.exists():
+            tree_compat = ast.parse(compat.read_text())
+            fingerprints = [n for n in tree_compat.body if isinstance(n, ast.FunctionDef) and n.name == 'fingerprint']
+            loops = [n for f in fingerprints for n in ast.walk(f) if isinstance(n, ast.For) and isinstance(n.iter, ast.Tuple)]
+            if len(loops) != 1:
+                raise RuntimeError('Unable to verify worker fingerprint inventory; use reviewed manual maintenance.')
+            for name in ast.literal_eval(loops[0].iter):
+                path = (compat.parent/name).resolve()
+                if root.resolve() not in path.parents or not path.is_file():
+                    raise RuntimeError('Incomplete worker dependency inventory; use a complete compatible release.')
         tree = ast.parse((root/'app.py').read_text())
         for node in ast.walk(tree):
             if not isinstance(node, ast.ImportFrom) or not node.module:
@@ -276,7 +399,7 @@ def _certificate_fingerprint(path):
 
 
 def _local_bind(bind):
-    # Accept the same IPv4 / bracketed IPv6 binds as the service launcher.
+    
     try:
         host, port = str(bind).strip().rsplit(':', 1)
         if host.startswith('[') and host.endswith(']'):
@@ -302,7 +425,7 @@ def _host_header(env, domain, host):
         return None
     def allowed(value):
         return any(value == h or (h.startswith('.') and (value == h[1:] or value.endswith(h))) for h in trusted)
-    # Only change the HTTP Host header, never the destination of the local probe.
+    
     for candidate in [str(domain or '').strip().lower(), host, 'localhost',
                       *(h.lstrip('.') for h in trusted)]:
         if candidate == host and allowed(candidate):
@@ -338,7 +461,7 @@ def readiness_config(root, scope):
                 local = False
             if not local:
                 raise RuntimeError('An HTTP readiness URL must use loopback; otherwise use trusted HTTPS.')
-            # Bypass proxy environment settings for local authenticated HTTP.
+            
             return LocalReadiness(explicit, key)
         if parsed.scheme != 'https':
             raise RuntimeError('Readiness URL must use HTTP or HTTPS.')
@@ -387,8 +510,8 @@ def _local_readiness_ok(config):
         if parsed.scheme == 'https':
             if not config.fingerprint:
                 return False
-            # The configured leaf certificate is the trust anchor for this loopback connection.
-            # Verify its exact SHA-256 fingerprint BEFORE sending any authentication header.
+            
+            
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
@@ -437,7 +560,10 @@ def start_services(root, services, *, wait=90, readiness=None):
         ready = all(i.get('ActiveState')=='active' and i.get('MainPID','0') not in ('','0') for i in infos)
         if ready:
             for name in services:
-                for component in WORKER_PROGRESS.get(name,()):
+                components = WORKER_PROGRESS.get(name,())
+                if name == 'wg-provision.service' and (Path(root)/'panel_core'/'adguard_operations.py').is_file():
+                    components += ('adguard-operations', 'peer-link-repair')
+                for component in components:
                     try:
                         data=json.loads((Path(root)/'instance'/'worker-health'/(component+'.json')).read_text())
                         if data.get('state')!='running' or float(data['at'])<started:
@@ -462,7 +588,7 @@ def select_scope(source, scope):
     source = Path(source)
     if scope=='panel':
         return code_files(source)
-    return {p for p in code_files(source) if p.parts[0] in ('agent','scripts','VERSION')}
+    return {p for p in code_files(source) if p.parts[0] in ('agent','scripts','panel_core','VERSION')}
 
 
 def load_manifest(root, scope):
@@ -471,7 +597,7 @@ def load_manifest(root, scope):
         data=json.loads(path.read_text())
         if not isinstance(data,list):return set()
         paths={Path(item) for item in data if isinstance(item,str)}
-        return {p for p in paths if p.parts and not p.is_absolute() and '..' not in p.parts and not any(protected(x) for x in p.parts)}
+        return {p for p in paths if p.parts and not p.is_absolute() and '..' not in p.parts and not any(protected(x) or documentation(x) for x in p.parts)}
     except (OSError,ValueError,TypeError):
         return set()
 
@@ -480,8 +606,13 @@ def save_manifest(root,scope,paths):
     path=Path(root)/'instance'/('deployment_files_'+scope+'.json')
     fd,temp=tempfile.mkstemp(prefix='.manifest-',dir=path.parent)
     try:
-        with os.fdopen(fd,'w') as stream:json.dump(sorted(str(p) for p in paths),stream)
+        with os.fdopen(fd,'w') as stream:
+            json.dump(sorted(str(p) for p in paths),stream)
+            stream.flush(); os.fsync(stream.fileno())
         os.replace(temp,path)
+        parent_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try: os.fsync(parent_fd)
+        finally: os.close(parent_fd)
     finally:Path(temp).unlink(missing_ok=True)
 
 
@@ -502,10 +633,15 @@ def extract_zip(archive, destination):
             seen.add(rel.as_posix());total+=item.file_size
             if total>800*1024*1024:raise ValueError('ZIP exceeds extraction limits.')
         for item in members:
+            rel=Path(item.filename)
+            if any(part.lower() == "docs" or part.lower().endswith(".md") or part.lower().startswith("readme") for part in rel.parts):
+                continue
             path=destination/item.filename
             if item.is_dir():path.mkdir(parents=True,exist_ok=True)
             else:
                 path.parent.mkdir(parents=True,exist_ok=True)
                 with z.open(item) as src,path.open('xb') as dst:shutil.copyfileobj(src,dst,1024*1024)
-                path.chmod(0o755 if (item.external_attr>>16)&0o111 else 0o644)
+                path.chmod(source_file_mode(path, item.external_attr>>16))
+    for directory, _, _ in os.walk(destination):
+        Path(directory).chmod(0o700 if Path(directory) == destination else 0o755)
     return destination

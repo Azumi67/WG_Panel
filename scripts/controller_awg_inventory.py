@@ -80,7 +80,7 @@ def main():
             json.dump(inventory,f,indent=2); f.write('\n'); f.flush(); os.fsync(f.fileno())
         print('Recovery inventory written. Review subscription, reseller and quota state before any activation.')
     except Exception as exc:
-        # Database errors can include credentials or customer data; do not print them.
+        
         parser.exit(1,'Inventory export failed: '+type(exc).__name__+'; review the database and destination.\n')
 
 if __name__=='__main__': main()

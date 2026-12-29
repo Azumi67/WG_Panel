@@ -9,6 +9,7 @@ from panel_update import Status, backup_code, deploy
 def create_snapshot(root, status_path):
     root = Path(root).resolve()
     with deploy.deployment_lock(root):
+        deploy.require_update_idle(root, 'panel')
         status = Status(Path(status_path))
         try:
             name = 'panel_' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d_%H%M%S') + '.tar.gz'

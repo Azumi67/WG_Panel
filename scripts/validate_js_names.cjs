@@ -15,12 +15,17 @@ function walk(dir) {
 const files = walk(root);
 const source = new Map();
 const providers = {
+  'tests/nova_hotfix_fetch_check.js': ['__dirname'],
   'static/js/dashboard-modern.js': ['Chart'],
   'static/js/index.js': ['Chart', 'toast'],
   'static/js/theme.js': ['Chart'],
   'static/js/settings.js': ['confirmDialog', 'QRCode', 'toast'],
   'static/js/subscriptions.js': ['csrfHeaders'],
   'static/js/userlink.js': ['QRCode'],
+  'static/js/userlink_compact.js': ['QRCode'],
+  'static/js/userlink_minimal.js': ['QRCode'],
+  'static/js/userlink_pro.js': ['QRCode'],
+  'static/js/subscription_studio.js': ['SUB_SETTINGS'],
   'reseller_portal/static/js/reseller-workspace.js': ['Chart'],
   'static/js/subscription_public.js': ['DATA', 'PREVIEW_MODE', 'TOKEN', 'CONFIG_URL', 'API_URL', 'PUBLIC_SETTINGS']
 };
