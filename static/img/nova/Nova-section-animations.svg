@@ -1,0 +1,177 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1104" height="608" viewBox="0 0 1104 608" role="img" aria-labelledby="asset-name asset-description">
+  <title id="asset-name">Nova section animations</title>
+  <desc id="asset-description">Six animations from WG Panel: Dashboard, Peers, Subscriptions, Nodes, AmneziaWG and peer loading.</desc>
+  <style>.observatory-sweep,.nova-sub-lifecycle-orbit,.nova-sub-lifecycle-inner{transform-origin:180px 64px;transform-box:view-box}
+@keyframes nova-observe {to {transform:rotate(360deg)}}
+@keyframes nova-pass {to {stroke-dashoffset:-100}}
+@keyframes nova-lift-layer {50% {transform:translateY(-5px)}}
+@keyframes nova-deliver {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(15px);opacity:1}}
+@keyframes nova-renew {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(-15px);opacity:1}}
+@keyframes nova-peer-scan {0%,100% {transform:translateY(0)} 50% {transform:translateY(29px)}}
+
+@keyframes nova-sub-life-turn{to{transform:rotate(360deg)}}
+@keyframes nova-sub-life-pulse{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+.observatory-sweep {animation:nova-observe 12s linear infinite}
+  .handshake-send {animation:nova-pass 5s ease-in-out infinite}
+  .handshake-reply {animation:nova-pass 5s -2.5s ease-in-out infinite}
+  .fleet-packet {animation:nova-pass 8s linear infinite}
+  .layer-signal {animation:nova-pass 9s linear infinite}
+  .slice-top {animation:nova-lift-layer 5s ease-in-out infinite}
+  .nova-sub-delivery {animation:nova-deliver 6s ease-in-out infinite}
+  .nova-sub-renewal {animation:nova-renew 6s -3s ease-in-out infinite}
+  .scan-line {animation:nova-peer-scan 1.65s ease-in-out infinite}
+.nova-sub-lifecycle-orbit{animation:nova-sub-life-turn 18s linear infinite}
+.nova-sub-lifecycle-inner{animation:nova-sub-life-turn 26s linear reverse infinite}
+.nova-sub-lifecycle-pulse{animation:nova-sub-life-pulse 5s ease-in-out infinite}
+}
+
+.nova-section-art .art-grid{stroke:var(--art-line);stroke-width:1}
+.nova-section-art .art-tracks{fill:none;stroke:var(--art-a);stroke-width:1.3;opacity:.55}
+.nova-section-art .art-primary,.nova-section-art .art-secondary{fill:none;stroke:var(--art-a);stroke-width:1.8}
+.nova-section-art .art-secondary{stroke:var(--art-b)}
+.nova-section-art :is(.exchange-rx,.exchange-tx,.exchange-out,.awg-packet-in,.awg-packet-out){stroke-width:2.5}
+@keyframes nova-packet-flow{to{stroke-dashoffset:-100}}
+@keyframes nova-indicator-breathe{0%,100%{opacity:.42}50%{opacity:1}}
+@keyframes nova-packet-shift{0%,100%{transform:translateX(-2px);opacity:.55}50%{transform:translateX(3px);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+.nova-section-art :is(.exchange-rx,.exchange-tx,.exchange-out,.awg-packet-in,.awg-packet-out){animation:nova-packet-flow 4s linear infinite}
+.nova-section-art :is(.exchange-tx,.awg-packet-out){animation-delay:-2s}
+.nova-section-art .exchange-out{animation-delay:-1s}
+.nova-section-art .exchange-tx{animation-direction:reverse}
+.nova-section-art :is(.exchange-activity,.awg-core-led){animation:nova-indicator-breathe 3s ease-in-out infinite}
+.nova-section-art :is(.awg-packet-varied,.awg-junk-packets){animation:nova-packet-shift 4s ease-in-out infinite}
+.nova-section-art .awg-junk-packets{animation-delay:-2s}
+}
+</style>
+  <rect width="1104" height="608" fill="#111520"/>
+  <svg x="31" y="29" width="38" height="38" viewBox="0 0 40 40">
+    <path d="m20 3 15 9v17l-15 9-15-9V12L20 3Z" stroke="#8d79ff" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m12 15 8-5 9 6-8 5-9-6Zm-5 8 9-5 11 7-8 5-12-7Z" stroke="#7961f7" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m20 29 9-5 6 4" stroke="#a99aff" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <text x="83" y="56" font-family="system-ui, sans-serif" font-size="28" font-weight="650" fill="#eef0f7">Nova</text>
+  <path d="M161 35v25" stroke="#353b4d"/>
+  <text x="182" y="54" font-family="system-ui, sans-serif" font-size="16" font-weight="500" fill="#afb6c9">Section animations</text>
+  <g transform="translate(32 88)">
+    <rect width="336" height="231" rx="13" fill="#191d2a" stroke="#353b4d"/>
+    <text x="20" y="36" font-family="system-ui, sans-serif" font-size="17" font-weight="650" fill="#eef0f7">Dashboard</text>
+    <svg class="nova-section-art nova-network-exchange" viewBox="0 0 360 128" style="--art-a:#b9a2f1;--art-b:#8abbe8;--art-line:#414459;--ops-surface:#191d2a;--ops-inset:#202536;--ops-ink:#eef0f7;--ops-muted:#afb6c9;stroke-linecap:round;stroke-linejoin:round;font-family:system-ui,sans-serif" x="10" y="57" width="316" height="143">
+  <defs>
+    <linearGradient id="nova-exchange-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--art-a)" stop-opacity=".19"/><stop offset="1" stop-color="var(--art-b)" stop-opacity=".03"/></linearGradient>
+    <path id="nova-exchange-rx" d="M22 30H83Q101 30 113 44L141 64H165" pathLength="100"/>
+    <path id="nova-exchange-tx" d="M22 98H83Q101 98 113 84L141 64H165" pathLength="100"/>
+    <path id="nova-exchange-out" d="M197 64H221Q239 64 252 47L265 30H337M197 64H221Q239 64 252 81L265 98H337" pathLength="100"/>
+  </defs>
+  <g class="art-grid" fill="none" opacity=".8"><path d="M12 15H348M12 112H348M86 10v108M274 10v108" stroke-dasharray="2 6"/></g>
+  <g class="art-tracks"><use href="#nova-exchange-rx"/><use href="#nova-exchange-tx"/><use href="#nova-exchange-out"/></g>
+  <use class="art-secondary exchange-rx" href="#nova-exchange-rx" stroke-dasharray="13 87" stroke-width="2.8"/>
+  <use class="art-primary exchange-tx" href="#nova-exchange-tx" stroke-dasharray="13 87" stroke-width="2.8"/>
+  <use class="art-secondary exchange-out" href="#nova-exchange-out" stroke-dasharray="8 92"/>
+  <g fill="url(#nova-exchange-fill)" stroke="var(--art-a)" stroke-width="1.5"><rect x="147" y="38" width="66" height="52" rx="9"/><rect x="154" y="46" width="52" height="15" rx="4"/><rect x="154" y="67" width="52" height="15" rx="4"/></g>
+  <g class="art-secondary"><path d="M162 54h16m-16 21h16"/><circle cx="196" cy="54" r="2"/><circle cx="196" cy="75" r="2"/></g>
+  <g fill="var(--ops-surface)" stroke="var(--art-b)" stroke-width="1.4"><rect x="13" y="20" width="27" height="20" rx="5"/><rect x="13" y="88" width="27" height="20" rx="5"/><rect x="320" y="20" width="27" height="20" rx="5"/><rect x="320" y="88" width="27" height="20" rx="5"/></g>
+  <path class="art-secondary" d="M20 30h13m-5-4 5 4-5 4M327 30h13m-5-4 5 4-5 4"/><path class="art-primary" d="M33 98H20m5-4-5 4 5 4M340 98h-13m5-4-5 4 5 4"/>
+  <g class="exchange-activity" fill="var(--art-b)"><rect x="112" y="14" width="4" height="9" rx="1"/><rect x="119" y="9" width="4" height="14" rx="1"/><rect x="126" y="5" width="4" height="18" rx="1"/><rect x="230" y="105" width="4" height="9" rx="1"/><rect x="237" y="100" width="4" height="14" rx="1"/><rect x="244" y="96" width="4" height="18" rx="1"/></g>
+  <g font-size="8" font-weight="650" fill="var(--ops-muted)" text-anchor="middle" stroke="none"><text x="52" y="18">RX</text><text x="52" y="113">TX</text><text x="180" y="104" letter-spacing="1">NETWORK CORE</text></g>
+</svg>
+  </g>
+  <g transform="translate(384 88)">
+    <rect width="336" height="231" rx="13" fill="#191d2a" stroke="#353b4d"/>
+    <text x="20" y="36" font-family="system-ui, sans-serif" font-size="17" font-weight="650" fill="#eef0f7">Peers</text>
+    <svg class="nova-section-art nova-handshake" viewBox="0 0 360 110" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round" color="#b9a2f1" x="10" y="57" width="316" height="143">
+  <defs>
+    <g id="nova-peer-terminal"><rect x="-24" y="-19" width="48" height="34" rx="7"/><path d="M-10 21h20m-10-6v6"/></g>
+    <path id="nova-peer-request" d="M81 43h34l14-13h31l17 14h25l15-14h26l14 13h22" pathLength="100"/>
+    <path id="nova-peer-reply" d="M279 68h-39l-15 12h-25l-17-12h-23l-16 12h-25l-14-12H81" pathLength="100"/>
+  </defs>
+  <g class="art-grid" fill="none" stroke-dasharray="2 5" stroke="#555474" stroke-width="1"><path d="M8 56h344"/><circle cx="181" cy="55" r="40"/></g>
+  <g class="art-tracks" fill="none" stroke="#b9a2f1" stroke-width="1.3" opacity=".55"><use href="#nova-peer-request" xlink:href="#nova-peer-request"/><use href="#nova-peer-reply" xlink:href="#nova-peer-reply"/></g>
+  <use class="art-primary handshake-send" href="#nova-peer-request" stroke-dasharray="7 93" fill="none" stroke="#b9a2f1" stroke-width="1.8" xlink:href="#nova-peer-request"/>
+  <use class="art-secondary handshake-reply" href="#nova-peer-reply" stroke-dasharray="7 93" fill="none" stroke="#8abbe8" stroke-width="1.8" xlink:href="#nova-peer-reply"/>
+  <g class="art-terminal" fill="#2c2d42" stroke="#b9a2f1" stroke-width="1.6"><use href="#nova-peer-terminal" x="54" y="52" xlink:href="#nova-peer-terminal"/><use href="#nova-peer-terminal" x="306" y="52" xlink:href="#nova-peer-terminal"/></g>
+  <g class="art-primary" fill="none" stroke="#b9a2f1" stroke-width="1.8"><path d="m44 52 5-4-5-4m9 10h8"/></g><path class="art-secondary" d="m297 51 6 6 11-13" fill="none" stroke="#8abbe8" stroke-width="1.8"/>
+  <g class="art-terminal" fill="#2c2d42" stroke="#b9a2f1" stroke-width="1.6"><path d="m181 38 14 6v11c0 9-6 15-14 19-8-4-14-10-14-19V44Z"/></g><path class="art-secondary" d="m174 55 5 5 10-11" fill="none" stroke="#8abbe8" stroke-width="1.8"/>
+</svg>
+  </g>
+  <g transform="translate(736 88)">
+    <rect width="336" height="231" rx="13" fill="#191d2a" stroke="#353b4d"/>
+    <text x="20" y="36" font-family="system-ui, sans-serif" font-size="17" font-weight="650" fill="#eef0f7">Subscriptions</text>
+    <svg class="nova-sub-pass-art nova-sub-cycle-art nova-sub-lifecycle" viewBox="0 0 360 128" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round" color="#b9a2f1" x="10" y="57" width="316" height="143">
+      <defs>
+        <linearGradient id="nova-sub-orbit-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b9a2f1" stop-opacity=".25"/><stop offset="1" stop-color="#8abbe8" stop-opacity=".03"/></linearGradient>
+      </defs>
+      <g fill="none" stroke="#353b4d">
+        <path d="M12 64H94 M266 64H348" stroke-dasharray="2 6"/>
+        <circle cx="180" cy="64" r="55" stroke-dasharray="1 5"/>
+        <circle cx="180" cy="64" r="46" stroke-width="2" opacity=".8"/>
+        <circle cx="180" cy="64" r="35" opacity=".8"/>
+      </g>
+      <g class="nova-sub-lifecycle-orbit" fill="none" stroke-linecap="round">
+        <circle cx="180" cy="64" r="46" stroke="#b9a2f1" stroke-width="3" stroke-dasharray="52 237"/>
+        <circle cx="180" cy="64" r="46" stroke="#8abbe8" stroke-width="2" stroke-dasharray="13 276" stroke-dashoffset="-145"/>
+      </g>
+      <g class="nova-sub-lifecycle-inner" fill="none" stroke-linecap="round">
+        <circle cx="180" cy="64" r="35" stroke="#8abbe8" stroke-width="1.5" stroke-dasharray="31 189"/>
+      </g>
+      <circle cx="180" cy="64" r="27" fill="url(#nova-sub-orbit-fill)" stroke="#353b4d"/>
+      <g stroke="#b9a2f1" stroke-width="1.8" stroke-linejoin="round" fill="none">
+        <path d="M180 43l17 9-17 9-17-9z"/><path d="M163 61l17 9 17-9M163 70l17 9 17-9"/>
+      </g>
+      <g fill="#202536" stroke="#353b4d"><rect x="66" y="48" width="29" height="32" rx="8"/><rect x="265" y="48" width="29" height="32" rx="8"/></g>
+      <g stroke="#b9a2f1" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M80.5 54l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10v-7z"/><path d="M77 64l3 3 5-6"/><rect x="272" y="57" width="15" height="15" rx="2"/><path d="M272 62h15m-11-8v5m7-5v5m-7 8h2m3 0h2"/></g>
+      <g class="nova-sub-lifecycle-pulse" fill="#8abbe8"><circle class="nova-sub-delivery" cx="105" cy="64" r="2.5"/><circle class="nova-sub-renewal" cx="255" cy="64" r="2.5"/></g>
+    </svg>
+  </g>
+  <g transform="translate(32 336)">
+    <rect width="336" height="231" rx="13" fill="#191d2a" stroke="#353b4d"/>
+    <text x="20" y="36" font-family="system-ui, sans-serif" font-size="17" font-weight="650" fill="#eef0f7">Nodes</text>
+    <svg class="nova-section-art nova-relays" viewBox="0 0 360 132" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round" color="#72d6bd" x="10" y="57" width="316" height="143">
+  <defs>
+    <g id="nova-rack"><path class="art-rack-top" d="m0-14 24 12L0 10-24-2Z" fill="#2c4449"/><path class="art-rack-front" d="m-24-2 24 12v13l-24-12Z" fill="#191d2a"/><path class="art-rack-side" d="M0 10 24-2v13L0 23Z" fill="#2e384d"/><path class="art-secondary" d="m-18 5 7 3" fill="none" stroke="#8abbe8" stroke-width="1.8"/><circle cx="17" cy="6" r="1.5" fill="#8abbe8" stroke="none"/></g>
+    <path id="nova-fleet-route" d="m57 78 35 17 74-37 34 17 48-24 47 24" pathLength="100"/>
+  </defs>
+  <g class="art-grid" fill="none" opacity=".5" stroke="#446068" stroke-width="1"><path d="m14 75 106 52 170-84m-231 8 147 74 141-71m-226-24 164 82m-206 0L247 28" stroke-dasharray="2 5"/></g>
+  <use class="art-tracks" href="#nova-fleet-route" fill="none" stroke="#72d6bd" stroke-width="1.3" opacity=".55" xlink:href="#nova-fleet-route"/><use class="art-secondary fleet-packet" href="#nova-fleet-route" stroke-dasharray="6 44" fill="none" stroke="#8abbe8" stroke-width="1.8" xlink:href="#nova-fleet-route"/>
+  <g class="rack-stroke" stroke="#72d6bd" stroke-width="1.35"><use href="#nova-rack" transform="translate(57 63) scale(.8)" xlink:href="#nova-rack"/><use href="#nova-rack" transform="translate(170 53) scale(1.12)" xlink:href="#nova-rack"/><use href="#nova-rack" transform="translate(170 39) scale(1.12)" xlink:href="#nova-rack"/><use href="#nova-rack" transform="translate(295 66) scale(.88)" xlink:href="#nova-rack"/></g>
+  <g class="art-lights" fill="#8abbe8"><circle cx="92" cy="95" r="2.5"/><circle cx="200" cy="75" r="2.5"/><circle cx="248" cy="51" r="2.5"/></g>
+</svg>
+  </g>
+  <g transform="translate(384 336)">
+    <rect width="336" height="231" rx="13" fill="#191d2a" stroke="#353b4d"/>
+    <text x="20" y="36" font-family="system-ui, sans-serif" font-size="17" font-weight="650" fill="#eef0f7">AmneziaWG</text>
+    <svg class="nova-section-art nova-awg-packets" viewBox="0 0 360 132" style="--art-a:#b9a2f1;--art-b:#72d6bd;--art-line:#414459;--ops-surface:#191d2a;--ops-inset:#202536;--ops-ink:#eef0f7;--ops-muted:#afb6c9;stroke-linecap:round;stroke-linejoin:round;font-family:system-ui,sans-serif" x="10" y="57" width="316" height="143">
+  <defs>
+    <linearGradient id="nova-awg-core-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--art-a)" stop-opacity=".22"/><stop offset="1" stop-color="var(--art-b)" stop-opacity=".05"/></linearGradient>
+    <path id="nova-awg-input" d="M16 66H132" pathLength="100"/>
+    <path id="nova-awg-output" d="M228 66H344" pathLength="100"/>
+  </defs>
+  <g class="art-grid" fill="none" opacity=".85"><path d="M8 16h344M8 116h344M8 66h344" stroke-dasharray="2 6"/><path d="M116 22v89M244 22v89" stroke-dasharray="2 5"/></g>
+  <g class="art-tracks"><use href="#nova-awg-input"/><use href="#nova-awg-output"/></g>
+  <use class="art-primary awg-packet-in" href="#nova-awg-input" stroke-dasharray="11 89"/>
+  <use class="art-secondary awg-packet-out" href="#nova-awg-output" stroke-dasharray="11 89"/>
+  <g fill="var(--ops-surface)" stroke="var(--art-a)" stroke-width="1.3"><rect x="12" y="46" width="36" height="12" rx="3"/><rect x="52" y="46" width="36" height="12" rx="3"/><rect x="92" y="46" width="24" height="12" rx="3"/></g>
+  <g fill="var(--art-a)" opacity=".65"><rect x="16" y="49" width="8" height="6" rx="1"/><rect x="56" y="49" width="8" height="6" rx="1"/><rect x="96" y="49" width="8" height="6" rx="1"/></g>
+  <g class="awg-obfuscation-core"><rect x="132" y="26" width="96" height="80" rx="13" fill="url(#nova-awg-core-fill)" stroke="var(--art-a)" stroke-width="1.7"/><rect x="139" y="33" width="82" height="66" rx="9" fill="none" stroke="var(--art-a)" stroke-dasharray="2 4" opacity=".55"/>
+    <path d="M149 49h10l6 7 9-14 7 12h12l8-5h10M149 84h11l7-7 9 10 10-13 9 10h16" fill="none" stroke="var(--art-b)" stroke-width="1.4" opacity=".9"/>
+    <text x="180" y="70" text-anchor="middle" fill="var(--ops-ink)" font-size="20" font-weight="750" letter-spacing="1.6" stroke="none">AWG</text>
+    <g fill="var(--art-b)" class="awg-core-led"><circle cx="147" cy="38" r="2"/><circle cx="213" cy="94" r="2"/></g>
+  </g>
+  <g class="awg-packet-varied" fill="color-mix(in srgb,var(--art-b) 16%,var(--ops-surface))" stroke="var(--art-b)" stroke-width="1.3"><rect x="246" y="43" width="22" height="15" rx="3"/><rect x="274" y="43" width="49" height="15" rx="3"/><rect x="329" y="43" width="19" height="15" rx="3"/><path d="M251 47h3m-3 5h8m21-5h10m-10 5h34m21-5h5m-5 5h7" fill="none"/></g>
+  <g class="awg-junk-packets" fill="var(--art-b)" opacity=".7"><rect x="253" y="76" width="9" height="6" rx="1"/><rect x="283" y="78" width="18" height="5" rx="1"/><rect x="327" y="74" width="12" height="8" rx="1"/></g>
+  <g font-size="8.5" font-weight="650" fill="var(--ops-muted)" stroke="none" text-anchor="middle"><text x="64" y="35">BASE PACKETS</text><text x="298" y="35">OBFUSCATED</text><text x="180" y="119" letter-spacing=".7">AMNEZIAWG</text><text x="298" y="98">JUNK / PADDING / HEADERS</text></g>
+</svg>
+  </g>
+  <g transform="translate(736 336)">
+    <rect width="336" height="231" rx="13" fill="#191d2a" stroke="#353b4d"/>
+    <text x="20" y="36" font-family="system-ui, sans-serif" font-size="17" font-weight="650" fill="#eef0f7">Peer loading</text>
+    <text x="129" y="125" font-family="system-ui, sans-serif" font-size="17" font-weight="630" fill="#eef0f7">Loading peers…</text>
+    <text x="129" y="147" font-family="system-ui, sans-serif" font-size="12" font-weight="500" fill="#afb6c9">Local server · awg0</text>
+    <svg class="nova-peer-scan" viewBox="0 0 88 64" aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round" color="#b9a2f1" x="30" y="95" width="88" height="64">
+  <rect x="3" y="3" width="82" height="58" rx="12" class="scan-frame" fill="#202536" stroke="#353b4d"/>
+  <g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M19 20h50M19 32h50M19 44h50" opacity=".2"/><path d="M30 20h24m-24 12h32m-32 12h18"/><path class="scan-line" d="M13 18h62" stroke-width="2" stroke="#72d6bd"/></g>
+  <g fill="currentColor"><circle cx="20" cy="20" r="2"/><circle cx="20" cy="32" r="2"/><circle cx="20" cy="44" r="2"/></g>
+</svg>
+  </g>
+</svg>

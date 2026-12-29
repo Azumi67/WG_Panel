@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="88" height="64" viewBox="0 0 88 64" role="img" aria-labelledby="asset-name asset-description" color="#b9a2f1" stroke-linecap="round" stroke-linejoin="round"><title id="asset-name">Peer loading</title><desc id="asset-description">A scan moves through the peer directory.</desc><style>.observatory-sweep,.nova-sub-lifecycle-orbit,.nova-sub-lifecycle-inner{transform-origin:180px 64px;transform-box:view-box}
+@keyframes nova-observe {to {transform:rotate(360deg)}}
+@keyframes nova-pass {to {stroke-dashoffset:-100}}
+@keyframes nova-lift-layer {50% {transform:translateY(-5px)}}
+@keyframes nova-deliver {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(15px);opacity:1}}
+@keyframes nova-renew {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(-15px);opacity:1}}
+@keyframes nova-peer-scan {0%,100% {transform:translateY(0)} 50% {transform:translateY(29px)}}
+
+@keyframes nova-sub-life-turn{to{transform:rotate(360deg)}}
+@keyframes nova-sub-life-pulse{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+.observatory-sweep {animation:nova-observe 12s linear infinite}
+  .handshake-send {animation:nova-pass 5s ease-in-out infinite}
+  .handshake-reply {animation:nova-pass 5s -2.5s ease-in-out infinite}
+  .fleet-packet {animation:nova-pass 8s linear infinite}
+  .layer-signal {animation:nova-pass 9s linear infinite}
+  .slice-top {animation:nova-lift-layer 5s ease-in-out infinite}
+  .nova-sub-delivery {animation:nova-deliver 6s ease-in-out infinite}
+  .nova-sub-renewal {animation:nova-renew 6s -3s ease-in-out infinite}
+  .scan-line {animation:nova-peer-scan 1.65s ease-in-out infinite}
+.nova-sub-lifecycle-orbit{animation:nova-sub-life-turn 18s linear infinite}
+.nova-sub-lifecycle-inner{animation:nova-sub-life-turn 26s linear reverse infinite}
+.nova-sub-lifecycle-pulse{animation:nova-sub-life-pulse 5s ease-in-out infinite}
+}</style><rect x="3" y="3" width="82" height="58" rx="12" class="scan-frame" fill="#202536" stroke="#353b4d" />
+  <g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M19 20h50M19 32h50M19 44h50" opacity=".2" /><path d="M30 20h24m-24 12h32m-32 12h18" /><path class="scan-line" d="M13 18h62" stroke-width="2" stroke="#72d6bd" /></g>
+  <g fill="currentColor"><circle cx="20" cy="20" r="2" /><circle cx="20" cy="32" r="2" /><circle cx="20" cy="44" r="2" /></g>
+</svg>

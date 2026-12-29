@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" class="nova-section-art nova-awg-packets" viewBox="0 0 360 132" style="--art-a:#b9a2f1;--art-b:#72d6bd;--art-line:#414459;--ops-surface:#191d2a;--ops-inset:#202536;--ops-ink:#eef0f7;--ops-muted:#afb6c9;stroke-linecap:round;stroke-linejoin:round;font-family:system-ui,sans-serif" width="360" height="132" role="img" aria-labelledby="asset-name asset-description">
+  <title id="asset-name">AmneziaWG</title><desc id="asset-description">Conceptual AmneziaWG packet obfuscation: junk packets, padding and header variation.</desc><style>
+.nova-section-art .art-grid{stroke:var(--art-line);stroke-width:1}
+.nova-section-art .art-tracks{fill:none;stroke:var(--art-a);stroke-width:1.3;opacity:.55}
+.nova-section-art .art-primary,.nova-section-art .art-secondary{fill:none;stroke:var(--art-a);stroke-width:1.8}
+.nova-section-art .art-secondary{stroke:var(--art-b)}
+.nova-section-art :is(.exchange-rx,.exchange-tx,.exchange-out,.awg-packet-in,.awg-packet-out){stroke-width:2.5}
+@keyframes nova-packet-flow{to{stroke-dashoffset:-100}}
+@keyframes nova-indicator-breathe{0%,100%{opacity:.42}50%{opacity:1}}
+@keyframes nova-packet-shift{0%,100%{transform:translateX(-2px);opacity:.55}50%{transform:translateX(3px);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+.nova-section-art :is(.exchange-rx,.exchange-tx,.exchange-out,.awg-packet-in,.awg-packet-out){animation:nova-packet-flow 4s linear infinite}
+.nova-section-art :is(.exchange-tx,.awg-packet-out){animation-delay:-2s}
+.nova-section-art .exchange-out{animation-delay:-1s}
+.nova-section-art :is(.exchange-activity,.awg-core-led){animation:nova-indicator-breathe 3s ease-in-out infinite}
+.nova-section-art :is(.awg-packet-varied,.awg-junk-packets){animation:nova-packet-shift 4s ease-in-out infinite}
+.nova-section-art .awg-junk-packets{animation-delay:-2s}
+}
+</style><defs>
+    <linearGradient id="nova-awg-core-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--art-a)" stop-opacity=".22"/><stop offset="1" stop-color="var(--art-b)" stop-opacity=".05"/></linearGradient>
+    <path id="nova-awg-input" d="M16 66H132" pathLength="100"/>
+    <path id="nova-awg-output" d="M228 66H344" pathLength="100"/>
+  </defs>
+  <g class="art-grid" fill="none" opacity=".85"><path d="M8 16h344M8 116h344M8 66h344" stroke-dasharray="2 6"/><path d="M116 22v89M244 22v89" stroke-dasharray="2 5"/></g>
+  <g class="art-tracks"><use href="#nova-awg-input"/><use href="#nova-awg-output"/></g>
+  <use class="art-primary awg-packet-in" href="#nova-awg-input" stroke-dasharray="11 89"/>
+  <use class="art-secondary awg-packet-out" href="#nova-awg-output" stroke-dasharray="11 89"/>
+  <g fill="var(--ops-surface)" stroke="var(--art-a)" stroke-width="1.3"><rect x="12" y="46" width="36" height="12" rx="3"/><rect x="52" y="46" width="36" height="12" rx="3"/><rect x="92" y="46" width="24" height="12" rx="3"/></g>
+  <g fill="var(--art-a)" opacity=".65"><rect x="16" y="49" width="8" height="6" rx="1"/><rect x="56" y="49" width="8" height="6" rx="1"/><rect x="96" y="49" width="8" height="6" rx="1"/></g>
+  <g class="awg-obfuscation-core"><rect x="132" y="26" width="96" height="80" rx="13" fill="url(#nova-awg-core-fill)" stroke="var(--art-a)" stroke-width="1.7"/><rect x="139" y="33" width="82" height="66" rx="9" fill="none" stroke="var(--art-a)" stroke-dasharray="2 4" opacity=".55"/>
+    <path d="M149 49h10l6 7 9-14 7 12h12l8-5h10M149 84h11l7-7 9 10 10-13 9 10h16" fill="none" stroke="var(--art-b)" stroke-width="1.4" opacity=".9"/>
+    <text x="180" y="70" text-anchor="middle" fill="var(--ops-ink)" font-size="20" font-weight="750" letter-spacing="1.6" stroke="none">AWG</text>
+    <g fill="var(--art-b)" class="awg-core-led"><circle cx="147" cy="38" r="2"/><circle cx="213" cy="94" r="2"/></g>
+  </g>
+  <g class="awg-packet-varied" fill="color-mix(in srgb,var(--art-b) 16%,var(--ops-surface))" stroke="var(--art-b)" stroke-width="1.3"><rect x="246" y="43" width="22" height="15" rx="3"/><rect x="274" y="43" width="49" height="15" rx="3"/><rect x="329" y="43" width="19" height="15" rx="3"/><path d="M251 47h3m-3 5h8m21-5h10m-10 5h34m21-5h5m-5 5h7" fill="none"/></g>
+  <g class="awg-junk-packets" fill="var(--art-b)" opacity=".7"><rect x="253" y="76" width="9" height="6" rx="1"/><rect x="283" y="78" width="18" height="5" rx="1"/><rect x="327" y="74" width="12" height="8" rx="1"/></g>
+  <g font-size="8.5" font-weight="650" fill="var(--ops-muted)" stroke="none" text-anchor="middle"><text x="64" y="35">BASE PACKETS</text><text x="298" y="35">OBFUSCATED</text><text x="180" y="119" letter-spacing=".7">AMNEZIAWG</text><text x="298" y="98">JUNK / PADDING / HEADERS</text></g>
+</svg>

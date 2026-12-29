@@ -1,0 +1,48 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="360" height="128" viewBox="0 0 360 128" role="img" aria-labelledby="asset-name asset-description" color="#b9a2f1" stroke-linecap="round" stroke-linejoin="round"><title id="asset-name">Subscriptions</title><desc id="asset-description">Two orbits and moving access indicators.</desc><style>.observatory-sweep,.nova-sub-lifecycle-orbit,.nova-sub-lifecycle-inner{transform-origin:180px 64px;transform-box:view-box}
+@keyframes nova-observe {to {transform:rotate(360deg)}}
+@keyframes nova-pass {to {stroke-dashoffset:-100}}
+@keyframes nova-lift-layer {50% {transform:translateY(-5px)}}
+@keyframes nova-deliver {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(15px);opacity:1}}
+@keyframes nova-renew {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(-15px);opacity:1}}
+@keyframes nova-peer-scan {0%,100% {transform:translateY(0)} 50% {transform:translateY(29px)}}
+
+@keyframes nova-sub-life-turn{to{transform:rotate(360deg)}}
+@keyframes nova-sub-life-pulse{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+.observatory-sweep {animation:nova-observe 12s linear infinite}
+  .handshake-send {animation:nova-pass 5s ease-in-out infinite}
+  .handshake-reply {animation:nova-pass 5s -2.5s ease-in-out infinite}
+  .fleet-packet {animation:nova-pass 8s linear infinite}
+  .layer-signal {animation:nova-pass 9s linear infinite}
+  .slice-top {animation:nova-lift-layer 5s ease-in-out infinite}
+  .nova-sub-delivery {animation:nova-deliver 6s ease-in-out infinite}
+  .nova-sub-renewal {animation:nova-renew 6s -3s ease-in-out infinite}
+  .scan-line {animation:nova-peer-scan 1.65s ease-in-out infinite}
+.nova-sub-lifecycle-orbit{animation:nova-sub-life-turn 18s linear infinite}
+.nova-sub-lifecycle-inner{animation:nova-sub-life-turn 26s linear reverse infinite}
+.nova-sub-lifecycle-pulse{animation:nova-sub-life-pulse 5s ease-in-out infinite}
+}</style><defs>
+        <linearGradient id="nova-sub-orbit-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b9a2f1" stop-opacity=".25" /><stop offset="1" stop-color="#8abbe8" stop-opacity=".03" /></linearGradient>
+      </defs>
+      <g fill="none" stroke="#353b4d">
+        <path d="M12 64H94 M266 64H348" stroke-dasharray="2 6" />
+        <circle cx="180" cy="64" r="55" stroke-dasharray="1 5" />
+        <circle cx="180" cy="64" r="46" stroke-width="2" opacity=".8" />
+        <circle cx="180" cy="64" r="35" opacity=".8" />
+      </g>
+      <g class="nova-sub-lifecycle-orbit" fill="none" stroke-linecap="round">
+        <circle cx="180" cy="64" r="46" stroke="#b9a2f1" stroke-width="3" stroke-dasharray="52 237" />
+        <circle cx="180" cy="64" r="46" stroke="#8abbe8" stroke-width="2" stroke-dasharray="13 276" stroke-dashoffset="-145" />
+      </g>
+      <g class="nova-sub-lifecycle-inner" fill="none" stroke-linecap="round">
+        <circle cx="180" cy="64" r="35" stroke="#8abbe8" stroke-width="1.5" stroke-dasharray="31 189" />
+      </g>
+      <circle cx="180" cy="64" r="27" fill="url(#nova-sub-orbit-fill)" stroke="#353b4d" />
+      <g stroke="#b9a2f1" stroke-width="1.8" stroke-linejoin="round" fill="none">
+        <path d="M180 43l17 9-17 9-17-9z" /><path d="M163 61l17 9 17-9M163 70l17 9 17-9" />
+      </g>
+      <g fill="#202536" stroke="#353b4d"><rect x="66" y="48" width="29" height="32" rx="8" /><rect x="265" y="48" width="29" height="32" rx="8" /></g>
+      <g stroke="#b9a2f1" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M80.5 54l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10v-7z" /><path d="M77 64l3 3 5-6" /><rect x="272" y="57" width="15" height="15" rx="2" /><path d="M272 62h15m-11-8v5m7-5v5m-7 8h2m3 0h2" /></g>
+      <g class="nova-sub-lifecycle-pulse" fill="#8abbe8"><circle class="nova-sub-delivery" cx="105" cy="64" r="2.5" /><circle class="nova-sub-renewal" cx="255" cy="64" r="2.5" /></g>
+    </svg>

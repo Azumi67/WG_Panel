@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="112" viewBox="0 0 400 112" role="img" aria-labelledby="asset-name asset-description" color="#72d6bd" stroke-linecap="round" stroke-linejoin="round"><title id="asset-name">Nodes</title><desc id="asset-description">Reports travel between remote servers.</desc><style>.observatory-sweep,.nova-sub-lifecycle-orbit,.nova-sub-lifecycle-inner{transform-origin:180px 64px;transform-box:view-box}
+@keyframes nova-observe {to {transform:rotate(360deg)}}
+@keyframes nova-pass {to {stroke-dashoffset:-100}}
+@keyframes nova-lift-layer {50% {transform:translateY(-5px)}}
+@keyframes nova-deliver {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(15px);opacity:1}}
+@keyframes nova-renew {0%,100% {transform:translateX(0);opacity:.35} 50% {transform:translateX(-15px);opacity:1}}
+@keyframes nova-peer-scan {0%,100% {transform:translateY(0)} 50% {transform:translateY(29px)}}
+
+@keyframes nova-sub-life-turn{to{transform:rotate(360deg)}}
+@keyframes nova-sub-life-pulse{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+.observatory-sweep {animation:nova-observe 12s linear infinite}
+  .handshake-send {animation:nova-pass 5s ease-in-out infinite}
+  .handshake-reply {animation:nova-pass 5s -2.5s ease-in-out infinite}
+  .fleet-packet {animation:nova-pass 8s linear infinite}
+  .layer-signal {animation:nova-pass 9s linear infinite}
+  .slice-top {animation:nova-lift-layer 5s ease-in-out infinite}
+  .nova-sub-delivery {animation:nova-deliver 6s ease-in-out infinite}
+  .nova-sub-renewal {animation:nova-renew 6s -3s ease-in-out infinite}
+  .scan-line {animation:nova-peer-scan 1.65s ease-in-out infinite}
+.nova-sub-lifecycle-orbit{animation:nova-sub-life-turn 18s linear infinite}
+.nova-sub-lifecycle-inner{animation:nova-sub-life-turn 26s linear reverse infinite}
+.nova-sub-lifecycle-pulse{animation:nova-sub-life-pulse 5s ease-in-out infinite}
+}</style><defs>
+    <g id="nova-rack"><path class="art-rack-top" d="m0-14 24 12L0 10-24-2Z"/><path class="art-rack-front" d="m-24-2 24 12v13l-24-12Z"/><path class="art-rack-side" d="M0 10 24-2v13L0 23Z"/><path class="art-secondary" d="m-18 5 7 3"/><circle cx="17" cy="6" r="1.5" fill="var(--art-b)" stroke="none"/></g>
+    <path id="nova-fleet-route" d="M28 66L73 88 135 56 198 88 264 51 325 80 373 56" pathLength="100"/>
+    <path id="nova-fleet-upper" d="M73 88L112 24 172 42 264 51 314 22 373 56" pathLength="100"/>
+  </defs>
+  <g class="art-grid" fill="none" opacity=".55"><path d="M9 85L66 109 211 36 284 72 390 20M10 44L148 109 316 25M83 11L247 93 390 29" stroke-dasharray="2 5"/></g>
+  <use class="art-tracks" href="#nova-fleet-route"/><use class="art-secondary fleet-packet" href="#nova-fleet-route" stroke-dasharray="6 44"/>
+  <use class="art-tracks" href="#nova-fleet-upper" opacity=".42"/><use class="art-secondary fleet-packet" href="#nova-fleet-upper" stroke-dasharray="4 46" opacity=".65"/>
+  <g class="rack-stroke"><use href="#nova-rack" transform="translate(28 54) scale(.65)"/><use href="#nova-rack" transform="translate(112 23) scale(.72)"/><use href="#nova-rack" transform="translate(198 63) scale(1.05)"/><use href="#nova-rack" transform="translate(198 49) scale(1.05)"/><use href="#nova-rack" transform="translate(325 57) scale(.78)"/></g>
+  <g class="art-lights"><circle cx="73" cy="88" r="2.5"/><circle cx="135" cy="56" r="2.5"/><circle cx="264" cy="51" r="2.5"/><circle cx="314" cy="22" r="2.5"/></g>
+  <g class="art-terminal"><rect x="250" y="10" width="40" height="24" rx="6"/></g><path class="art-secondary" d="M256 23h6l4-7 5 12 4-6h9"/>
+  <g class="art-terminal"><rect x="351" y="43" width="39" height="27" rx="6"/></g><path class="art-secondary" d="M358 63v-7m7 7V50m7 13v-9m7 9V48"/>
+</svg>
