@@ -1,0 +1,22 @@
+{
+  "peer": "workflow-peer.svg",
+  "identity": "workflow-identity.svg",
+  "limits": "workflow-limits.svg",
+  "contact": "workflow-contact.svg",
+  "profile": "workflow-profile.svg",
+  "network": "workflow-network.svg",
+  "interface": "workflow-interface.svg",
+  "awg": "workflow-awg.svg",
+  "policy": "workflow-policy.svg",
+  "subscription": "workflow-subscription.svg",
+  "routing": "workflow-routing.svg",
+  "protocol": "workflow-protocol.svg",
+  "api": "workflow-api.svg",
+  "log": "workflow-log.svg",
+  "filter": "workflow-filter.svg",
+  "close": "workflow-close.svg",
+  "page-first": "workflow-page-first.svg",
+  "page-prev": "workflow-page-prev.svg",
+  "page-next": "workflow-page-next.svg",
+  "page-last": "workflow-page-last.svg"
+}
