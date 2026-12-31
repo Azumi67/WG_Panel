@@ -2351,5 +2351,7 @@ del _bound
 
 
 if __name__ == "__main__":
+    from scripts.bridge_autoupgrade import schedule
+    schedule()
     from backend.launcher import launch
     launch(_backend_context)

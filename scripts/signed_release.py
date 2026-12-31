@@ -241,7 +241,7 @@ def trusted_update_transport(base_url):
 
 def latest_metadata(root, repo):
     try:
-        data = authenticated_manifest(root,repo)
+        data = authenticated_manifest(root,repo,'v5.0.0')
     except Exception:
         return {'release_verified':False,'detail':'Signed release unavailable. Check the installed public key, release assets and update history.'}
     return {'version':data['version'],'revision':data['revision'],'revision_short':data['revision'][:8], 'target':data['tag'],'source':'signed-release','release_verified':True,'url':f'https://github.com/{repo}/releases/tag/{data["tag"]}'}

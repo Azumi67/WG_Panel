@@ -802,6 +802,8 @@ def main():
     ap.add_argument('--target', default='latest')
     ap.add_argument('--archive', type=Path, help='Local signed release ZIP with manifest and signature sidecars')
     args = ap.parse_args()
+    if args.target == 'latest': args.target = 'v5.0.0'
+    if args.target != 'v5.0.0': raise SystemExit('Bridge accepts only the signed v5.0.0 migration target.')
     root = Path(args.root).resolve()
     if os.getenv('DOCKER_MODE','').lower() in ('1','true','yes','on'):
         raise SystemExit('Container source is immutable. Rebuild and recreate the Compose services.')
@@ -825,13 +827,19 @@ def main():
                     raise RuntimeError('Staged VERSION does not match signed release.')
                 if not (source/'scripts/signed_release.py').is_file():
                     raise RuntimeError('Signed archive lacks the update verifier.')
-                signed_release.record_floor(root,data)
-                stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d_%H%M%S')
-                backup = root/'instance'/'update_backups'/f'{args.scope}_{stamp}.tar.gz'
-                if not apply_staged(root,source,args.scope,status,backup,preferred=args.service,metadata=metadata):
-                    raise SystemExit(1)
+                if data['tag'] != 'v5.0.0' or not (source/'scripts/automatic_upgrade.py').is_file():
+                    raise RuntimeError('Expected the authenticated v5.0.0 migration coordinator.')
+                input_path=tmp/'automatic-upgrade.json'
+                input_path.write_text(json.dumps(metadata),encoding='utf-8')
+                input_path.chmod(0o600)
+                status.set(status='running',stage='preparation',percent=32,message='Preparing the authenticated target migration.')
+                result=subprocess.run(['/usr/bin/python3','-I','-B',str(source/'scripts/automatic_upgrade.py'),
+                    '--root',str(root),'--scope',args.scope,'--status',str(args.status),'--metadata',str(input_path),'--parent-locked'],
+                    env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','HOME':'/root','LANG':'C.UTF-8'},check=False)
+                if result.returncode: raise SystemExit(1)
+                return
         except Exception as exc:
-            status.set(status='failed',stage='failed',percent=min(99, status.data.get('percent', 0)),message='Update refused or failed before deployment. Check details.',failure_detail=str(exc),completed_at=utc())
+            status.set(status='failed',stage='failed',percent=100,message='Update refused or failed before deployment. Check details.',failure_detail=str(exc),completed_at=utc())
             raise
 
 

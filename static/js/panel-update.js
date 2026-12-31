@@ -610,7 +610,7 @@
       window.WG_PANEL_UPDATING = false;
       window.WG_PANEL_RESTARTING = false;
 
-      setText('pu-local-stage', status?.message || 'Update completed.');
+      setText('pu-local-stage', status?.message || 'Bridge or migration completed. Refresh to check the installed version.');
       setText('pu-local-percent', '100%');
 
       if (bar) bar.style.width = '100%';
@@ -767,7 +767,7 @@
     } catch (_) {
     }
 
-    if (elapsed >= 120) {
+    if (elapsed >= 7200) {
       state.reconnecting = false;
       window.WG_PANEL_UPDATING = false;
       window.WG_PANEL_RESTARTING = false;
@@ -777,7 +777,7 @@
         'The panel has not returned yet. Check the systemd service log.',
       );
       toast(
-        'The panel did not reconnect within two minutes.',
+        'The migration has not reconnected yet. Do not retry until its status is verified.',
         'error',
         true,
       );
@@ -818,7 +818,7 @@
         return;
       }
 
-      if (state.finalStatusPolls >= 12) {
+      if (state.finalStatusPolls >= 300) {
         state.panelReachableAfterRestart = false;
         window.WG_PANEL_UPDATING = false;
         window.WG_PANEL_RESTARTING = false;
@@ -853,7 +853,7 @@
       setTimeout(pollFinalStatus, 1200);
 
     } catch (_) {
-      if (state.finalStatusPolls < 12) {
+      if (state.finalStatusPolls < 300) {
         setTimeout(pollFinalStatus, 1500);
         return;
       }
@@ -1248,7 +1248,7 @@
       title: button.dataset.reapply === 'unknown' ? 'Install signed release?' : reapply ? 'Reapply local panel?' : 'Update local panel?',
       message: reapply
         ? 'No newer revision is currently detected. The panel will re-apply the authenticated release, create a rollback backup, validate the code and dependencies, then restart safely.'
-        : 'A rollback backup will be created, the new code will be validated, and the panel service will restart automatically.',
+        : 'This signed security upgrade may migrate PostgreSQL and install dependencies automatically. Keep an independent recovery backup and allow a maintenance window; do not stop the updater.',
       acceptLabel: reapply ? 'Reapply local' : 'Start update',
     });
 
