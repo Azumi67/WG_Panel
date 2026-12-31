@@ -887,6 +887,12 @@ def apply_staged(root, source, scope, status, backup, *, preferred='auto', metad
     return True
 
 
+def requires_major_coordinator(installed_version, target_version, explicit=False):
+    installed=signed_release.version_tuple(installed_version)
+    target=signed_release.version_tuple(target_version)
+    return bool(explicit or installed[0]!=target[0])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', required=True)
@@ -927,7 +933,8 @@ def main():
                 signed_release.record_floor(root,data)
                 stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d_%H%M%S')
                 backup = root/'instance'/'update_backups'/f'{args.scope}_{stamp}.tar.gz'
-                automatic = bool(args.major)
+                automatic = requires_major_coordinator(
+                    (root/'VERSION').read_text().strip().lstrip('vV'),data['version'],args.major)
                 try:
                     deploy.check_compatible(root,source,args.scope)
                 except RuntimeError:

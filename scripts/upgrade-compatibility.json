@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "target_major": 5,
+  "migration_protocol": 9,
+  "panel": {
+    "source_majors": [3, 4, 5],
+    "database": "postgresql"
+  }
+}

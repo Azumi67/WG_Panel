@@ -328,6 +328,12 @@ def check_upgrade_space(root,data_dir,size):
         raise RuntimeError('Insufficient estimated PostgreSQL or recovery-volume storage.')
 
 
+def check_upgrade_versions(installed,target,source):
+    from scripts.upgrade_contract import require_panel_upgrade
+    require_panel_upgrade(Path(__file__).resolve().parents[1], installed, target, source,
+                          expected_protocol=PROTOCOL)
+
+
 def preflight(root,source,metadata,*,runtime_wheels=None):
     from panel_core.backup_encryption import configured_password
     from scripts import postgres_restore as pg
@@ -344,13 +350,10 @@ def preflight(root,source,metadata,*,runtime_wheels=None):
         raise RuntimeError('PostgreSQL client and systemd tools are required.')
     installed=signed_release.version_tuple((root/'VERSION').read_text().strip().lstrip('vV'))
     target=signed_release.version_tuple(metadata['version'])
-    if metadata.get('source')=='reviewed-local' and target<=installed:
-        raise RuntimeError('Local candidate must be newer than the intact installed code. Restore the pre-overlay source or VPS snapshot first.')
-    if installed[0] not in (3,4) or target[0]!=4:
-        raise RuntimeError('Protocol 9 supports native v3/v4 to v4 upgrades only.')
+    check_upgrade_versions(installed,target,metadata.get('source'))
     for name in ('major_upgrade.py','upgrade_schema.py'):
         if (source/'scripts'/name).read_bytes()!=(Path(__file__).parent/name).read_bytes():
-            raise RuntimeError('Target migration protocol differs; use its independently verified bridge.')
+            raise RuntimeError('Target migration protocol differs; use its independently authenticated upgrade coordinator.')
     if any(d.protected(part) for p in source.rglob('*') for part in p.relative_to(source).parts):
         raise RuntimeError('Signed source contains protected runtime entries.')
     d.validate_source(source,'panel')

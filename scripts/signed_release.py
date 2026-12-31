@@ -191,9 +191,69 @@ def get_asset(repo, target, filename, limit, output=None):
             raise
 
 
+# The GitHub Latest label is reserved for the legacy bridge. The releases API
+# supplies only discovery hints; the selected explicit tag must authenticate.
+_STABLE_CACHE = {}
+
+
+class CatalogRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError('Unexpected release catalog redirect.')
+
+
+def _catalog_page(repo, page):
+    url = f'https://api.github.com/repos/{repo}/releases?per_page=100&page={page}'
+    request = Request(url, headers={'User-Agent':'WGPanel-Signed-Updater',
+        'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+    deadline = time.monotonic() + 15
+    with build_opener(CatalogRedirect()).open(request,timeout=8) as response:
+        chunks=[]; size=0
+        while True:
+            if time.monotonic() >= deadline: raise RuntimeError('Release catalog timed out.')
+            chunk=response.read1(min(65536,8*1024*1024-size+1))
+            if not chunk: break
+            size+=len(chunk)
+            if size>8*1024*1024: raise RuntimeError('Release catalog too large.')
+            chunks.append(chunk)
+        data=json.loads(b''.join(chunks),object_pairs_hook=unique_object)
+    if not isinstance(data,list) or len(data)>100:
+        raise RuntimeError('Invalid release catalog.')
+    return data
+
+
+def stable_release_tag(repo):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repo):
+        raise ValueError('Invalid release repository.')
+    cached=_STABLE_CACHE.get(repo)
+    if cached and time.monotonic()-cached[0]<120:
+        return cached[1]
+    newest=None
+    for page in range(1,21):
+        releases=_catalog_page(repo,page)
+        for release in releases:
+            if not isinstance(release,dict): raise RuntimeError('Invalid release catalog entry.')
+            if release.get('draft') is not False or release.get('prerelease') is not False:
+                continue
+            tag=release.get('tag_name','')
+            if not isinstance(tag,str) or not tag.startswith('v'): continue
+            try: version=version_tuple(tag[1:])
+            except ValueError: continue
+            # The coordinated stable channel begins at 5.0.0, not at the legacy bridge.
+            if version >= (5,0,0) and (newest is None or version>newest):
+                newest=version
+        if len(releases)<100: break
+    else:
+        raise RuntimeError('Release catalog limit reached; select an explicit stable tag.')
+    if newest is None: raise RuntimeError('No coordinated stable release is published.')
+    tag='v'+'.'.join(map(str,newest))
+    _STABLE_CACHE[repo]=(time.monotonic(),tag)
+    return tag
+
+
 def authenticated_manifest(root, repo, target='latest', *, key_path=TRUST_KEY, raw=None, signature=None):
     if raw is None:
         load_trust_key(key_path)
+        if target in ('main','latest'): target=stable_release_tag(repo)
         raw = get_asset(repo,target,MANIFEST,16384)
         signature = get_asset(repo,target,SIGNATURE,64)
     verify_signature(raw,signature,key_path)
@@ -258,12 +318,5 @@ def latest_metadata(root, repo):
     try:
         data = authenticated_manifest(root,repo)
     except Exception:
-        
-        
-        try:
-            installed=(Path(root)/'VERSION').read_text().strip().lstrip('vV')
-            if installed!='4.0.2': raise RuntimeError('No bridge transition fallback.')
-            data=authenticated_manifest(root,repo,'v4.0.2')
-        except Exception:
-            return {'release_verified':False,'detail':'Signed release unavailable. Check the installed public key, release assets and update history.'}
+        return {'release_verified':False,'detail':'Signed release unavailable. Check the installed public key, release assets and update history.'}
     return {'version':data['version'],'revision':data['revision'],'revision_short':data['revision'][:8], 'target':data['tag'],'source':'signed-release','release_verified':True,'url':f'https://github.com/{repo}/releases/tag/{data["tag"]}'}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run the target's migration coordinator after the source has been authenticated.
-This executable is invoked from the signed updater (including the v4 bridge) or
+This executable is invoked from the signed updater or
 from the independently reviewed local bootstrap. Not a public web entry point.
 """
 import argparse
@@ -29,7 +29,7 @@ def dispatch(root, source, status, metadata, scope):
         return subprocess.run(cmd,check=False,env=runtime.clean_env()).returncode==0
 
 
-def check_metadata(data, root):
+def check_metadata(data, root, scope="panel"):
     from scripts.signed_release import version_tuple,check_floor
     import re
     if data.get('source') not in ('signed-release','reviewed-local') or not re.fullmatch(r'[0-9a-f]{64}',str(data.get('sha256',''))):
@@ -38,11 +38,14 @@ def check_metadata(data, root):
     target=version_tuple((SOURCE/'VERSION').read_text().strip().lstrip('vV'))
     if target!=version_tuple(data['version']) or target<installed:
         raise RuntimeError('Target version mismatch or downgrade refused.')
+    if data['source']=='reviewed-local' and target<=installed:
+        raise RuntimeError('Local test requires an intact older installation; restore the pre-overlay VPS snapshot first.')
+    if scope=='panel':
+        from scripts.major_upgrade import check_upgrade_versions
+        check_upgrade_versions(installed,target,data['source'])
     if data['source']=='signed-release': check_floor(root,data)
     else:
         from scripts.signed_release import read_trusted,floor_path
-        if target<=installed:
-            raise RuntimeError('Local test requires an intact older installation; restore the pre-overlay VPS snapshot first.')
         previous=read_trusted(floor_path(root),4096,missing=True,owner=os.geteuid())
         if previous is not None and target<version_tuple(json.loads(previous)['version']):
             raise RuntimeError('Local candidate is below the authenticated release floor.')
@@ -52,7 +55,7 @@ def prepare_and_run(root,scope,status_path,metadata_path,*,parent_locked):
     from scripts.panel_update import Status
     from scripts.root_service_policy import verify_venv
     metadata=json.loads(metadata_path.read_text())
-    check_metadata(metadata,root)
+    check_metadata(metadata,root,scope)
     if not parent_locked:
         with d.deployment_lock(root):
             d.require_update_idle(root,scope)
@@ -112,7 +115,7 @@ def main():
     if a.execute:
         from scripts.panel_update import Status
         if not d.lock_active(root): raise SystemExit('Deployment lock required.')
-        data=json.loads(a.metadata.read_text());check_metadata(data,root)
+        data=json.loads(a.metadata.read_text());check_metadata(data,root,a.scope)
         if data['source']=='signed-release':
             from scripts import signed_release
             signed_release.record_floor(root,data)

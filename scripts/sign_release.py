@@ -7,12 +7,16 @@ from pathlib import Path
 
 try:
     from . import signed_release as release, deployment
+    from .upgrade_contract import load_contract
+    from .bridge_release_contract import validate_bridge_source
 except ImportError:
     import signed_release as release
     import deployment
+    from upgrade_contract import load_contract
+    from bridge_release_contract import validate_bridge_source
 
 
-def sign(archive, private_key, repo, version, revision, sequence):
+def sign(archive, private_key, repo, version, revision, sequence, *, legacy_bridge=False):
     archive = Path(archive).resolve()
     private_key = Path(private_key).resolve()
     if archive.name != release.ARCHIVE or archive.stat().st_size > release.MAX_ARCHIVE:
@@ -36,6 +40,8 @@ def sign(archive, private_key, repo, version, revision, sequence):
         for path in stage.rglob('*'):
             if any(deployment.protected(part) for part in path.relative_to(stage).parts):
                 raise ValueError('Release contains a protected runtime file or directory.')
+        if legacy_bridge: validate_bridge_source(stage)
+        else: load_contract(stage)
         for scope in ('panel','node'):
             deployment.validate_source(stage,scope)
         if not (stage/'scripts/signed_release.py').is_file():
@@ -77,8 +83,9 @@ def main():
     parser.add_argument('--version',required=True)
     parser.add_argument('--revision',required=True)
     parser.add_argument('--sequence',type=int,required=True)
+    parser.add_argument('--legacy-bridge',action='store_true',help='Sign only the exact reviewed v4.0.1 bridge')
     args=parser.parse_args()
-    data=sign(args.archive,args.private_key,args.repo,args.version,args.revision,args.sequence)
+    data=sign(args.archive,args.private_key,args.repo,args.version,args.revision,args.sequence,legacy_bridge=args.legacy_bridge)
     print(f'Signed {data["tag"]}, sequence {data["sequence"]}, SHA-256 {data["sha256"]}')
 
 

@@ -86,8 +86,8 @@ def scan_unit_references(allowed):
 def plan(root):
     m.require_idle(root)
     state=m.read_state(root)
-    if state.get('phase')!='completed' or (root/'VERSION').read_text().strip()!='4.0.2':
-        raise RuntimeError('Complete and verify the 4.0.2 upgrade before retiring legacy services.')
+    if state.get('phase')!='completed' or (root/'VERSION').read_text().strip() not in ('4.0.2','5.0.0'):
+        raise RuntimeError('Complete and verify a supported coordinated upgrade before retiring legacy services.')
     if not d.readiness_ok(d.readiness_config(root,'panel')):
         raise RuntimeError('Authenticated panel readiness is unavailable.')
     for name in ('wg-panel.service','wg-monitor.service','wg-provision.service','wg-reseller-worker.service','wg-plan-shop.service'):

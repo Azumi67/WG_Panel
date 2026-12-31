@@ -191,9 +191,69 @@ def get_asset(repo, target, filename, limit, output=None):
                 stream.write(chunk)
 
 
+# The GitHub Latest label is reserved for the legacy bridge. The releases API
+# supplies only discovery hints; the selected explicit tag must authenticate.
+_STABLE_CACHE = {}
+
+
+class CatalogRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError('Unexpected release catalog redirect.')
+
+
+def _catalog_page(repo, page):
+    url = f'https://api.github.com/repos/{repo}/releases?per_page=100&page={page}'
+    request = Request(url, headers={'User-Agent':'WGPanel-Signed-Updater',
+        'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+    deadline = time.monotonic() + 15
+    with build_opener(CatalogRedirect()).open(request,timeout=8) as response:
+        chunks=[]; size=0
+        while True:
+            if time.monotonic() >= deadline: raise RuntimeError('Release catalog timed out.')
+            chunk=response.read1(min(65536,8*1024*1024-size+1))
+            if not chunk: break
+            size+=len(chunk)
+            if size>8*1024*1024: raise RuntimeError('Release catalog too large.')
+            chunks.append(chunk)
+        data=json.loads(b''.join(chunks),object_pairs_hook=unique_object)
+    if not isinstance(data,list) or len(data)>100:
+        raise RuntimeError('Invalid release catalog.')
+    return data
+
+
+def stable_release_tag(repo):
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',repo):
+        raise ValueError('Invalid release repository.')
+    cached=_STABLE_CACHE.get(repo)
+    if cached and time.monotonic()-cached[0]<120:
+        return cached[1]
+    newest=None
+    for page in range(1,21):
+        releases=_catalog_page(repo,page)
+        for release in releases:
+            if not isinstance(release,dict): raise RuntimeError('Invalid release catalog entry.')
+            if release.get('draft') is not False or release.get('prerelease') is not False:
+                continue
+            tag=release.get('tag_name','')
+            if not isinstance(tag,str) or not tag.startswith('v'): continue
+            try: version=version_tuple(tag[1:])
+            except ValueError: continue
+            # The coordinated stable channel begins at 5.0.0, not at the legacy bridge.
+            if version >= (5,0,0) and (newest is None or version>newest):
+                newest=version
+        if len(releases)<100: break
+    else:
+        raise RuntimeError('Release catalog limit reached; select an explicit stable tag.')
+    if newest is None: raise RuntimeError('No coordinated stable release is published.')
+    tag='v'+'.'.join(map(str,newest))
+    _STABLE_CACHE[repo]=(time.monotonic(),tag)
+    return tag
+
+
 def authenticated_manifest(root, repo, target='latest', *, key_path=TRUST_KEY, raw=None, signature=None):
     if raw is None:
         load_trust_key(key_path)
+        if target in ('main','latest'): target=stable_release_tag(repo)
         raw = get_asset(repo,target,MANIFEST,16384)
         signature = get_asset(repo,target,SIGNATURE,64)
     verify_signature(raw,signature,key_path)
@@ -351,33 +411,14 @@ def main():
                 verify_archive(archive,{'size':size,'sha256':args.sha256.lower()})
                 data=None
             else:
-                try:
-                    data=stage_archive(destination if args.upgrade else work,REPO,args.target,archive,args.archive)
-                except RuntimeError:
-                    # Latest may temporarily point at the older bridge during rollout.
-                    if not (args.upgrade and not args.archive and args.target=='latest' and (destination/'VERSION').read_text().strip()=='4.0.2'):
-                        raise
-                    archive.unlink(missing_ok=True)
-                    data=stage_archive(destination,REPO,'v4.0.2',archive)
+                data=stage_archive(destination if args.upgrade else work,REPO,args.target,archive,args.archive)
             source=extract_zip(archive,work/'source')
             if not (source/'VERSION').is_file():
                 roots=list(source.iterdir())
                 if len(roots)!=1 or not roots[0].is_dir(): raise RuntimeError('Invalid release layout.')
                 source=roots[0]
-            # Old v4 Update Center needs a code-compatible bridge. New bootstrap
-            # scripts can follow the bridge's authenticated target directly.
-            if data and (source/'UPGRADE-BRIDGE.json').is_file() and args.target=='latest' and not args.archive:
-                bridge=json.loads((source/'UPGRADE-BRIDGE.json').read_text())
-                next_tag=bridge.get('target','')
-                if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',next_tag) or version_tuple(next_tag[1:])<=version_tuple(data['version']):
-                    raise RuntimeError('Invalid signed bridge target.')
-                archive=work/'target.zip'
-                data=stage_archive(destination if args.upgrade else work,REPO,next_tag,archive)
-                source=extract_zip(archive,work/'target')
-                if not (source/'VERSION').is_file():
-                    roots=list(source.iterdir())
-                    if len(roots)!=1 or not roots[0].is_dir(): raise RuntimeError('Invalid target release layout.')
-                    source=roots[0]
+            if (source/'UPGRADE-BRIDGE.json').is_file():
+                raise RuntimeError('An intermediate compatibility package is not supported. Select the final signed release.')
             required=('VERSION','wg.py','app.py','requirements.txt','scripts/install_node_source.py','scripts/signed_release.py','scripts/deployment.py','agent/node.py','agent/node_agent.py','agent/protocols.py','agent/requirements.txt','scripts/install_native.py')
             if any(not (source/name).is_file() for name in required): raise RuntimeError('Incomplete release archive.')
             if any(protected(path.name) for path in source.rglob('*')): raise RuntimeError('Release contains protected runtime state.')

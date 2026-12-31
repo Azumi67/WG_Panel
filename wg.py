@@ -3776,8 +3776,27 @@ def _extract_release_zip(
 def _run_coordinated_update(root, archive=None, tag='latest'):
     root=Path(root).resolve()
     helper=root/'scripts'/'panel_update.py'
+    try:
+        version=(root/'VERSION').read_text().strip().lstrip('vV')
+        if not re.fullmatch(r'(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}',version):
+            raise ValueError('Invalid installed version.')
+    except (OSError,ValueError):
+        err('Cannot verify the installed version. Use the reviewed release upgrade script with the exact installed path.')
+        return False
+    if not (root/'scripts'/'upgrade-compatibility.json').is_file():
+        current_source=Path(__file__).resolve().parent
+        bootstrap=current_source/'upgrade.sh'
+        if not bootstrap.is_file() or current_source==root:
+            err('This older installation requires the new independently reviewed upgrade.sh from the signed v5 release; do not overlay files.')
+            return False
+        cmd=['/bin/bash',str(bootstrap),'--destination',str(root),'--target',tag]
+        if archive:cmd.extend(['--archive',str(archive)])
+        rc=_live(cmd,'Direct authenticated major upgrade')
+        if rc:err('Upgrade refused or failed. Check instance/update_status.json and preserve recovery material.')
+        else:ok('Coordinated upgrade completed; verify live functionality.')
+        return rc==0
     if not helper.is_file():
-        err('Coordinated update helper is missing. Install the current coordinated-update package manually first.')
+        err('Coordinated update helper is missing. Use the independently reviewed upgrade.sh from the current signed release.')
         return False
     python=root/'venv'/'bin'/'python'
     cmd=[str(python if python.is_file() else Path(sys.executable)),str(helper),'--root',str(root),

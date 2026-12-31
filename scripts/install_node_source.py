@@ -1,7 +1,5 @@
 import argparse
 import os
-import json
-import re
 import tempfile
 from pathlib import Path
 
@@ -38,18 +36,8 @@ def install_source(bootstrap, destination, archive=None, target='latest', *, sco
             if len(roots) != 1 or not roots[0].is_dir():
                 raise RuntimeError('Invalid release layout.')
             source = roots[0]
-        if (source/'UPGRADE-BRIDGE.json').is_file() and target=='latest' and archive is None:
-            bridge=json.loads((source/'UPGRADE-BRIDGE.json').read_text())
-            tag=bridge.get('target','')
-            if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',tag) or signed_release.version_tuple(tag[1:])<=signed_release.version_tuple(data['version']):
-                raise RuntimeError('Invalid authenticated bridge target.')
-            staged=work/'target.zip'
-            data=signed_release.stage_archive(bootstrap,REPO,tag,staged)
-            source=deployment.extract_zip(staged,work/'target')
-            if not (source/'VERSION').is_file():
-                roots=list(source.iterdir())
-                if len(roots)!=1 or not roots[0].is_dir(): raise RuntimeError('Invalid target release layout.')
-                source=roots[0]
+        if (source/'UPGRADE-BRIDGE.json').is_file():
+            raise RuntimeError('An intermediate compatibility package is not supported. Select the final signed release.')
         if any(not (source/name).is_file() for name in REQUIRED):
             raise RuntimeError('Signed archive is missing required node files.')
         if (source/'VERSION').read_text().strip().lstrip('vV') != data['version']:
